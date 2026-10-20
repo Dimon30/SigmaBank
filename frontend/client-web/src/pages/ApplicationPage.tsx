@@ -400,6 +400,12 @@ function DraftWizard({ app }: { app: ApplicationView }) {
                   </Fact>
                   <Fact label='Выручка за год'>{formatMoney(f.finance?.annualRevenue)}</Fact>
                   <Fact label='Платежи по кредитам'>{formatMoney(f.finance?.monthlyLoanPayments)} в месяц</Fact>
+                  {f.collateral?.type && (
+                    <Fact label='Залог'>
+                      {COLLATERAL_TITLES[f.collateral.type] ?? f.collateral.type} · {formatMoney(f.collateral.value)}
+                    </Fact>
+                  )}
+                  {f.guarantee?.ownerGuarantee && <Fact label='Поручительство'>собственник бизнеса</Fact>}
                 </div>
                 {app.requiredDocuments.length > 0 && (
                   <Plate view='common' title='Понадобятся документы'>
