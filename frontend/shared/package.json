@@ -1,0 +1,31 @@
+{
+  "name": "@smartcredit/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "@alfalab/core-components-typography": "*",
+    "@alfalab/core-components-vars": "*",
+    "@alfalab/core-components-themes": "*",
+    "react": "*"
+  },
+  "devDependencies": {
+    "@alfalab/core-components-config": "1.1.0",
+    "@alfalab/core-components-stack-context": "1.0.1",
+    "@alfalab/core-components-themes": "15.2.1",
+    "@alfalab/core-components-typography": "6.0.13",
+    "@alfalab/core-components-vars": "11.4.1",
+    "@types/react": "19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "5.9.3",
+    "vite": "7.3.7"
+  }
+}

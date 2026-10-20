@@ -1,0 +1,42 @@
+openapi: 3.1.0
+info:
+  title: Умный кредитный кабинет — API
+  description: "Сервер кредитного конвейера для малого и микробизнеса: кабинет кли\
+    ента, обработка заявки банком, скоринг и кредитное решение."
+  version: 0.1.0
+servers:
+- url: http://localhost:8080
+  description: Generated server url
+tags:
+- name: system
+  description: Служебная информация о сервисе
+paths:
+  /api/v1/system/info:
+    get:
+      tags:
+      - system
+      summary: Версия сервиса и схемы БД
+      operationId: info
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SystemInfo"
+components:
+  schemas:
+    SystemInfo:
+      type: object
+      properties:
+        service:
+          type: string
+        version:
+          type: string
+        schemaVersion:
+          type:
+          - string
+          - "null"
+        serverTime:
+          type: string
+          format: date-time
