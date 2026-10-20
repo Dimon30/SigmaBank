@@ -40,5 +40,6 @@ test-frontend: ## Проверка типов и лицензий фронтен
 lock-backend: ## Обновить lock-файлы Gradle после изменения зависимостей
 	cd backend && ./gradlew resolveAndLockAll --write-locks
 
-check: ## Smoke-проверка запущенного стенда через API
+check: ## Smoke-проверка стенда и сквозной прогон шести демо-сценариев через API
 	./scripts/smoke.sh
+	python3 scripts/demo_scenarios.py

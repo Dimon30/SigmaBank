@@ -22,7 +22,8 @@ open class ApiException(
     val details: Any? = null,
 ) : RuntimeException(message)
 
-class NotFoundException(what: String) : ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "$what не найдено")
+/** message — полная фраза: «Заявка не найдена». */
+class NotFoundException(message: String) : ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", message)
 
 class ConflictException(code: String, message: String, details: Any? = null) :
     ApiException(HttpStatus.CONFLICT, code, message, details)

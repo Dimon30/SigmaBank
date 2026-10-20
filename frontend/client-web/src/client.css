@@ -338,3 +338,34 @@
     align-items: flex-start;
   }
 }
+
+/* Решение банка */
+.sc-offer-card {
+  box-shadow: inset 4px 0 0 var(--color-light-status-positive, #0cc44d);
+}
+.sc-offer-card--counter {
+  box-shadow: inset 4px 0 0 var(--color-light-status-attention, #f7a70c);
+}
+.sc-offer-card p,
+.sc-request-card p,
+.sc-reject-card p {
+  margin: 0;
+}
+.sc-offer-terms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--sc-bg);
+}
+.sc-request-card {
+  box-shadow: inset 4px 0 0 var(--color-light-status-attention, #f7a70c);
+}
+.sc-reject-card {
+  box-shadow: inset 4px 0 0 var(--color-light-status-negative, #ef3124);
+}
+.sc-plain-list {
+  margin: 0;
+  padding-left: 18px;
+}

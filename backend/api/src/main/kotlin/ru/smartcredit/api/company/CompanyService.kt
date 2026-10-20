@@ -72,7 +72,7 @@ class CompanyService(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    fun get(id: UUID): Company = companies.findById(id) ?: throw NotFoundException("Компания")
+    fun get(id: UUID): Company = companies.findById(id) ?: throw NotFoundException("Компания не найдена")
 
     /** Сведения о компании; при первом обращении подтягиваются из ЕГРЮЛ/ЕГРИП. */
     fun view(id: UUID): CompanyView {

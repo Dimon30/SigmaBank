@@ -41,10 +41,45 @@ object FakeRegistry {
             exchange.sendResponseHeaders(200, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }
         }
+        createContext("/pb/v1/taxpayer") { ex ->
+            val inn = ex.requestURI.query.substringAfter("inn=")
+            val income = if (inn.length == 10) "31000000" else "null"
+            json(ex, 200, """{"inn":"$inn","year":2025,"averageHeadcount":6,"taxRegimes":["УСН"],"income":$income,"expenses":null,
+                "taxesPaid":100000,"arrears":0,"taxOffencesCount":0,"massAddress":false,"massHead":false,"unreliableInfo":false,
+                "smbCategory":"MICRO"}""")
+        }
+        createContext("/girbo/v1/statements") { ex ->
+            val inn = ex.requestURI.query.substringAfter("inn=")
+            if (inn.length == 12) json(ex, 404, """{"code":"NOT_FOUND","message":"ИП не сдают отчётность"}""")
+            else json(ex, 200, """{"inn":"$inn","year":2025,"balance":{"1600":20000000},"financialResults":{"2110":31000000,"2400":2500000}}""")
+        }
+        createContext("/bki/v1/reports") { ex ->
+            val body = ex.requestBody.readAllBytes().decodeToString()
+            val inn = Regex("\"inn\":\"(\\d+)\"").find(body)!!.groupValues[1]
+            val loans = if (inn == "019910010109") """[{"type":"Кредит","creditor":"Банк А","amount":800000,"openedAt":"2025-02-01",
+                "termMonths":24,"outstanding":380000,"monthlyPayment":38000,"currentOverdue":0,"worstOverdueDays24m":0,"status":"ACTIVE"}]""" else "[]"
+            val monthly = if (inn == "019910010109") 38000 else 0
+            json(ex, 200, """{"reportId":"r","generatedAt":"2026-10-21","subjectInn":"$inn","subjectName":"Тест","obligations":$loans,
+                "summary":{"activeObligations":${if (monthly > 0) 1 else 0},"totalOutstanding":0,"monthlyPayments":$monthly,
+                "currentOverdue":0,"worstOverdueDays24m":0},"inquiries30d":0,"inquiries180d":1,"rejections180d":0}""")
+        }
+        createContext("/abs/v1/clients/") { ex ->
+            val inn = ex.requestURI.path.substringAfter("/clients/").substringBefore("/")
+            val client = inn == "019910010109"
+            json(ex, 200, """{"inn":"$inn","isClient":$client,"months":${if (client) 12 else 0},
+                "averageMonthlyCredit":${if (client) 820000 else "null"},"averageMonthlyDebit":null}""")
+        }
         start()
     }
 
     val baseUrl: String get() = "http://127.0.0.1:${server.address.port}"
+
+    private fun json(exchange: com.sun.net.httpserver.HttpExchange, status: Int, body: String) {
+        val bytes = body.toByteArray()
+        exchange.responseHeaders.add("Content-Type", "application/json")
+        exchange.sendResponseHeaders(status, bytes.size.toLong())
+        exchange.responseBody.use { it.write(bytes) }
+    }
 
     fun extract(inn: String): RegistryExtract = when (Requisites.kindOf(inn)) {
         EntityKind.IP -> RegistryExtract(

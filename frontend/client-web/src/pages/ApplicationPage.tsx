@@ -25,6 +25,7 @@ import {
   type PurposeCode,
 } from '@smartcredit/shared';
 import { useApplication, useCancel, useCompany, useProducts, usePurposes, useSaveDraft, useSubmit, type DraftPatch } from '../api';
+import { InfoRequestCard, OfferCard, RejectionCard } from '../components/Decision';
 import { MoneyField } from '../components/MoneyField';
 import { ProgressTracker, Timeline } from '../components/Progress';
 
@@ -495,6 +496,10 @@ function StatusView({ app }: { app: ApplicationView }) {
           )}
           <ProgressTracker steps={app.progress} />
         </Card>
+
+        <InfoRequestCard app={app} />
+        <OfferCard app={app} />
+        <RejectionCard app={app} />
 
         <div className='sc-grid sc-grid--2'>
           <Card title='Условия заявки'>

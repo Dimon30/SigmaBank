@@ -90,6 +90,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/client/applications/{id}/offer/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Отказаться от предложения банка */
+        post: operations["declineOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/applications/{id}/offer/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Принять предложение банка (одобрение или контрпредложение) */
+        post: operations["acceptOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/applications/{id}/info-response": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ответить на запрос банка — заявка вернётся на проверку */
+        post: operations["answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/client/applications/{id}/cancel": {
         parameters: {
             query?: never;
@@ -219,6 +270,23 @@ export interface paths {
         };
         /** Цели кредита для подбора */
         get: operations["purposes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Подписка на события. Last-Event-ID — дочитать пропущенное после обрыва */
+        get: operations["stream"];
         put?: never;
         post?: never;
         delete?: never;
@@ -458,6 +526,9 @@ export interface components {
             updatedAt: string;
             /** Format: date-time */
             submittedAt: string | null;
+            decision: components["schemas"]["DecisionView"] | null;
+            offer: components["schemas"]["OfferView"] | null;
+            infoRequest: components["schemas"]["InfoRequestView"] | null;
             timeline: components["schemas"]["TimelineItem"][];
         };
         ClientStage: {
@@ -467,25 +538,36 @@ export interface components {
             actionRequired: boolean;
             nextStep: string | null;
         };
+        DecisionView: {
+            /** @enum {string} */
+            outcome: "APPROVED" | "COUNTER_OFFER" | "REJECTED" | "INFO_REQUESTED" | "MANUAL_REVIEW";
+            message: string;
+            reasons: string[];
+            /** Format: date-time */
+            decidedAt: string;
+        };
         Estimate: {
             rate: number;
             monthlyPayment: number;
             overpayment: number;
             note: string;
         };
+        InfoRequestView: {
+            /** Format: int64 */
+            id: number;
+            question: string;
+            requiredDocuments: string[];
+            state: string;
+            answer: string | null;
+            fromSpecialist: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
         JsonNode: {
             array: boolean;
             empty: boolean;
             null: boolean;
             float: boolean;
-            valueNode: boolean;
-            container: boolean;
-            missingNode: boolean;
-            object: boolean;
-            /** @enum {string} */
-            nodeType: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            string: boolean;
-            integralNumber: boolean;
             pojo: boolean;
             floatingPointNumber: boolean;
             short: boolean;
@@ -498,8 +580,33 @@ export interface components {
             textual: boolean;
             boolean: boolean;
             binary: boolean;
+            string: boolean;
+            integralNumber: boolean;
+            valueNode: boolean;
+            container: boolean;
+            missingNode: boolean;
+            object: boolean;
+            /** @enum {string} */
+            nodeType: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             number: boolean;
             embeddedValue: boolean;
+        };
+        OfferView: {
+            /** Format: int64 */
+            id: number;
+            productCode: string;
+            productName: string;
+            amount: number;
+            /** Format: int32 */
+            termMonths: number;
+            rate: number;
+            monthlyPayment: number;
+            totalPayment: number;
+            overpayment: number;
+            state: string;
+            /** Format: date-time */
+            expiresAt: string;
+            changes: string[];
         };
         ProductBrief: {
             code: string;
@@ -523,6 +630,9 @@ export interface components {
             /** Format: date-time */
             at: string;
             actor: string;
+        };
+        InfoResponseRequest: {
+            answer: string;
         };
         LoginRequest: {
             login: string;
@@ -566,6 +676,10 @@ export interface components {
             schemaVersion: string | null;
             /** Format: date-time */
             serverTime: string;
+        };
+        SseEmitter: {
+            /** Format: int64 */
+            timeout: number;
         };
         ApplicationSummary: {
             /** Format: uuid */
@@ -728,6 +842,78 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApplicationView"];
+                };
+            };
+        };
+    };
+    declineOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApplicationView"];
+                };
+            };
+        };
+    };
+    acceptOffer: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApplicationView"];
+                };
+            };
+        };
+    };
+    answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InfoResponseRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -939,6 +1125,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PurposeView"][];
+                };
+            };
+        };
+    };
+    stream: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Last-Event-ID"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["SseEmitter"];
                 };
             };
         };

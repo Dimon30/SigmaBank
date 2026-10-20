@@ -1,13 +1,15 @@
 import { Typography } from '@alfalab/core-components-typography';
 import { Navigate, Outlet, Route, Routes } from 'react-router';
-import { AppHeader, Card, LoginScreen, Page, RequireAuth, SystemStatus, useAuth } from '@smartcredit/shared';
+import { AppHeader, Card, LoginScreen, Page, RequireAuth, SystemStatus, useAuth, useEventStream } from '@smartcredit/shared';
 
 const NAV = [{ to: '/', title: 'Очередь заявок' }];
 
 function Shell() {
+  const { token } = useAuth();
+  const live = useEventStream(token);
   return (
     <>
-      <AppHeader product='Рабочее место кредитного аналитика' nav={NAV} />
+      <AppHeader product='Рабочее место кредитного аналитика' nav={NAV} live={live} />
       <Outlet />
     </>
   );

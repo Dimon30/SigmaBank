@@ -1,5 +1,5 @@
 import { Navigate, Outlet, Route, Routes } from 'react-router';
-import { AppHeader, LoginScreen, RequireAuth } from '@smartcredit/shared';
+import { AppHeader, LoginScreen, RequireAuth, useAuth, useEventStream } from '@smartcredit/shared';
 import { ApplicationPage } from './pages/ApplicationPage';
 import { ApplicationsPage } from './pages/ApplicationsPage';
 import { CompanyPage } from './pages/CompanyPage';
@@ -14,9 +14,11 @@ const NAV = [
 ];
 
 function Shell() {
+  const { token } = useAuth();
+  const live = useEventStream(token);
   return (
     <>
-      <AppHeader product='Кредитный кабинет' nav={NAV} />
+      <AppHeader product='Кредитный кабинет' nav={NAV} live={live} />
       <Outlet />
     </>
   );

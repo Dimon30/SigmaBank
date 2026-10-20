@@ -2,7 +2,13 @@ package ru.smartcredit.api.application
 
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.Outcome
+import ru.smartcredit.api.assessment.Reason
 import ru.smartcredit.api.auth.CurrentUser
+import ru.smartcredit.api.conveyor.ConveyorProperties
+import ru.smartcredit.api.conveyor.Stage
+import ru.smartcredit.api.conveyor.TaskRepository
 import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.common.ConflictException
 import ru.smartcredit.api.common.FieldProblem
@@ -48,6 +54,42 @@ data class ProductBrief(val code: String, val name: String, val rateFrom: BigDec
 
 data class Estimate(val rate: BigDecimal, val monthlyPayment: BigDecimal, val overpayment: BigDecimal, val note: String)
 
+/** Решение банка глазами клиента: итог и причины простыми словами. */
+data class DecisionView(
+    val outcome: Outcome,
+    val message: String,
+    val reasons: List<String>,
+    val decidedAt: OffsetDateTime,
+)
+
+/** Предложение банка: условия и чем они отличаются от запроса. */
+data class OfferView(
+    val id: Long,
+    val productCode: String,
+    val productName: String,
+    val amount: BigDecimal,
+    val termMonths: Int,
+    val rate: BigDecimal,
+    val monthlyPayment: BigDecimal,
+    val totalPayment: BigDecimal,
+    val overpayment: BigDecimal,
+    val state: String,
+    val expiresAt: OffsetDateTime,
+    val changes: List<String>,
+)
+
+data class InfoRequestView(
+    val id: Long,
+    val question: String,
+    val requiredDocuments: List<String>,
+    val state: String,
+    val answer: String?,
+    val fromSpecialist: Boolean,
+    val createdAt: OffsetDateTime,
+)
+
+data class InfoResponseRequest(val answer: String)
+
 data class TimelineItem(
     val id: Long,
     val type: String,
@@ -92,6 +134,9 @@ data class ApplicationView(
     val createdAt: OffsetDateTime,
     val updatedAt: OffsetDateTime,
     val submittedAt: OffsetDateTime?,
+    val decision: DecisionView?,
+    val offer: OfferView?,
+    val infoRequest: InfoRequestView?,
     val timeline: List<TimelineItem>,
 )
 
@@ -103,6 +148,9 @@ class ApplicationService(
     private val productService: ProductService,
     private val idempotency: Idempotency,
     private val json: Jsonb,
+    private val assessments: AssessmentRepository,
+    private val tasks: TaskRepository,
+    private val conveyor: ConveyorProperties,
 ) {
     @Transactional
     fun createDraft(user: CurrentUser, request: CreateDraftRequest): ApplicationView {
@@ -166,6 +214,49 @@ class ApplicationService(
             throw UnprocessableException("INCOMPLETE_APPLICATION", "Заполните обязательные поля заявки", problems)
         }
         transition(app, ApplicationStatus.SUBMITTED, ActorType.CLIENT, user, EventTypes.SUBMITTED)
+        tasks.enqueue(app.id, Stage.CHECK, conveyor.stageDelay)
+        return view(user, id)
+    }
+
+    @Transactional
+    fun acceptOffer(user: CurrentUser, id: UUID, idempotencyKey: String): ApplicationView {
+        if (!idempotency.claim(user.id, idempotencyKey, "accept:$id")) return view(user, id)
+        val app = load(user, id)
+        Transitions.check(app.status, ApplicationStatus.OFFER_ACCEPTED, ActorType.CLIENT)
+        val offer = assessments.latestOffer(app.id)?.takeIf { it.state == "ACTIVE" }
+            ?: throw ConflictException("NO_ACTIVE_OFFER", "Нет действующего предложения")
+        if (offer.expiresAt.isBefore(OffsetDateTime.now())) {
+            assessments.setOfferState(offer.id, "ACTIVE", "EXPIRED")
+            throw ConflictException("OFFER_EXPIRED", "Срок действия предложения истёк — подайте заявку заново")
+        }
+        assessments.setOfferState(offer.id, "ACTIVE", "ACCEPTED")
+        transition(app, ApplicationStatus.OFFER_ACCEPTED, ActorType.CLIENT, user, EventTypes.OFFER_ACCEPTED,
+            mapOf("offerId" to offer.id, "amount" to offer.amount, "termMonths" to offer.termMonths, "rate" to offer.rate))
+        return view(user, id)
+    }
+
+    @Transactional
+    fun declineOffer(user: CurrentUser, id: UUID): ApplicationView {
+        val app = load(user, id)
+        Transitions.check(app.status, ApplicationStatus.DECLINED, ActorType.CLIENT)
+        assessments.latestOffer(app.id)?.takeIf { it.state == "ACTIVE" }?.let { assessments.setOfferState(it.id, "ACTIVE", "DECLINED") }
+        transition(app, ApplicationStatus.DECLINED, ActorType.CLIENT, user, EventTypes.OFFER_DECLINED)
+        return view(user, id)
+    }
+
+    /** Ответ на запрос банка: заявка возвращается на проверку и снова проходит конвейер. */
+    @Transactional
+    fun answerInfoRequest(user: CurrentUser, id: UUID, answer: String): ApplicationView {
+        val text = answer.trim()
+        if (text.length < 2) throw BadRequestException("EMPTY_ANSWER", "Напишите ответ на запрос банка")
+        val app = load(user, id)
+        Transitions.check(app.status, ApplicationStatus.CHECKING, ActorType.CLIENT)
+        val request = assessments.latestInfoRequest(app.id)?.takeIf { it.state == "OPEN" }
+            ?: throw ConflictException("NO_OPEN_REQUEST", "Нет открытого запроса информации")
+        assessments.answerInfoRequest(request.id, text.take(MAX_TEXT))
+        transition(app, ApplicationStatus.CHECKING, ActorType.CLIENT, user, EventTypes.INFO_PROVIDED,
+            mapOf("infoRequestId" to request.id))
+        tasks.enqueue(app.id, Stage.CHECK, conveyor.stageDelay)
         return view(user, id)
     }
 
@@ -210,8 +301,42 @@ class ApplicationService(
             createdAt = app.createdAt,
             updatedAt = app.updatedAt,
             submittedAt = app.submittedAt,
+            decision = decisionView(app),
+            offer = offerView(app, product),
+            infoRequest = assessments.latestInfoRequest(app.id)?.takeIf { app.status == ApplicationStatus.INFO_REQUESTED || it.state == "ANSWERED" }?.let {
+                InfoRequestView(it.id, it.question, json.readList(it.requiredDocuments, String::class.java), it.state, it.answer,
+                    it.requestedBy == "EMPLOYEE", it.createdAt)
+            },
             timeline = events.listByApplication(app.id).mapNotNull(EventTypes::clientTimelineItem),
         )
+    }
+
+    private val decisionVisible = setOf(
+        ApplicationStatus.APPROVED, ApplicationStatus.COUNTER_OFFER, ApplicationStatus.REJECTED, ApplicationStatus.OFFER_ACCEPTED,
+        ApplicationStatus.SIGNED, ApplicationStatus.ISSUED, ApplicationStatus.DECLINED,
+    )
+
+    private fun decisionView(app: Application): DecisionView? {
+        if (app.status !in decisionVisible) return null
+        val d = assessments.latestDecision(app.id) ?: return null
+        val reasons = json.readList(d.reasons, Reason::class.java).map { it.clientText }.distinct()
+        return DecisionView(d.outcome, d.clientMessage, reasons, d.createdAt)
+    }
+
+    private fun offerView(app: Application, requested: Product?): OfferView? {
+        val o = assessments.latestOffer(app.id)?.takeIf { it.state != "WITHDRAWN" } ?: return null
+        val product = products.findById(o.productId) ?: return null
+        val total = o.monthlyPayment.multiply(BigDecimal(o.termMonths)).setScale(0, RoundingMode.HALF_UP)
+        val changes = buildList {
+            if (app.amount != null && o.amount.compareTo(app.amount) != 0) add("Сумма: ${rub(o.amount)} вместо ${rub(app.amount)}")
+            if (app.termMonths != null && o.termMonths != app.termMonths) add("Срок: ${o.termMonths} мес. вместо ${app.termMonths}")
+            if (requested != null && product.id != requested.id) add("Продукт: ${product.name} вместо ${requested.name}")
+            if (requested != null && o.rate.compareTo(requested.baseRate) != 0) {
+                add("Ставка ${o.rate.stripTrailingZeros().toPlainString()}% (базовая — ${requested.baseRate.stripTrailingZeros().toPlainString()}%)")
+            }
+        }
+        return OfferView(o.id, product.code, product.name, o.amount, o.termMonths, o.rate,
+            o.monthlyPayment.setScale(0, RoundingMode.HALF_UP), total, total.subtract(o.amount), o.state, o.expiresAt, changes)
     }
 
     /** Переход статуса и событие — в одной транзакции (вызывающий метод транзакционный). */
@@ -293,9 +418,9 @@ class ApplicationService(
     }
 
     private fun load(user: CurrentUser, id: UUID): Application {
-        val app = applications.findById(id) ?: throw NotFoundException("Заявка")
+        val app = applications.findById(id) ?: throw NotFoundException("Заявка не найдена")
         // Клиент видит только заявки своей компании; чужая заявка неотличима от несуществующей
-        if (!user.isEmployee && app.companyId != user.companyId) throw NotFoundException("Заявка")
+        if (!user.isEmployee && app.companyId != user.companyId) throw NotFoundException("Заявка не найдена")
         return app
     }
 
@@ -320,13 +445,48 @@ object EventTypes {
     const val SUBMITTED = "SUBMITTED"
     const val CANCELLED = "CANCELLED"
     const val STATUS_CHANGED = "STATUS_CHANGED"
+    const val SOURCES_COLLECTED = "SOURCES_COLLECTED"
+    const val SOURCE_RETRY = "SOURCE_RETRY"
+    const val SCORING_COMPLETED = "SCORING_COMPLETED"
+    const val INFO_PROVIDED = "INFO_PROVIDED"
+    const val OFFER_ACCEPTED = "OFFER_ACCEPTED"
+    const val OFFER_DECLINED = "OFFER_DECLINED"
+
+    private val STATUS_TITLES = mapOf(
+        ApplicationStatus.CHECKING to "Проверяем данные заявки",
+        ApplicationStatus.ENRICHMENT to "Запрашиваем сведения из реестров и бюро кредитных историй",
+        ApplicationStatus.SCORING to "Оцениваем заявку",
+        ApplicationStatus.MANUAL_REVIEW to "Заявку рассматривает специалист",
+        ApplicationStatus.INFO_REQUESTED to "Банку нужны данные",
+        ApplicationStatus.APPROVED to "Решение: кредит одобрен",
+        ApplicationStatus.COUNTER_OFFER to "Решение: банк предлагает другие условия",
+        ApplicationStatus.REJECTED to "Решение: отказ",
+        ApplicationStatus.SIGNED to "Договор подписан",
+        ApplicationStatus.ISSUED to "Кредит выдан",
+    )
+
+    private val MAPPER = tools.jackson.databind.json.JsonMapper.builder().build()
+
+    private val SOURCE_STATUS = mapOf("OK" to "получены", "NOT_FOUND" to "нет данных", "UNAVAILABLE" to "недоступен")
 
     fun clientTimelineItem(e: ApplicationEvent): TimelineItem? {
+        val payload = runCatching { MAPPER.readTree(e.payload) }.getOrNull()
+        fun text(field: String) = payload?.get(field)?.takeIf { it.isString }?.asString()
         val (title, description) = when (e.type) {
             DRAFT_CREATED -> "Черновик заявки создан" to null
             SUBMITTED -> "Заявка отправлена в банк" to "Начинаем проверку данных"
             CANCELLED -> "Заявка отозвана" to null
-            STATUS_CHANGED -> "Статус: ${e.toStatus?.title}" to null
+            STATUS_CHANGED -> (STATUS_TITLES[e.toStatus] ?: return null) to text("message")
+            SOURCES_COLLECTED -> "Сведения получены" to payload?.get("sources")?.joinToString(", ") {
+                "${it.get("title").asString()} — ${SOURCE_STATUS[it.get("status").asString()] ?: it.get("status").asString()}"
+            }
+            SOURCE_RETRY -> "Источник отвечает с задержкой — повторяем запрос" to payload?.let {
+                "${it.get("sources").joinToString { s -> s.asString() }}: повтор через ${it.get("nextInSeconds").asInt()} с " +
+                    "(попытка ${it.get("attempt").asInt()} из ${it.get("maxAttempts").asInt()})"
+            }
+            INFO_PROVIDED -> "Вы ответили на запрос банка" to "Заявка снова на проверке"
+            OFFER_ACCEPTED -> "Вы приняли предложение" to "Осталось подписать договор"
+            OFFER_DECLINED -> "Вы отказались от предложения" to null
             else -> return null
         }
         val actor = when (e.actorType) {

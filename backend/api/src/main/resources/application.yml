@@ -51,3 +51,10 @@ app:
     mocks-base-url: ${MOCKS_BASE_URL:http://localhost:8090}
     connect-timeout: 2s
     read-timeout: ${INTEGRATION_READ_TIMEOUT:5s}
+  conveyor:
+    enabled: true
+    poll-interval-ms: 500
+    batch-size: 8
+    stage-delay: ${CONVEYOR_STAGE_DELAY:2s}
+    source-attempts: 3
+    retry-backoff: ${CONVEYOR_RETRY_BACKOFF:3s}

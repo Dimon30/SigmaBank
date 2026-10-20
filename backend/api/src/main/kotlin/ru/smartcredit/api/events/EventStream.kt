@@ -1,0 +1,146 @@
+package ru.smartcredit.api.events
+
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.tags.Tag
+import org.postgresql.PGConnection
+import org.slf4j.LoggerFactory
+import org.springframework.context.SmartLifecycle
+import org.springframework.http.MediaType
+import org.springframework.scheduling.annotation.Scheduled
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.stereotype.Component
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
+import ru.smartcredit.api.application.ApplicationEvent
+import ru.smartcredit.api.application.EventRepository
+import ru.smartcredit.api.auth.CurrentUser
+import ru.smartcredit.api.common.Jsonb
+import java.time.Duration
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import javax.sql.DataSource
+
+/** Что получает подписчик: достаточно, чтобы интерфейс понял, какие данные обновить. */
+data class StreamEvent(
+    val eventId: Long,
+    val applicationId: UUID,
+    val type: String,
+    val toStatus: String?,
+    val at: String,
+)
+
+/**
+ * Сквозная видимость (ADR-0005): событие пишется в журнал в той же транзакции, что и переход статуса;
+ * после коммита PostgreSQL доставляет NOTIFY всем экземплярам api, и каждый рассылает событие своим
+ * подписчикам по SSE. Клиент получает события своей компании, сотрудники банка — все.
+ */
+@Component
+class EventStream(private val events: EventRepository, private val json: Jsonb) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    private class Subscriber(val emitter: SseEmitter, val companyId: UUID?, val employee: Boolean)
+
+    private val subscribers = ConcurrentHashMap<UUID, Subscriber>()
+
+    fun subscribe(user: CurrentUser, lastEventId: Long?): SseEmitter {
+        val emitter = SseEmitter(Duration.ofMinutes(30).toMillis())
+        val id = UUID.randomUUID()
+        val subscriber = Subscriber(emitter, user.companyId, user.isEmployee)
+        subscribers[id] = subscriber
+        emitter.onCompletion { subscribers.remove(id) }
+        emitter.onTimeout { subscribers.remove(id) }
+        emitter.onError { subscribers.remove(id) }
+        // Пропущенное за время обрыва — из журнала (Last-Event-ID)
+        if (lastEventId != null) {
+            events.listSince(lastEventId, if (user.isEmployee) null else user.companyId, 500).forEach { send(id, subscriber, it) }
+        }
+        runCatching { emitter.send(SseEmitter.event().name("ready").data("{}", MediaType.APPLICATION_JSON)) }
+        return emitter
+    }
+
+    fun dispatch(eventId: Long) {
+        val event = events.findById(eventId) ?: return
+        subscribers.forEach { (id, s) -> if (s.employee || s.companyId == event.companyId) send(id, s, event) }
+    }
+
+    @Scheduled(fixedDelay = 15_000)
+    fun heartbeat() {
+        subscribers.forEach { (id, s) ->
+            try {
+                s.emitter.send(SseEmitter.event().comment("ping"))
+            } catch (e: Exception) {
+                subscribers.remove(id)
+            }
+        }
+    }
+
+    val subscriberCount: Int get() = subscribers.size
+
+    private fun send(id: UUID, s: Subscriber, e: ApplicationEvent) {
+        try {
+            val payload = StreamEvent(e.id, e.applicationId, e.type, e.toStatus?.name, e.createdAt.toString())
+            s.emitter.send(SseEmitter.event().id(e.id.toString()).name("application-event").data(json.write(payload), MediaType.APPLICATION_JSON))
+        } catch (ex: Exception) {
+            log.debug("Подписчик {} отключился: {}", id, ex.message)
+            subscribers.remove(id)
+        }
+    }
+}
+
+/** Слушает канал application_events на выделенном соединении и передаёт id событий в рассылку. */
+@Component
+class PgEventListener(private val dataSource: DataSource, private val stream: EventStream) : SmartLifecycle {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    @Volatile
+    private var running = false
+    private var thread: Thread? = null
+
+    override fun start() {
+        running = true
+        thread = Thread.ofVirtual().name("pg-event-listener").start(::loop)
+    }
+
+    override fun stop() {
+        running = false
+        thread?.interrupt()
+    }
+
+    override fun isRunning() = running
+
+    private fun loop() {
+        while (running) {
+            try {
+                dataSource.connection.use { connection ->
+                    connection.createStatement().use { it.execute("LISTEN application_events") }
+                    val pg = connection.unwrap(PGConnection::class.java)
+                    log.info("Подписка на NOTIFY application_events активна")
+                    while (running) {
+                        pg.getNotifications(5_000)?.forEach { n -> n.parameter.toLongOrNull()?.let(stream::dispatch) }
+                    }
+                }
+            } catch (e: Exception) {
+                if (!running || Thread.currentThread().isInterrupted) return
+                log.warn("Соединение LISTEN потеряно, переподключаемся: {}", e.message)
+                runCatching { Thread.sleep(2_000) }
+            }
+        }
+    }
+}
+
+@RestController
+@RequestMapping("/api/v1/events")
+@Tag(name = "events", description = "Поток событий (SSE): изменения заявок в реальном времени")
+class EventsController(private val stream: EventStream) {
+
+    @GetMapping("/stream", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
+    @Operation(summary = "Подписка на события. Last-Event-ID — дочитать пропущенное после обрыва")
+    fun stream(
+        @AuthenticationPrincipal jwt: Jwt,
+        @RequestHeader(name = "Last-Event-ID", required = false) lastEventId: String?,
+    ): SseEmitter = stream.subscribe(CurrentUser.from(jwt), lastEventId?.toLongOrNull())
+}

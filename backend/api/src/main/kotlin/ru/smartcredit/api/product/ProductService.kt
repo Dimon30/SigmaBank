@@ -99,7 +99,7 @@ class ProductService(private val products: ProductRepository, private val compan
 
     fun get(code: String) = view(find(code))
 
-    fun find(code: String) = products.findByCode(code) ?: throw NotFoundException("Продукт $code")
+    fun find(code: String) = products.findByCode(code) ?: throw NotFoundException("Продукт $code не найден")
 
     fun calculate(code: String, amount: BigDecimal, termMonths: Int): CalculationResult =
         calculate(find(code), amount, termMonths)

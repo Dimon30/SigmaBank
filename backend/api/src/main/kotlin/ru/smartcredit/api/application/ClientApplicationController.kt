@@ -59,6 +59,23 @@ class ClientApplicationController(private val service: ApplicationService) {
         @RequestHeader("Idempotency-Key") idempotencyKey: String,
     ) = service.submit(CurrentUser.from(jwt), id, idempotencyKey)
 
+    @PostMapping("/{id}/offer/accept")
+    @Operation(summary = "Принять предложение банка (одобрение или контрпредложение)")
+    fun acceptOffer(
+        @AuthenticationPrincipal jwt: Jwt,
+        @PathVariable id: UUID,
+        @RequestHeader("Idempotency-Key") idempotencyKey: String,
+    ) = service.acceptOffer(CurrentUser.from(jwt), id, idempotencyKey)
+
+    @PostMapping("/{id}/offer/decline")
+    @Operation(summary = "Отказаться от предложения банка")
+    fun declineOffer(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID) = service.declineOffer(CurrentUser.from(jwt), id)
+
+    @PostMapping("/{id}/info-response")
+    @Operation(summary = "Ответить на запрос банка — заявка вернётся на проверку")
+    fun answer(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @RequestBody request: InfoResponseRequest) =
+        service.answerInfoRequest(CurrentUser.from(jwt), id, request.answer)
+
     @PostMapping("/{id}/cancel")
     @Operation(summary = "Отозвать заявку до решения")
     fun cancel(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID) = service.cancel(CurrentUser.from(jwt), id)

@@ -11,6 +11,8 @@ servers:
 security:
 - bearer: []
 tags:
+- name: events
+  description: "Поток событий (SSE): изменения заявок в реальном времени"
 - name: products
   description: "Кредитные продукты: каталог, подбор под задачу, калькулятор"
 - name: system
@@ -132,6 +134,77 @@ paths:
         required: true
         schema:
           type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationView"
+  /api/v1/client/applications/{id}/offer/decline:
+    post:
+      tags:
+      - client-applications
+      summary: Отказаться от предложения банка
+      operationId: declineOffer
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationView"
+  /api/v1/client/applications/{id}/offer/accept:
+    post:
+      tags:
+      - client-applications
+      summary: Принять предложение банка (одобрение или контрпредложение)
+      operationId: acceptOffer
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationView"
+  /api/v1/client/applications/{id}/info-response:
+    post:
+      tags:
+      - client-applications
+      summary: Ответить на запрос банка — заявка вернётся на проверку
+      operationId: answer
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InfoResponseRequest"
+        required: true
       responses:
         "200":
           description: OK
@@ -310,6 +383,25 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/PurposeView"
+  /api/v1/events/stream:
+    get:
+      tags:
+      - events
+      summary: Подписка на события. Last-Event-ID — дочитать пропущенное после обрыва
+      operationId: stream
+      parameters:
+      - name: Last-Event-ID
+        in: header
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            text/event-stream:
+              schema:
+                $ref: "#/components/schemas/SseEmitter"
   /api/v1/client/company:
     get:
       tags:
@@ -810,6 +902,18 @@ components:
           - string
           - "null"
           format: date-time
+        decision:
+          oneOf:
+          - $ref: "#/components/schemas/DecisionView"
+          - type: "null"
+        offer:
+          oneOf:
+          - $ref: "#/components/schemas/OfferView"
+          - type: "null"
+        infoRequest:
+          oneOf:
+          - $ref: "#/components/schemas/InfoRequestView"
+          - type: "null"
         timeline:
           type: array
           items:
@@ -829,6 +933,26 @@ components:
           type:
           - string
           - "null"
+    DecisionView:
+      type: object
+      properties:
+        outcome:
+          type: string
+          enum:
+          - APPROVED
+          - COUNTER_OFFER
+          - REJECTED
+          - INFO_REQUESTED
+          - MANUAL_REVIEW
+        message:
+          type: string
+        reasons:
+          type: array
+          items:
+            type: string
+        decidedAt:
+          type: string
+          format: date-time
     Estimate:
       type: object
       properties:
@@ -840,6 +964,29 @@ components:
           type: number
         note:
           type: string
+    InfoRequestView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        question:
+          type: string
+        requiredDocuments:
+          type: array
+          items:
+            type: string
+        state:
+          type: string
+        answer:
+          type:
+          - string
+          - "null"
+        fromSpecialist:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
     JsonNode:
       type: object
       properties:
@@ -850,30 +997,6 @@ components:
         "null":
           type: boolean
         float:
-          type: boolean
-        valueNode:
-          type: boolean
-        container:
-          type: boolean
-        missingNode:
-          type: boolean
-        object:
-          type: boolean
-        nodeType:
-          type: string
-          enum:
-          - ARRAY
-          - BINARY
-          - BOOLEAN
-          - MISSING
-          - "NULL"
-          - NUMBER
-          - OBJECT
-          - POJO
-          - STRING
-        string:
-          type: boolean
-        integralNumber:
           type: boolean
         pojo:
           type: boolean
@@ -898,10 +1021,66 @@ components:
           type: boolean
         binary:
           type: boolean
+        string:
+          type: boolean
+        integralNumber:
+          type: boolean
+        valueNode:
+          type: boolean
+        container:
+          type: boolean
+        missingNode:
+          type: boolean
+        object:
+          type: boolean
+        nodeType:
+          type: string
+          enum:
+          - ARRAY
+          - BINARY
+          - BOOLEAN
+          - MISSING
+          - "NULL"
+          - NUMBER
+          - OBJECT
+          - POJO
+          - STRING
         number:
           type: boolean
         embeddedValue:
           type: boolean
+    OfferView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        productCode:
+          type: string
+        productName:
+          type: string
+        amount:
+          type: number
+        termMonths:
+          type: integer
+          format: int32
+        rate:
+          type: number
+        monthlyPayment:
+          type: number
+        totalPayment:
+          type: number
+        overpayment:
+          type: number
+        state:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        changes:
+          type: array
+          items:
+            type: string
     ProductBrief:
       type: object
       properties:
@@ -948,6 +1127,11 @@ components:
           type: string
           format: date-time
         actor:
+          type: string
+    InfoResponseRequest:
+      type: object
+      properties:
+        answer:
           type: string
     LoginRequest:
       type: object
@@ -1060,6 +1244,12 @@ components:
         serverTime:
           type: string
           format: date-time
+    SseEmitter:
+      type: object
+      properties:
+        timeout:
+          type: integer
+          format: int64
     ApplicationSummary:
       type: object
       properties:

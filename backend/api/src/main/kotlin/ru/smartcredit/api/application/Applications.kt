@@ -175,6 +175,23 @@ class EventRepository(private val jdbc: JdbcClient, private val json: Jsonb) {
         .param("to", to?.name).param("actorType", actorType.name).param("actorId", actorId).param("actorName", actorName)
         .param("payload", json.write(payload))
         .query(Long::class.java).single()
+        .also { id ->
+            // Доставляется подписчикам только после коммита транзакции — так устроен NOTIFY в PostgreSQL
+            jdbc.sql("select pg_notify('application_events', :id)").param("id", id.toString()).query { _, _ -> Unit }.list()
+        }
+
+    fun findById(id: Long): ApplicationEvent? =
+        jdbc.sql("select * from application_events where id = :id").param("id", id).query(mapper).optional().orElse(null)
+
+    /** События после lastId: для клиента — только его компании, для сотрудника (companyId = null) — все. */
+    fun listSince(lastId: Long, companyId: UUID?, limit: Int): List<ApplicationEvent> =
+        jdbc.sql(
+            """
+            select * from application_events
+            where id > :last and (cast(:company as uuid) is null or company_id = :company)
+            order by id limit :limit
+            """,
+        ).param("last", lastId).param("company", companyId).param("limit", limit).query(mapper).list()
 
     fun listByApplication(applicationId: UUID): List<ApplicationEvent> =
         jdbc.sql("select * from application_events where application_id = :app order by id")

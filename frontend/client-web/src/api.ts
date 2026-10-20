@@ -62,7 +62,8 @@ export function useApplication(id: string) {
     queryKey: ['application', id],
     queryFn: () =>
       unwrap(api.GET('/api/v1/client/applications/{id}', { params: { path: { id } } })) as Promise<ApplicationView>,
-    refetchInterval: (query) => (query.state.data && IN_PROGRESS.has(query.state.data.status) ? 3_000 : false),
+    // Основной канал обновлений — SSE; опрос раз в 10 с — страховка на случай обрыва потока
+    refetchInterval: (query) => (query.state.data && IN_PROGRESS.has(query.state.data.status) ? 10_000 : false),
   });
 }
 
@@ -135,5 +136,41 @@ export function useCancel(id: string) {
       qc.setQueryData(['application', id], app);
       void qc.invalidateQueries({ queryKey: ['applications'] });
     },
+  });
+}
+
+export function useAcceptOffer(id: string) {
+  const { api } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.POST('/api/v1/client/applications/{id}/offer/accept', {
+          params: { path: { id }, header: { 'Idempotency-Key': crypto.randomUUID() } },
+        }),
+      ) as Promise<ApplicationView>,
+    onSuccess: (app) => qc.setQueryData(['application', id], app),
+  });
+}
+
+export function useDeclineOffer(id: string) {
+  const { api } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      unwrap(api.POST('/api/v1/client/applications/{id}/offer/decline', { params: { path: { id } } })) as Promise<ApplicationView>,
+    onSuccess: (app) => qc.setQueryData(['application', id], app),
+  });
+}
+
+export function useAnswerInfo(id: string) {
+  const { api } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (answer: string) =>
+      unwrap(
+        api.POST('/api/v1/client/applications/{id}/info-response', { params: { path: { id } }, body: { answer } }),
+      ) as Promise<ApplicationView>,
+    onSuccess: (app) => qc.setQueryData(['application', id], app),
   });
 }

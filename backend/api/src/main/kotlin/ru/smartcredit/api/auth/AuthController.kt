@@ -67,7 +67,7 @@ class AuthService(
 
     fun demoLogin(login: String): TokenResponse {
         if (!props.demoMode) throw ApiException(HttpStatus.FORBIDDEN, "DEMO_DISABLED", "Демо-вход выключен")
-        val user = users.findByLogin(login)?.takeIf { it.demoOrder != null } ?: throw NotFoundException("Демо-пользователь")
+        val user = users.findByLogin(login)?.takeIf { it.demoOrder != null } ?: throw NotFoundException("Демо-пользователь не найден")
         return issue(user)
     }
 
@@ -78,7 +78,7 @@ class AuthService(
         }
     }
 
-    fun me(current: CurrentUser): UserView = view(users.findById(current.id) ?: throw NotFoundException("Пользователь"))
+    fun me(current: CurrentUser): UserView = view(users.findById(current.id) ?: throw NotFoundException("Пользователь не найден — войдите заново"))
 
     private fun issue(user: User): TokenResponse {
         val now = Instant.now()

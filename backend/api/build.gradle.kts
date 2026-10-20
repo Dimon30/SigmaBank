@@ -22,7 +22,7 @@ dependencies {
     implementation(libs.springdoc.webmvc.ui)
     implementation(libs.resilience4j.circuitbreaker)
     implementation(libs.pdfbox)
-    runtimeOnly(libs.postgresql)
+    implementation(libs.postgresql)
 
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.boot.starter.webmvc.test)

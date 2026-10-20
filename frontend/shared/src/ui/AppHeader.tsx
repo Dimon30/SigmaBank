@@ -8,7 +8,7 @@ export interface NavItem {
 }
 
 /** Шапка: бренд, навигация, пользователь. Прототип — не сайт реального банка. */
-export function AppHeader({ product, nav }: { product: string; nav: NavItem[] }) {
+export function AppHeader({ product, nav, live }: { product: string; nav: NavItem[]; live?: boolean }) {
   const { user, logout } = useAuth();
   return (
     <header className='sc-header'>
@@ -32,6 +32,11 @@ export function AppHeader({ product, nav }: { product: string; nav: NavItem[] })
             </NavLink>
           ))}
         </nav>
+        {user && live !== undefined && (
+          <span className={`sc-live ${live ? 'sc-live--on' : ''}`} title='Изменения приходят без перезагрузки страницы'>
+            {live ? 'Онлайн' : 'Подключаемся…'}
+          </span>
+        )}
         {user && (
           <div className='sc-user'>
             <div className='sc-user__text'>

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
 import { createApiClient, unwrap, type ApiClient } from '../api/client';
 import { ApiError } from '../api/http';
@@ -7,6 +7,7 @@ import type { Role, TokenResponse, UserView } from '../api/types';
 interface AuthApi {
   api: ApiClient;
   user: UserView | null;
+  token: string | null;
   login: (login: string, password: string) => Promise<void>;
   demoLogin: (login: string) => Promise<void>;
   logout: () => void;
@@ -87,8 +88,20 @@ export function AuthProvider({
     [api, accept],
   );
 
+  // Сессия из хранилища могла устареть (например, после сброса демо-данных) — проверяем её на сервере
+  useEffect(() => {
+    if (!tokenRef.current) return;
+    api
+      .GET('/api/v1/auth/me')
+      .then(({ data, response }) => {
+        if (!response.ok || !data) logout();
+        else setSession((s) => (s ? { ...s, user: data } : s));
+      })
+      .catch(() => undefined);
+  }, [api, logout]);
+
   const value = useMemo(
-    () => ({ api, user: session?.user ?? null, login, demoLogin, logout }),
+    () => ({ api, user: session?.user ?? null, token: session?.accessToken ?? null, login, demoLogin, logout }),
     [api, session, login, demoLogin, logout],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
