@@ -210,7 +210,8 @@ class FeedService(
 
     /** В ленту попадают вехи заявки; промежуточные шаги конвейера остаются в истории заявки. */
     private fun ApplicationEvent.isMilestone(): Boolean = when (type) {
-        EventTypes.DRAFT_CREATED, EventTypes.SOURCES_COLLECTED, EventTypes.SOURCE_RETRY, EventTypes.SCORING_COMPLETED -> false
+        EventTypes.DRAFT_CREATED, EventTypes.SOURCES_COLLECTED, EventTypes.SOURCE_RETRY, EventTypes.SCORING_COMPLETED,
+        EventTypes.DOCUMENT_UPLOADED, EventTypes.DOCUMENT_REMOVED -> false
         EventTypes.STATUS_CHANGED -> toStatus !in PIPELINE_STEPS
         else -> true
     }

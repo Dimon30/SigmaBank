@@ -9,7 +9,14 @@ import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.springframework.core.io.ByteArrayResource
+import org.springframework.util.LinkedMultiValueMap
 import org.springframework.web.client.RestClient
+import ru.smartcredit.api.document.DocumentService
+import ru.smartcredit.fns.reports.ReportPdf
+import ru.smartcredit.fns.reports.UsnDeclarationForm
+import java.math.BigDecimal
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.net.URI
@@ -34,6 +41,8 @@ class ConveyorFlowTest(@Autowired private val mapper: JsonMapper) {
     private var port: Int = 0
 
     companion object {
+        private const val MARKET_INN = "019910040431"
+
         @JvmStatic
         @DynamicPropertySource
         fun registry(registry: DynamicPropertyRegistry) {
@@ -111,20 +120,106 @@ class ConveyorFlowTest(@Autowired private val mapper: JsonMapper) {
         assertThat(received.any { it.contains("OFFER_ACCEPTED") }).isTrue()
     }
 
+    private fun upload(token: String, id: String, name: String, bytes: ByteArray): JsonNode {
+        val body = LinkedMultiValueMap<String, Any>().apply {
+            add("file", object : ByteArrayResource(bytes) { override fun getFilename() = name })
+        }
+        return http.post().uri("/client/applications/$id/documents").header("Authorization", "Bearer $token")
+            .contentType(MediaType.MULTIPART_FORM_DATA).body(body).retrieve().body(JsonNode::class.java)!!
+    }
+
+    private fun marketDeclaration(income: Long = 14_000_000, inn: String = MARKET_INN): ByteArray = ReportPdf.usnDeclaration(
+        UsnDeclarationForm(inn, "Индивидуальный предприниматель ТЕСТОВА АННА СЕРГЕЕВНА", DocumentService.latestYear(),
+            listOf(income / 4, income / 2, income * 3 / 4, income), BigDecimal("6.0")),
+        "ТЕСТОВА А. С.", "20.04.2026",
+    )
+
     @Test
-    fun `магазин без подтверждённой выручки — запрос документов, ответ, решение`() {
+    fun `магазин без подтверждённой выручки — запрос документов, декларация по УСН, решение`() {
         val token = token("demo-market")
         val id = prepare(token, 5_000_000, 14_000_000)
         val requested = awaitStatus(token, id, "INFO_REQUESTED", "APPROVED", "COUNTER_OFFER", "MANUAL_REVIEW", "REJECTED")
         assertThat(requested.get("status").asString()).isEqualTo("INFO_REQUESTED")
         assertThat(requested.get("infoRequest").get("requiredDocuments").size()).isPositive()
 
-        call(token, "POST", "/client/applications/$id/info-response",
-            """{"answer":"Загружу декларацию по УСН за 2025 год; выручка за 13 месяцев — около 14 млн"}""")
+        // Клиент прикладывает декларацию из учётной программы: текстовый слой PDF, сверка с заявкой
+        val doc = upload(token, id, "Декларация УСН.pdf", marketDeclaration())
+        assertThat(doc.get("status").asString()).isEqualTo("RECOGNIZED")
+        assertThat(doc.get("kind").asString()).isEqualTo("USN_DECLARATION")
+        assertThat(doc.get("revenue").decimalValue()).isEqualByComparingTo("14000000")
+        assertThat(doc.get("usedAsEvidence").asBoolean()).isTrue()
+        assertThat(doc.get("checks").items().map { it.get("text").asString() })
+            .anyMatch { it.startsWith("ИНН $MARKET_INN совпадает") }
+            .anyMatch { it.startsWith("Совпадает с выручкой, указанной в заявке") }
+
+        // Ответ — только документы, без текста
+        call(token, "POST", "/client/applications/$id/info-response", """{"answer":""}""")
         val decided = awaitStatus(token, id, "APPROVED", "COUNTER_OFFER", "MANUAL_REVIEW", "REJECTED")
         assertThat(decided.get("status").asString()).isIn("APPROVED", "COUNTER_OFFER")
-        assertThat(decided.get("timeline").items().map { it.path("title").asString("") }).contains("Вы ответили на запрос банка")
+        assertThat(decided.get("timeline").items().map { it.path("title").asString("") })
+            .contains("Вы ответили на запрос банка", "Вы приложили документ Декларация УСН.pdf")
+
+        val analyst = token("analyst")
+        val dossier = call(analyst, "GET", "/bank/applications/$id")
+        val metrics = dossier.get("decisions").items().last().get("metrics")
+        assertThat(metrics.get("verifiedRevenueSource").asString()).isEqualTo("декларация по УСН за ${DocumentService.latestYear()} г., стр. 113")
+        assertThat(dossier.get("documents").items().single().get("usedAsEvidence").asBoolean()).isTrue()
     }
+
+    @Test
+    fun `ответ на запрос документов без документов — решение принимает специалист`() {
+        val token = token("demo-market")
+        val id = prepare(token, 5_000_000, 14_000_000)
+        awaitStatus(token, id, "INFO_REQUESTED")
+        call(token, "POST", "/client/applications/$id/info-response", """{"answer":"Документы пришлю позже, выручка около 14 млн"}""")
+        val app = awaitStatus(token, id, "MANUAL_REVIEW", "APPROVED", "COUNTER_OFFER", "REJECTED")
+        assertThat(app.get("status").asString()).isEqualTo("MANUAL_REVIEW")
+        val dossier = call(token("analyst"), "GET", "/bank/applications/$id")
+        assertThat(dossier.get("decisions").items().last().get("reasons").items().map { it.get("code").asString() })
+            .contains("REVENUE_NOT_CONFIRMED")
+    }
+
+    @Test
+    fun `скан декларации распознаётся через OCR, чужой ИНН и чужая компания`() {
+        val token = token("demo-market")
+        val draft = call(token, "POST", "/client/applications",
+            """{"productCode":"EXPRESS","amount":2000000,"termMonths":24,"purpose":"WORKING_CAPITAL"}""")
+        val id = draft.get("id").asString()
+
+        // Формат проверяется по содержимому, а не по имени файла
+        val wrongType = runCatching { upload(token, id, "выписка.pdf", "просто текст".toByteArray()) }
+        assertThat(wrongType.exceptionOrNull()?.message).contains("415")
+
+        // Документ на другой ИНН распознаётся, но не принимается как подтверждение
+        val foreign = upload(token, id, "чужая.pdf", marketDeclaration(inn = "019910010109"))
+        assertThat(foreign.get("status").asString()).isEqualTo("RECOGNIZED")
+        assertThat(foreign.get("usedAsEvidence").asBoolean()).isFalse()
+        assertThat(foreign.get("checks").items().map { it.get("ok").asBoolean(true) }).contains(false)
+
+        // Чужая компания не видит документ: 404, как и для несуществующего
+        val stranger = token("demo-coffee")
+        val denied = runCatching { call(stranger, "GET", "/client/applications/$id/documents") }
+        assertThat(denied.exceptionOrNull()?.message).contains("404")
+        val file = HttpClient.newHttpClient().send(
+            HttpRequest.newBuilder(URI("http://localhost:$port/api/v1/client/applications/$id/documents/${foreign.get("id").asString()}/file"))
+                .header("Authorization", "Bearer $stranger").build(),
+            HttpResponse.BodyHandlers.discarding(),
+        )
+        assertThat(file.statusCode()).isEqualTo(404)
+
+        // Скан (PNG) — через Tesseract, если он установлен в окружении
+        assumeTrue(ocrInstalled(), "tesseract не установлен — распознавание скана не проверяется")
+        val scan = upload(token, id, "скан декларации.png", ReportPdf.scan(marketDeclaration(income = 9_600_000)))
+        assertThat(scan.get("method").asString()).isEqualTo("распознавание изображения (OCR)")
+        assertThat(scan.get("status").asString()).isEqualTo("RECOGNIZED")
+        assertThat(scan.get("revenue").decimalValue()).isEqualByComparingTo("9600000")
+        assertThat(scan.get("usedAsEvidence").asBoolean()).isTrue()
+    }
+
+    private fun ocrInstalled(): Boolean = runCatching {
+        ProcessBuilder("tesseract", "--version").redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .start().waitFor() == 0
+    }.getOrDefault(false)
 
     @Test
     fun `оформление — подпись паролем от кабинета, выдача через АБС, график платежей`() {

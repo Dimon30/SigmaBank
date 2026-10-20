@@ -109,7 +109,7 @@ object DemoPersonas {
             extract = entrepreneur("019910040431", "325011000010840", PersonName("ТОРГОВЦЕВ", "МАКСИМ", "ОЛЕГОВИЧ"), 1,
                 LocalDate.of(2025, 9, 15), "47.71"),
             brand = "Магазин одежды «Демо-Маркет»",
-            taxpayer = TaxpayerInfo(4, "УСН", rub(3_900_000), rub(3_300_000), rub(117_000), BigDecimal.ZERO, 0),
+            taxpayer = TaxpayerInfo(4, "УСН", rub(4_200_000), rub(3_500_000), rub(126_000), BigDecimal.ZERO, 0),
             financials = null,
             creditHistory = CreditHistory(emptyList(), inquiries30d = 1, inquiries180d = 2, rejections180d = 0),
             monthlyTurnover = null,

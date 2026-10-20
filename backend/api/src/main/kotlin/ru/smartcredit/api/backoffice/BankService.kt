@@ -4,6 +4,8 @@ import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import ru.smartcredit.api.document.DocumentService
+import ru.smartcredit.api.document.DocumentView
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationEvent
@@ -184,6 +186,7 @@ data class Dossier(
     val offer: DossierOffer?,
     val infoRequest: InfoRequestBankView?,
     val contract: DossierContract?,
+    val documents: List<DocumentView>,
     val timeline: List<BankTimelineItem>,
     val actions: DossierActions,
 )
@@ -224,6 +227,7 @@ class BankService(
     private val idempotency: Idempotency,
     private val jdbc: JdbcClient,
     private val json: Jsonb,
+    private val documents: DocumentService,
 ) {
     // ---------------------------------------------------------------- очередь
 
@@ -344,6 +348,7 @@ class BankService(
                 DossierContract(it.number, it.signedAt, it.signatureId, it.documentHash, it.disbursedAt, it.loanAccount,
                     json.readList(it.schedule, ScheduleRow::class.java))
             },
+            documents = documents.views(app, user),
             timeline = events.listByApplication(app.id).map(::bankTimelineItem),
             actions = DossierActions(
                 canAssign = app.status == ApplicationStatus.MANUAL_REVIEW && app.assigneeId != user.id,
@@ -442,6 +447,8 @@ class BankService(
             EventTypes.OFFER_DECLINED -> "Клиент отказался от предложения"
             EventTypes.CONTRACT_SIGNED -> "Договор ${text("contractNumber").orEmpty()} подписан ПЭП"
             EventTypes.ASSIGNED -> "Заявку взял(а) в работу: ${text("assignee").orEmpty()}"
+            EventTypes.DOCUMENT_UPLOADED -> "Клиент приложил документ ${text("fileName").orEmpty()}"
+            EventTypes.DOCUMENT_REMOVED -> "Клиент удалил документ ${text("fileName").orEmpty()}"
             EventTypes.STATUS_CHANGED -> "${e.fromStatus?.title ?: "—"} → ${e.toStatus?.title ?: "—"}"
             else -> e.type
         }
@@ -450,6 +457,7 @@ class BankService(
                 "${it.get("title").asString()}: ${SOURCE_STATUS[it.get("status").asString()]}"
             }
             EventTypes.SOURCE_RETRY -> "${payload.get("sources")?.joinToString { it.asString() }} — попытка ${payload.get("attempt")?.asInt()} из ${payload.get("maxAttempts")?.asInt()}"
+            EventTypes.DOCUMENT_UPLOADED -> EventTypes.documentNote(payload)
             else -> text("message")
         }
         val actor = when (e.actorType) {

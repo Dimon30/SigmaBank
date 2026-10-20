@@ -1,11 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  downloadFile,
   unwrap,
+  uploadFile,
   useAuth,
   type ApplicationForm,
   type ApplicationSummary,
   type ApplicationView,
   type CompanyView,
+  type DemoDocument,
+  type DocumentView,
   type FeedResponse,
   type PurposeCode,
   type RecommendationResponse,
@@ -202,5 +206,63 @@ export function useMarkRead() {
   return useMutation({
     mutationFn: (key: string) => unwrap(api.POST('/api/v1/client/feed/{key}/read', { params: { path: { key } } })),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['feed'] }),
+  });
+}
+
+// ------------------------------------------------------------------ документы
+
+/** Загрузка документа: сервер сразу распознаёт его и сверяет с заявкой. */
+export function useUploadDocument(appId: string) {
+  const { token } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => uploadFile<DocumentView>(`/client/applications/${appId}/documents`, file, token),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['application', appId] }),
+  });
+}
+
+export function useDeleteDocument(appId: string) {
+  const { api } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (documentId: string) =>
+      unwrap(api.DELETE('/api/v1/client/applications/{id}/documents/{documentId}', { params: { path: { id: appId, documentId } } })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['application', appId] }),
+  });
+}
+
+export function useDownloadDocument(appId: string) {
+  const { token } = useAuth();
+  return useMutation({
+    mutationFn: (doc: DocumentView) => downloadFile(`/client/applications/${appId}/documents/${doc.id}/file`, token, doc.fileName),
+  });
+}
+
+/** Документы из бухгалтерии клиента — чтобы приложить файл, не выходя из кабинета. */
+export function useAccountingDocuments() {
+  const { api } = useAuth();
+  return useQuery({
+    queryKey: ['accounting-documents'],
+    queryFn: () => unwrap(api.GET('/api/v1/client/demo-documents')) as Promise<DemoDocument[]>,
+    staleTime: Infinity,
+  });
+}
+
+/** Берёт документ из бухгалтерии и сразу прикладывает его к заявке. */
+export function useAttachFromAccounting(appId: string) {
+  const { token } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ form, format }: { form: string; format: 'pdf' | 'png' }) => {
+      const response = await fetch(`/api/v1/client/demo-documents/${form}?format=${format}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) throw new Error('Бухгалтерия не отдала документ');
+      const blob = await response.blob();
+      const base = form === 'USN_DECLARATION' ? 'Декларация УСН' : 'Отчёт о финансовых результатах';
+      const name = format === 'png' ? `${base} — скан.png` : `${base}.pdf`;
+      return uploadFile<DocumentView>(`/client/applications/${appId}/documents`, new File([blob], name, { type: blob.type }), token);
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['application', appId] }),
   });
 }

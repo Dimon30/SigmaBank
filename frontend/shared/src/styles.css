@@ -317,3 +317,123 @@ body {
   background: var(--color-light-status-positive, #0cc44d);
   box-shadow: 0 0 0 3px rgb(12 196 77 / 18%);
 }
+
+/* Документы клиента */
+.sc-doclist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.sc-doc {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--sc-border);
+  border-radius: 12px;
+  background: var(--sc-surface);
+}
+.sc-doc__head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sc-doc__icon {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: var(--sc-bg);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--sc-text-secondary);
+}
+.sc-doc__main {
+  flex: 1;
+  min-width: 180px;
+  display: grid;
+  gap: 2px;
+}
+.sc-doc__name {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--sc-border);
+  cursor: pointer;
+  word-break: break-word;
+}
+.sc-doc__meta {
+  font-size: 13px;
+  color: var(--sc-text-secondary);
+}
+.sc-doc__status {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.sc-doc__status--ok {
+  background: #e3f8ea;
+  color: #0a7a35;
+}
+.sc-doc__status--info {
+  background: var(--sc-bg);
+  color: var(--sc-text-secondary);
+}
+.sc-doc__status--warn {
+  background: #fff1e0;
+  color: #9a5b00;
+}
+.sc-doc__figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 14px;
+}
+.sc-doc__checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.sc-doc__checks li {
+  position: relative;
+  padding-left: 20px;
+}
+.sc-doc__checks li::before {
+  position: absolute;
+  left: 2px;
+  font-weight: 700;
+}
+.sc-doc__check--ok::before {
+  content: '✓';
+  color: #0cc44d;
+}
+.sc-doc__check--warn::before {
+  content: '!';
+  left: 6px;
+  color: #f7a70c;
+}
+.sc-doc__check--info::before {
+  content: '•';
+  left: 5px;
+  color: var(--sc-text-secondary);
+}
+.sc-doc__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

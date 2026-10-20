@@ -89,10 +89,17 @@ erDiagram
     DOCUMENTS {
         uuid id PK
         uuid application_id FK
-        varchar type
+        uuid company_id FK
         varchar file_name
+        varchar content_type
         varchar sha256
-        jsonb extracted
+        varchar storage_key "файл — на volume documents"
+        varchar status "RECOGNIZED/UNRECOGNIZED/FAILED"
+        varchar method "PDF_TEXT/OCR"
+        varchar kind "INCOME_STATEMENT/USN_DECLARATION"
+        varchar doc_inn
+        int doc_year
+        jsonb lines "код строки → рубли"
     }
     SCORING_RESULTS {
         bigint id PK

@@ -1,5 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { unwrap, useAuth, type Dossier, type QueueGroup, type QueueResponse } from '@smartcredit/shared';
+import {
+  downloadFile,
+  unwrap,
+  useAuth,
+  type DocumentView,
+  type Dossier,
+  type QueueGroup,
+  type QueueResponse,
+} from '@smartcredit/shared';
 
 export function useQueue(group: QueueGroup | null, mine: boolean, q: string) {
   const { api } = useAuth();
@@ -66,4 +74,11 @@ export function useRequestInfo(id: string) {
   return useDossierMutation<{ question: string; requiredDocuments: string[] }>(id, (body) =>
     unwrap(api.POST('/api/v1/bank/applications/{id}/info-request', { params: { path: { id } }, body })) as Promise<Dossier>,
   );
+}
+
+export function useDownloadDocument(appId: string) {
+  const { token } = useAuth();
+  return useMutation({
+    mutationFn: (doc: DocumentView) => downloadFile(`/bank/applications/${appId}/documents/${doc.id}/file`, token, doc.fileName),
+  });
 }

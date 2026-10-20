@@ -9,6 +9,9 @@ import org.springframework.web.bind.MissingRequestHeaderException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
+import org.springframework.web.multipart.MaxUploadSizeExceededException
+import org.springframework.web.multipart.MultipartException
+import org.springframework.web.multipart.support.MissingServletRequestPartException
 import org.springframework.web.servlet.resource.NoResourceFoundException
 
 /** Единый формат ошибки API: { code, message, details }. */
@@ -58,6 +61,14 @@ class GlobalExceptionHandler {
     @ExceptionHandler(MissingRequestHeaderException::class)
     fun missingHeader(e: MissingRequestHeaderException) =
         ResponseEntity.badRequest().body(ErrorResponse("MISSING_HEADER", "Нужен заголовок ${e.headerName}"))
+
+    @ExceptionHandler(MaxUploadSizeExceededException::class)
+    fun tooLarge(e: MaxUploadSizeExceededException) =
+        ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(ErrorResponse("FILE_TOO_LARGE", "Файл больше 10 МБ"))
+
+    @ExceptionHandler(MissingServletRequestPartException::class, MultipartException::class)
+    fun badMultipart(e: Exception) =
+        ResponseEntity.badRequest().body(ErrorResponse("NO_FILE", "Приложите файл в поле file"))
 
     @ExceptionHandler(NoResourceFoundException::class)
     fun noResource(e: NoResourceFoundException) =

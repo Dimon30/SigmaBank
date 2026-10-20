@@ -22,9 +22,7 @@ export function CompanyPage() {
     >
       <div className='sc-stack'>
         <Plate view={c.source.available ? 'common' : 'attention'} title={`Сведения из ${c.source.register}`}>
-          {c.source.message ??
-            `${c.source.format}. Получены ${formatDateTime(c.source.syncedAt)}. ` +
-              'В прототипе реестр смоделирован: данные синтетические, формат — как у ФНС.'}
+          {c.source.message ?? `${c.source.format}. Получены ${formatDateTime(c.source.syncedAt)}.`}
         </Plate>
 
         <Card title='Регистрация'>

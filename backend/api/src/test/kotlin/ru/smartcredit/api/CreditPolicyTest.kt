@@ -7,6 +7,7 @@ import ru.smartcredit.api.assessment.CreditPolicy
 import ru.smartcredit.api.assessment.Grade
 import ru.smartcredit.api.assessment.Outcome
 import ru.smartcredit.api.assessment.Scorecard
+import ru.smartcredit.api.document.DocumentRevenue
 import ru.smartcredit.api.integration.BkiObligationData
 import ru.smartcredit.api.integration.BkiReportData
 import ru.smartcredit.api.integration.BkiSummaryData
@@ -100,9 +101,39 @@ class CreditPolicyTest {
         val d = decide(i, express)
         assertThat(d.outcome).isEqualTo(Outcome.INFO_REQUESTED)
         assertThat(d.infoRequest!!.requiredDocuments).isNotEmpty()
-        // После ответа на запрос — решение по существу
-        val after = decide(i.copy(documentsProvided = true), express)
-        assertThat(after.outcome).isIn(Outcome.APPROVED, Outcome.COUNTER_OFFER)
+        // Ответ без документов: подтвердить выручку нечем — решает специалист
+        val textOnly = decide(i.copy(documentsProvided = true), express)
+        assertThat(textOnly.outcome).isEqualTo(Outcome.MANUAL_REVIEW)
+        assertThat(textOnly.reasons.map { it.code }).contains("REVENUE_NOT_CONFIRMED")
+        // Декларация по УСН подтвердила выручку — решение по существу
+        val source = "декларация по УСН за 2025 г., стр. 113"
+        val withDeclaration = decide(i.copy(documentsProvided = true,
+            documentRevenue = DocumentRevenue(UUID.randomUUID(), rub(14_000_000), rub(14_000_000), 2025, null, source)), express)
+        assertThat(withDeclaration.outcome).isIn(Outcome.APPROVED, Outcome.COUNTER_OFFER)
+        assertThat(withDeclaration.metrics["verifiedRevenueSource"]).isEqualTo(source)
+    }
+
+    @Test
+    fun `молодой ИП — доход за неполный год в годовом выражении, нагрузка с запасом до порога`() {
+        // «Демо-Маркет»: зарегистрирован 15.09.2025, доход за 2025 год 4 200 000 ₽ за 108 дней → 14 194 444 ₽ в год
+        val annual = DocumentRevenue(UUID.randomUUID(), rub(14_194_444), rub(4_200_000), 2025, 108,
+            "декларация по УСН за 2025 г., стр. 113 (в годовом выражении)")
+        val i = input(express, 5_000_000, 24, 14_000_000, 1_200_000, 0, kind = EntityKind.IP, age = 13, section = 'G', bki = bki(0))
+            .copy(documentsProvided = true, documentRevenue = annual)
+        val d = decide(i, express)
+        assertThat(d.outcome).isEqualTo(Outcome.APPROVED)
+        assertThat(d.metrics["debtLoad"] as BigDecimal).isLessThan(BigDecimal("0.24"))
+        assertThat(d.reasons.map { it.code }).doesNotContain("REVENUE_DISCREPANCY", "REVENUE_NOT_CONFIRMED")
+    }
+
+    @Test
+    fun `документ на чужой ИНН — ручное рассмотрение`() {
+        val i = input(express, 1_500_000, 24, 9_600_000, 1_450_000, 38_000, kind = EntityKind.IP, age = 41, section = 'I', turnover = 820_000)
+            .copy(documentInnMismatch = true)
+        val d = decide(i, express)
+        assertThat(d.outcome).isEqualTo(Outcome.MANUAL_REVIEW)
+        assertThat(d.recommendation).isEqualTo(Outcome.APPROVED)
+        assertThat(d.reasons.map { it.code }).contains("DOCUMENT_INN_MISMATCH")
     }
 
     @Test

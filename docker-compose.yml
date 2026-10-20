@@ -63,6 +63,7 @@ services:
       LLM_MODEL: ${LLM_MODEL:-qwen3:4b-instruct-2507-q4_K_M}
       DEMO_MODE: ${DEMO_MODE:-true}
       LOG_FORMAT: ${LOG_FORMAT:-logstash}
+      DOCUMENTS_DIR: /data/documents
     volumes:
       - documents:/data/documents
     ports:

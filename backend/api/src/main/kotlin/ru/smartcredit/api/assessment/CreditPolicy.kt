@@ -59,6 +59,9 @@ object CreditPolicy {
             "rate" to rate,
             "verifiedRevenue" to i.verifiedRevenue,
             "verifiedRevenueSource" to i.verifiedRevenueSource,
+            "documentRevenue" to i.documentRevenue?.let {
+                mapOf("reported" to it.reported, "annual" to it.amount, "year" to it.year, "activeDays" to it.activeDays, "source" to it.source)
+            },
             "revenueForLoad" to i.revenueForLoad,
             "existingMonthlyPayments" to existing,
             "maxDebtLoad" to MAX_DEBT_LOAD,
@@ -146,6 +149,15 @@ object CreditPolicy {
             i.revenueDiscrepancy?.takeIf { it > BigDecimal("0.5") }?.let {
                 add(Reason("REVENUE_DISCREPANCY", "Заявленная выручка расходится с подтверждённой на ${pct(it)}",
                     "Специалисту нужно сверить выручку"))
+            }
+            // Клиент ответил на запрос документов, но выручку подтвердить нечем: ответ проверяет человек
+            if (i.documentsProvided && i.verifiedRevenue == null) {
+                add(Reason("REVENUE_NOT_CONFIRMED", "Ответ на запрос документов не подтверждает выручку: документ не приложен или не распознан",
+                    "Специалист проверит ваш ответ на запрос документов"))
+            }
+            if (i.documentInnMismatch) {
+                add(Reason("DOCUMENT_INN_MISMATCH", "Среди документов есть выписанный на другой ИНН",
+                    "Специалисту нужно проверить приложенные документы"))
             }
         }
         if (triggers.isNotEmpty()) {

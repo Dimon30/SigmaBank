@@ -8,6 +8,7 @@ import { Link, useParams } from 'react-router';
 import {
   Card,
   COLLATERAL_TITLES,
+  DocumentItem,
   ErrorPlate,
   Fact,
   formatAge,
@@ -20,7 +21,7 @@ import {
   StatusBadge,
   type Dossier,
 } from '@smartcredit/shared';
-import { useAssign, useDecide, useDossier, useRequestInfo, type DecisionInput } from '../api';
+import { useAssign, useDecide, useDossier, useDownloadDocument, useRequestInfo, type DecisionInput } from '../api';
 
 const OUTCOME_TITLES: Record<string, string> = {
   APPROVED: 'Одобрить',
@@ -56,6 +57,7 @@ export function DossierPage() {
           <ApplicationCard d={d} />
           <CompanyCard d={d} />
           <FinancialsCard d={d} />
+          <DocumentsCard d={d} />
           <CreditHistoryCard d={d} />
           <SourcesCard d={d} />
         </div>
@@ -235,6 +237,21 @@ function FinancialsCard({ d }: { d: Dossier }) {
           {t.isClient && <Fact label='Среднемесячные поступления'>{formatMoney(t.averageMonthlyCredit)}</Fact>}
         </div>
       )}
+    </Card>
+  );
+}
+
+function DocumentsCard({ d }: { d: Dossier }) {
+  const download = useDownloadDocument(d.application.id);
+  if (d.documents.length === 0) return null;
+  return (
+    <Card title='Документы клиента' aside={<span className='sc-muted sc-small'>распознаны автоматически, сверены с заявкой и источниками</span>}>
+      <ul className='sc-doclist'>
+        {d.documents.map((doc) => (
+          <DocumentItem key={doc.id} doc={doc} onDownload={() => download.mutate(doc)} />
+        ))}
+      </ul>
+      {download.error && <ErrorPlate error={download.error} />}
     </Card>
   );
 }

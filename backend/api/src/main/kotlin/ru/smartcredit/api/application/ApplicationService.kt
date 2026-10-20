@@ -9,6 +9,9 @@ import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.conveyor.ConveyorProperties
 import ru.smartcredit.api.conveyor.Stage
 import ru.smartcredit.api.contract.ContractRepository
+import ru.smartcredit.api.document.DocumentRepository
+import ru.smartcredit.api.document.DocumentService
+import ru.smartcredit.api.document.DocumentView
 import ru.smartcredit.api.conveyor.TaskRepository
 import ru.smartcredit.api.product.ScheduleRow
 import ru.smartcredit.api.common.BadRequestException
@@ -155,6 +158,7 @@ data class ApplicationView(
     val offer: OfferView?,
     val infoRequest: InfoRequestView?,
     val contract: ContractView?,
+    val documents: List<DocumentView>,
     val timeline: List<TimelineItem>,
 )
 
@@ -170,6 +174,8 @@ class ApplicationService(
     private val tasks: TaskRepository,
     private val conveyor: ConveyorProperties,
     private val contracts: ContractRepository,
+    private val documents: DocumentService,
+    private val documentRepository: DocumentRepository,
 ) {
     @Transactional
     fun createDraft(user: CurrentUser, request: CreateDraftRequest): ApplicationView {
@@ -266,12 +272,17 @@ class ApplicationService(
     /** Ответ на запрос банка: заявка возвращается на проверку и снова проходит конвейер. */
     @Transactional
     fun answerInfoRequest(user: CurrentUser, id: UUID, answer: String): ApplicationView {
-        val text = answer.trim()
-        if (text.length < 2) throw BadRequestException("EMPTY_ANSWER", "Напишите ответ на запрос банка")
         val app = load(user, id)
         Transitions.check(app.status, ApplicationStatus.CHECKING, ActorType.CLIENT)
         val request = assessments.latestInfoRequest(app.id)?.takeIf { it.state == "OPEN" }
             ?: throw ConflictException("NO_OPEN_REQUEST", "Нет открытого запроса информации")
+        // Ответ — текст, приложенные после запроса документы или и то и другое
+        val attached = documentRepository.listByApplication(app.id).filter { !it.createdAt.isBefore(request.createdAt) }
+        val text = listOfNotNull(
+            answer.trim().takeIf { it.length >= 2 },
+            attached.takeIf { it.isNotEmpty() }?.joinToString(prefix = "Приложены документы: ") { it.fileName },
+        ).joinToString("\n")
+        if (text.isEmpty()) throw BadRequestException("EMPTY_ANSWER", "Напишите ответ или приложите документы")
         assessments.answerInfoRequest(request.id, text.take(MAX_TEXT))
         transition(app, ApplicationStatus.CHECKING, ActorType.CLIENT, user, EventTypes.INFO_PROVIDED,
             mapOf("infoRequestId" to request.id))
@@ -330,6 +341,7 @@ class ApplicationService(
                 ContractView(it.number, it.signedAt, it.signatureId, "Простая электронная подпись (63-ФЗ, ст. 9)", it.documentHash,
                     it.disbursedAt, it.loanAccount, it.settlementAccount, json.readList(it.schedule, ScheduleRow::class.java))
             },
+            documents = documents.views(app, user),
             timeline = events.listByApplication(app.id).mapNotNull(EventTypes::clientTimelineItem),
         )
     }
@@ -476,6 +488,8 @@ object EventTypes {
     const val OFFER_DECLINED = "OFFER_DECLINED"
     const val CONTRACT_SIGNED = "CONTRACT_SIGNED"
     const val ASSIGNED = "ASSIGNED"
+    const val DOCUMENT_UPLOADED = "DOCUMENT_UPLOADED"
+    const val DOCUMENT_REMOVED = "DOCUMENT_REMOVED"
 
     private val STATUS_TITLES = mapOf(
         ApplicationStatus.CHECKING to "Проверяем данные заявки",
@@ -514,6 +528,8 @@ object EventTypes {
             OFFER_DECLINED -> "Вы отказались от предложения" to null
             CONTRACT_SIGNED -> "Вы подписали договор ${text("contractNumber").orEmpty()}" to "Простая электронная подпись, идентификатор ${text("signatureId").orEmpty()}"
             ASSIGNED -> "Заявку взял в работу специалист банка" to null
+            DOCUMENT_UPLOADED -> "Вы приложили документ ${text("fileName").orEmpty()}" to documentNote(payload)
+            DOCUMENT_REMOVED -> "Вы удалили документ ${text("fileName").orEmpty()}" to null
             else -> return null
         }
         val actor = when (e.actorType) {
@@ -522,5 +538,18 @@ object EventTypes {
             ActorType.SYSTEM -> "Кредитный конвейер"
         }
         return TimelineItem(e.id, e.type, title, description, e.createdAt, actor)
+    }
+
+    /** «Декларация по УСН за 2025 г. — распознан» по полезной нагрузке события загрузки. */
+    fun documentNote(payload: JsonNode?): String? {
+        val kind = payload?.get("kindTitle")?.takeIf { it.isString }?.asString()
+        val year = payload?.get("year")?.takeIf { it.isNumber }?.asInt()
+        val status = when (payload?.get("status")?.takeIf { it.isString }?.asString()) {
+            "RECOGNIZED" -> "распознан"
+            "UNRECOGNIZED" -> "показатели не найдены"
+            "FAILED" -> "файл не удалось прочитать"
+            else -> null
+        }
+        return listOfNotNull(kind?.let { k -> year?.let { "$k за $it г." } ?: k }, status).joinToString(" — ").ifEmpty { null }
     }
 }

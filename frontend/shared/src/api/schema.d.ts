@@ -175,6 +175,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/client/applications/{id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Документы заявки со сверкой */
+        get: operations["list_1"];
+        put?: never;
+        /** Загрузить документ (PDF, PNG, JPEG до 10 МБ): распознаётся сразу, показатели сверяются с заявкой */
+        post: operations["upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/client/applications/{id}/cancel": {
         parameters: {
             query?: never;
@@ -320,7 +338,7 @@ export interface paths {
             cookie?: never;
         };
         /** Каталог продуктов */
-        get: operations["list_1"];
+        get: operations["list_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -397,6 +415,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/client/demo-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Документы из бухгалтерии клиента для проверки загрузки (только в демо-режиме) */
+        get: operations["list_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/demo-documents/{form}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Скачать документ из бухгалтерии клиента: format=pdf — файл, format=png — скан (только в демо-режиме) */
+        get: operations["download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/client/company": {
         parameters: {
             query?: never;
@@ -406,6 +458,23 @@ export interface paths {
         };
         /** Сведения о компании (при первом обращении — из ЕГРЮЛ/ЕГРИП) */
         get: operations["get_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/applications/{id}/documents/{documentId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Скачать файл документа */
+        get: operations["file"];
         put?: never;
         post?: never;
         delete?: never;
@@ -448,6 +517,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bank/applications/{id}/documents/{documentId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Скачать файл документа клиента */
+        get: operations["file_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/me": {
         parameters: {
             query?: never;
@@ -477,6 +563,23 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/applications/{id}/documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Удалить документ (пока заявка — черновик или ждёт ответа на запрос банка) */
+        delete: operations["delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -666,6 +769,7 @@ export interface components {
             offer: components["schemas"]["OfferView"] | null;
             infoRequest: components["schemas"]["InfoRequestView"] | null;
             contract: components["schemas"]["ContractView"] | null;
+            documents: components["schemas"]["DocumentView"][];
             timeline: components["schemas"]["TimelineItem"][];
         };
         ClientStage: {
@@ -695,6 +799,39 @@ export interface components {
             reasons: string[];
             /** Format: date-time */
             decidedAt: string;
+        };
+        DocumentCheck: {
+            ok: boolean | null;
+            text: string;
+        };
+        DocumentView: {
+            /** Format: uuid */
+            id: string;
+            fileName: string;
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** Format: date-time */
+            uploadedAt: string;
+            /** @enum {string} */
+            status: "RECOGNIZED" | "UNRECOGNIZED" | "FAILED";
+            statusTitle: string;
+            method: string | null;
+            /** @enum {string|null} */
+            kind: "INCOME_STATEMENT" | "USN_DECLARATION" | null;
+            kindTitle: string | null;
+            inn: string | null;
+            /** Format: int32 */
+            year: number | null;
+            revenue: number | null;
+            revenueLine: string | null;
+            netProfit: number | null;
+            annualizedRevenue: number | null;
+            usedAsEvidence: boolean;
+            checks: components["schemas"]["DocumentCheck"][];
+            /** Format: int32 */
+            recognitionMs: number | null;
+            canDelete: boolean;
         };
         Estimate: {
             rate: number;
@@ -871,6 +1008,7 @@ export interface components {
             offer: components["schemas"]["DossierOffer"] | null;
             infoRequest: components["schemas"]["InfoRequestBankView"] | null;
             contract: components["schemas"]["DossierContract"] | null;
+            documents: components["schemas"]["DocumentView"][];
             timeline: components["schemas"]["BankTimelineItem"][];
             actions: components["schemas"]["DossierActions"];
         };
@@ -1112,6 +1250,13 @@ export interface components {
         FeedResponse: {
             profile: components["schemas"]["FeedProfile"];
             cards: components["schemas"]["FeedCard"][];
+        };
+        DemoDocument: {
+            form: string;
+            title: string;
+            /** Format: int32 */
+            year: number;
+            formats: string[];
         };
         ApplicationSummary: {
             /** Format: uuid */
@@ -1442,6 +1587,57 @@ export interface operations {
             };
         };
     };
+    list_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentView"][];
+                };
+            };
+        };
+    };
+    upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentView"];
+                };
+            };
+        };
+    };
     cancel: {
         parameters: {
             query?: never;
@@ -1659,7 +1855,7 @@ export interface operations {
             };
         };
     };
-    list_1: {
+    list_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -1763,6 +1959,50 @@ export interface operations {
             };
         };
     };
+    list_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DemoDocument"][];
+                };
+            };
+        };
+    };
+    download: {
+        parameters: {
+            query?: {
+                format?: string;
+            };
+            header?: never;
+            path: {
+                form: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     get_3: {
         parameters: {
             query?: never;
@@ -1779,6 +2019,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CompanyView"];
+                };
+            };
+        };
+    };
+    file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };
@@ -1829,6 +2092,29 @@ export interface operations {
             };
         };
     };
+    file_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -1866,6 +2152,27 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["DemoAccount"][];
                 };
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -52,3 +52,6 @@ export type Dossier = Omit<S['Dossier'], 'application'> & {
 };
 export type Factor = S['Factor'];
 export type ScheduleRow = S['ScheduleRow'];
+export type DocumentView = S['DocumentView'];
+export type DocumentCheck = S['DocumentCheck'];
+export type DemoDocument = S['DemoDocument'];

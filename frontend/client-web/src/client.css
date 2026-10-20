@@ -494,3 +494,48 @@
     overflow-x: auto;
   }
 }
+
+/* Загрузка документов */
+.sc-upload {
+  display: grid;
+  gap: 10px;
+}
+.sc-dropzone {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 20px 16px;
+  border: 1.5px dashed #b9bec5;
+  border-radius: 12px;
+  background: var(--sc-bg);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.sc-dropzone:hover,
+.sc-dropzone--over {
+  border-color: var(--sc-accent);
+  background: #fff5f4;
+}
+.sc-dropzone--busy {
+  cursor: progress;
+  opacity: 0.8;
+}
+.sc-dropzone__title {
+  font-weight: 600;
+}
+.sc-dropzone__hint {
+  font-size: 13px;
+  color: var(--sc-text-secondary);
+}
+.sc-upload__accounting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sc-upload__source {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}

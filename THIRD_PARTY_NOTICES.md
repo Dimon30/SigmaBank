@@ -74,9 +74,11 @@
 | Eclipse Temurin JRE | `eclipse-temurin:21-jre-noble` | GPL-2.0 with Classpath Exception |
 | Gradle (образ сборки) | `gradle:9.5.1-jdk21` | Apache-2.0 |
 | Node.js (образ сборки) | `node:24-alpine` | MIT |
-| Tesseract OCR + русский языковой пакет | пакеты Ubuntu `tesseract-ocr`, `tesseract-ocr-rus` | Apache-2.0 |
+| Tesseract OCR и языковые модели `rus`, `eng` (tessdata) | пакеты Ubuntu `tesseract-ocr`, `tesseract-ocr-rus`, `tesseract-ocr-eng` | Apache-2.0 |
 | Ollama (профиль `ai`) | `ollama/ollama:0.40.6` | MIT |
 
 ## Шрифты и изображения
 
-Сторонние шрифты и изображения не встраиваются. Используется системный шрифтовой стек; фирменный шрифт Альфа-Банка не используется.
+В интерфейсе сторонние шрифты и изображения не встраиваются: используется системный шрифтовой стек; фирменный шрифт Альфа-Банка не используется.
+
+Демо-документы (PDF декларации и отчётности, которые формирует симулятор) набраны шрифтом **DejaVu Sans 2.37** (взят из пакета Ubuntu `fonts-dejavu-core`). Лицензия — Bitstream Vera Fonts License (изменения DejaVu — общественное достояние): свободное использование и распространение при сохранении уведомления. Текст лицензии: `backend/fns-common/src/main/resources/fns/fonts/DejaVu-LICENSE.txt`.

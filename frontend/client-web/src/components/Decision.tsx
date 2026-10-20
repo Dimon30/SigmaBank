@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Card, ErrorPlate, Fact, formatDate, formatMoney, formatMonths, type ApplicationView } from '@smartcredit/shared';
 import { useAcceptOffer, useAnswerInfo, useDeclineOffer } from '../api';
+import { DocumentList, DocumentUpload } from './Documents';
 
 /** Причины решения без повтора основного текста (у решения специалиста они совпадают). */
 const reasonsOf = (app: ApplicationView) => app.decision?.reasons.filter((r) => r !== app.decision?.message) ?? [];
@@ -93,6 +94,8 @@ export function InfoRequestCard({ app }: { app: ApplicationView }) {
   const request = app.infoRequest;
   if (!request) return null;
   const open = app.status === 'INFO_REQUESTED' && request.state === 'OPEN';
+  // Документы, приложенные уже после запроса, — сами по себе ответ
+  const attached = app.documents.filter((d) => Date.parse(d.uploadedAt) >= Date.parse(request.createdAt));
 
   return (
     <Card className='sc-request-card'>
@@ -114,8 +117,10 @@ export function InfoRequestCard({ app }: { app: ApplicationView }) {
       )}
       {open ? (
         <>
+          <DocumentUpload appId={app.id} />
+          <DocumentList app={app} />
           <Textarea
-            label='Ваш ответ'
+            label={attached.length > 0 ? 'Комментарий (необязательно)' : 'Ваш ответ'}
             block
             minRows={3}
             maxLength={2000}
@@ -123,8 +128,13 @@ export function InfoRequestCard({ app }: { app: ApplicationView }) {
             onChange={(_, { value }) => setText(value)}
           />
           <div className='sc-row'>
-            <Button view='accent' disabled={text.trim().length < 2} loading={answer.isPending} onClick={() => answer.mutate(text)}>
-              Отправить ответ
+            <Button
+              view='accent'
+              disabled={text.trim().length < 2 && attached.length === 0}
+              loading={answer.isPending}
+              onClick={() => answer.mutate(text)}
+            >
+              {attached.length > 0 ? 'Отправить документы' : 'Отправить ответ'}
             </Button>
             <span className='sc-muted'>После ответа заявка снова пройдёт проверку автоматически</span>
           </div>

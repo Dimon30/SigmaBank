@@ -31,20 +31,53 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
   const response = await fetch(`${API_BASE}${path}`, { ...init, headers });
-  if (!response.ok) {
-    let body: { code?: string; message?: string } | null = null;
-    try {
-      body = await response.json();
-    } catch {
-      body = null;
-    }
-    throw new ApiError(
-      response.status,
-      body?.code ?? `HTTP_${response.status}`,
-      body?.message ?? response.statusText,
-      body,
-    );
-  }
+  if (!response.ok) throw await errorOf(response);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+/** Ошибка из ответа сервера; 413 от прокси приходит без JSON — сообщение подставляем сами. */
+async function errorOf(response: Response): Promise<ApiError> {
+  let body: { code?: string; message?: string } | null = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (response.status === 413 && !body) return new ApiError(413, 'FILE_TOO_LARGE', 'Файл больше 10 МБ');
+  return new ApiError(response.status, body?.code ?? `HTTP_${response.status}`, body?.message ?? response.statusText, body);
+}
+
+const authHeaders = (token: string | null): HeadersInit => (token ? { Authorization: `Bearer ${token}` } : {});
+
+/** Загрузка файла (multipart/form-data): заголовок с границей частей браузер ставит сам. */
+export async function uploadFile<T>(path: string, file: File, token: string | null): Promise<T> {
+  const body = new FormData();
+  body.append('file', file);
+  const response = await fetch(`${API_BASE}${path}`, { method: 'POST', headers: authHeaders(token), body });
+  if (!response.ok) throw await errorOf(response);
+  return (await response.json()) as T;
+}
+
+/** Скачивание с авторизацией: обычная ссылка не передаст Bearer-токен, поэтому файл берём через blob. */
+export async function downloadFile(path: string, token: string | null, fallbackName: string): Promise<void> {
+  const response = await fetch(`${API_BASE}${path}`, { headers: authHeaders(token) });
+  if (!response.ok) throw await errorOf(response);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileNameOf(response.headers.get('Content-Disposition')) ?? fallbackName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Имя файла из Content-Disposition: filename*=UTF-8''… (кириллица) или filename="…". */
+function fileNameOf(header: string | null): string | null {
+  if (!header) return null;
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1];
+  if (encoded) return decodeURIComponent(encoded);
+  return /filename="([^"]+)"/i.exec(header)?.[1] ?? null;
 }

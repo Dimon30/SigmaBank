@@ -103,7 +103,7 @@ export function LoginScreen({
               {demoTitle}
             </Typography.Title>
             <Typography.Text view='primary-small' color='secondary' tag='p'>
-              Демо-режим: вход в один клик. Все компании и данные вымышленные. Пароль для всех — demo1234.
+              Вход в один клик для проверки сценариев. Пароль для всех — demo1234.
             </Typography.Text>
             <ul className='sc-demo__list'>
               {accounts.map((a) => (

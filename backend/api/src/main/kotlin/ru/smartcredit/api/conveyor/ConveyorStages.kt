@@ -22,6 +22,7 @@ import ru.smartcredit.api.assessment.Scorecard
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.company.CompanyRepository
 import ru.smartcredit.api.contract.ContractService
+import ru.smartcredit.api.document.DocumentService
 import ru.smartcredit.api.integration.BkiReportData
 import ru.smartcredit.api.integration.RegistryClient
 import ru.smartcredit.api.integration.SourceClients
@@ -60,6 +61,7 @@ class ConveyorStages(
     private val tx: TransactionTemplate,
     private val json: Jsonb,
     private val contracts: ContractService,
+    private val documents: DocumentService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -207,6 +209,7 @@ class ConveyorStages(
         val form = json.tree(app.form)
         fun num(path: String): BigDecimal? = form.at(path).takeIf { it.isNumber }?.decimalValue()
         val bkiStatus = stored[SourceCode.BKI]?.status
+        val evidence = documents.evidence(app)
         return AssessmentInput(
             productCode = product.code,
             amount = app.amount!!,
@@ -225,6 +228,8 @@ class ConveyorStages(
             bkiAvailable = bkiStatus == "OK" || bkiStatus == "NOT_FOUND",
             turnover = ok(SourceCode.ABS, TurnoverData::class.java),
             documentsProvided = assessments.documentsProvided(app.id),
+            documentRevenue = evidence.revenue,
+            documentInnMismatch = evidence.innMismatch,
         )
     }
 

@@ -1,5 +1,6 @@
 package ru.smartcredit.api.assessment
 
+import ru.smartcredit.api.document.DocumentRevenue
 import ru.smartcredit.api.integration.BkiReportData
 import ru.smartcredit.api.integration.StatementsData
 import ru.smartcredit.api.integration.TaxpayerData
@@ -28,21 +29,29 @@ data class AssessmentInput(
     val bki: BkiReportData?,
     val bkiAvailable: Boolean,
     val turnover: TurnoverData?,
-    /** Клиент ответил на запрос документов (в Ф4 — загрузил и документы распознаны). */
+    /** Клиент ответил на запрос документов (reason_code DOCUMENTS_REQUIRED). */
     val documentsProvided: Boolean,
+    /** Выручка из распознанного документа клиента с его ИНН, в годовом выражении. */
+    val documentRevenue: DocumentRevenue? = null,
+    /** Среди приложенных документов есть выписанный на другой ИНН. */
+    val documentInnMismatch: Boolean = false,
 ) {
+    private val turnoverRevenue: BigDecimal?
+        get() = turnover?.takeIf { it.isClient && it.months >= 6 }?.averageMonthlyCredit?.multiply(BigDecimal(12))
+
     /**
-     * Подтверждённая годовая выручка: ГИР БО (стр. 2110) → обороты по счёту в банке × 12.
-     * «Прозрачный бизнес» не публикует доходы ИП, поэтому для ИП без счёта в банке подтверждения нет.
+     * Подтверждённая годовая выручка: ГИР БО (стр. 2110) → обороты по счёту в банке × 12 → документ клиента
+     * (ОФР, стр. 2110, или декларация по УСН, стр. 113). «Прозрачный бизнес» не публикует доходы ИП,
+     * поэтому ИП без счёта в банке подтверждают выручку документом.
      */
     val verifiedRevenue: BigDecimal?
-        get() = statements?.revenue
-            ?: turnover?.takeIf { it.isClient && it.months >= 6 }?.averageMonthlyCredit?.multiply(BigDecimal(12))
+        get() = statements?.revenue ?: turnoverRevenue ?: documentRevenue?.amount
 
     val verifiedRevenueSource: String?
         get() = when {
             statements?.revenue != null -> "ГИР БО, стр. 2110"
-            verifiedRevenue != null -> "обороты по счёту в банке"
+            turnoverRevenue != null -> "обороты по счёту в банке"
+            documentRevenue != null -> documentRevenue.source
             else -> null
         }
 

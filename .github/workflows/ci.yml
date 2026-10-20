@@ -24,6 +24,9 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Tesseract для теста распознавания сканов (как в образе api)
+        working-directory: .
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends tesseract-ocr tesseract-ocr-rus
       - name: Тесты (Testcontainers использует Docker раннера)
         run: ./gradlew test --console=plain
       - name: Отчёты тестов

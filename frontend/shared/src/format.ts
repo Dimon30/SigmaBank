@@ -52,3 +52,9 @@ export const COLLATERAL_TITLES: Record<string, string> = {
   VEHICLE: 'Транспорт',
   REAL_ESTATE: 'Недвижимость',
 };
+
+/** Размер файла: «820 КБ», «1,5 МБ» */
+export const formatSize = (bytes: number): string =>
+  bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} КБ`
+    : `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} МБ`;

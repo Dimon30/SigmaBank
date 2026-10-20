@@ -7,4 +7,5 @@ export * from './events/useEventStream';
 export * from './ui/AppHeader';
 export * from './ui/LoginScreen';
 export * from './ui/common';
+export * from './ui/Documents';
 export { SystemStatus } from './SystemStatus';

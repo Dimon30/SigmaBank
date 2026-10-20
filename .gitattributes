@@ -4,6 +4,7 @@
 *.pdf binary
 *.png binary
 *.jpg binary
+*.ttf binary
 
 # Официальные XSD ФНС храним байт в байт (CRLF, windows-1251)
 backend/fns-common/src/main/resources/fns/xsd/*.xsd -text

@@ -51,6 +51,9 @@ app:
     mocks-base-url: ${MOCKS_BASE_URL:http://localhost:8090}
     connect-timeout: 2s
     read-timeout: ${INTEGRATION_READ_TIMEOUT:5s}
+  documents:
+    dir: ${DOCUMENTS_DIR:${java.io.tmpdir}/smart-credit-documents}
+    ocr-command: ${OCR_COMMAND:tesseract}
   conveyor:
     enabled: true
     poll-interval-ms: 500

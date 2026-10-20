@@ -22,11 +22,13 @@ import {
   StatusBadge,
   type ApplicationForm,
   type ApplicationView,
+  type DocumentView,
   type FieldProblem,
   type PurposeCode,
 } from '@smartcredit/shared';
 import { useApplication, useCancel, useCompany, useProducts, usePurposes, useSaveDraft, useSubmit, type DraftPatch } from '../api';
 import { ContractCard, SignCard } from '../components/Contract';
+import { DocumentList, DocumentUpload } from '../components/Documents';
 import { InfoRequestCard, OfferCard, RejectionCard } from '../components/Decision';
 import { MoneyField } from '../components/MoneyField';
 import { ProgressTracker, Timeline } from '../components/Progress';
@@ -162,6 +164,17 @@ function DraftWizard({ app }: { app: ApplicationView }) {
 
   const setForm = (form: ApplicationForm) => change({ form }, { form });
 
+  /** Цифры из распознанного документа — в поля «Финансы». */
+  const applyDocument = (doc: DocumentView) => {
+    const revenue = doc.annualizedRevenue ?? doc.revenue;
+    if (revenue == null) return;
+    setForm({ finance: { annualRevenue: revenue, ...(doc.netProfit != null ? { netProfit: doc.netProfit } : {}) } });
+  };
+  /** После загрузки заполняем выручку сами, если клиент её ещё не указал. */
+  const autofill = (doc: DocumentView) => {
+    if (doc.usedAsEvidence && draft.form.finance?.annualRevenue == null) applyDocument(doc);
+  };
+
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const send = async () => {
@@ -280,6 +293,17 @@ function DraftWizard({ app }: { app: ApplicationView }) {
                   {product.repaymentTitle}.
                 </Typography.Text>
               )}
+            </Card>
+          )}
+
+          {step === 1 && (
+            <Card title='Подтверждающий документ'>
+              <Typography.Text view='primary-medium' color='secondary'>
+                Приложите отчёт о финансовых результатах или декларацию по УСН — распознаем цифры и подставим их в заявку.
+                Тогда банку не придётся запрашивать документы отдельно.
+              </Typography.Text>
+              <DocumentUpload appId={app.id} onUploaded={autofill} />
+              <DocumentList app={app} onApply={applyDocument} />
             </Card>
           )}
 
@@ -502,6 +526,11 @@ function StatusView({ app }: { app: ApplicationView }) {
         </Card>
 
         <InfoRequestCard app={app} />
+        {app.status !== 'INFO_REQUESTED' && app.documents.length > 0 && (
+          <Card title='Документы'>
+            <DocumentList app={app} />
+          </Card>
+        )}
         <SignCard app={app} />
         <ContractCard app={app} />
         {app.status !== 'ISSUED' && app.status !== 'SIGNED' && <OfferCard app={app} />}

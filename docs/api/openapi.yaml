@@ -15,6 +15,8 @@ tags:
   description: "Рабочее место: очередь заявок, досье клиента, решения специалиста"
 - name: events
   description: "Поток событий (SSE): изменения заявок в реальном времени"
+- name: client-documents
+  description: "Документы клиента: загрузка, распознавание, сверка"
 - name: products
   description: "Кредитные продукты: каталог, подбор под задачу, калькулятор"
 - name: system
@@ -26,6 +28,8 @@ tags:
     \ под клиента"
 - name: auth
   description: Вход и профиль пользователя
+- name: bank
+  description: Рабочее место сотрудника банка
 - name: client-applications
   description: "Заявки клиента: черновик, автосохранение, отправка, статус"
 paths:
@@ -264,6 +268,59 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApplicationView"
+  /api/v1/client/applications/{id}/documents:
+    get:
+      tags:
+      - client-documents
+      summary: Документы заявки со сверкой
+      operationId: list_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DocumentView"
+    post:
+      tags:
+      - client-documents
+      summary: "Загрузить документ (PDF, PNG, JPEG до 10 МБ): распознаётся сразу,\
+        \ показатели сверяются с заявкой"
+      operationId: upload
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DocumentView"
   /api/v1/client/applications/{id}/cancel:
     post:
       tags:
@@ -469,7 +526,7 @@ paths:
       tags:
       - products
       summary: Каталог продуктов
-      operationId: list_1
+      operationId: list_2
       responses:
         "200":
           description: OK
@@ -545,6 +602,48 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/FeedResponse"
+  /api/v1/client/demo-documents:
+    get:
+      tags:
+      - client-documents
+      summary: Документы из бухгалтерии клиента для проверки загрузки (только в демо-режиме)
+      operationId: list_3
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DemoDocument"
+  /api/v1/client/demo-documents/{form}:
+    get:
+      tags:
+      - client-documents
+      summary: "Скачать документ из бухгалтерии клиента: format=pdf — файл, format=png\
+        \ — скан (только в демо-режиме)"
+      operationId: download
+      parameters:
+      - name: form
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: format
+        in: query
+        required: false
+        schema:
+          type: string
+          default: pdf
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
   /api/v1/client/company:
     get:
       tags:
@@ -558,6 +657,33 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/CompanyView"
+  /api/v1/client/applications/{id}/documents/{documentId}/file:
+    get:
+      tags:
+      - client-documents
+      summary: Скачать файл документа
+      operationId: file
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
   /api/v1/bank/applications:
     get:
       tags:
@@ -614,6 +740,33 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/Dossier"
+  /api/v1/bank/applications/{id}/documents/{documentId}/file:
+    get:
+      tags:
+      - bank
+      summary: Скачать файл документа клиента
+      operationId: file_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
   /api/v1/auth/me:
     get:
       tags:
@@ -642,6 +795,29 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/DemoAccount"
+  /api/v1/client/applications/{id}/documents/{documentId}:
+    delete:
+      tags:
+      - client-documents
+      summary: Удалить документ (пока заявка — черновик или ждёт ответа на запрос
+        банка)
+      operationId: delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
 components:
   schemas:
     CalculationRequest:
@@ -1117,6 +1293,10 @@ components:
           oneOf:
           - $ref: "#/components/schemas/ContractView"
           - type: "null"
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentView"
         timeline:
           type: array
           items:
@@ -1191,6 +1371,92 @@ components:
         decidedAt:
           type: string
           format: date-time
+    DocumentCheck:
+      type: object
+      properties:
+        ok:
+          type:
+          - boolean
+          - "null"
+        text:
+          type: string
+    DocumentView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        uploadedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - RECOGNIZED
+          - UNRECOGNIZED
+          - FAILED
+        statusTitle:
+          type: string
+        method:
+          type:
+          - string
+          - "null"
+        kind:
+          type:
+          - string
+          - "null"
+          enum:
+          - INCOME_STATEMENT
+          - USN_DECLARATION
+        kindTitle:
+          type:
+          - string
+          - "null"
+        inn:
+          type:
+          - string
+          - "null"
+        year:
+          type:
+          - integer
+          - "null"
+          format: int32
+        revenue:
+          type:
+          - number
+          - "null"
+        revenueLine:
+          type:
+          - string
+          - "null"
+        netProfit:
+          type:
+          - number
+          - "null"
+        annualizedRevenue:
+          type:
+          - number
+          - "null"
+        usedAsEvidence:
+          type: boolean
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentCheck"
+        recognitionMs:
+          type:
+          - integer
+          - "null"
+          format: int32
+        canDelete:
+          type: boolean
     Estimate:
       type: object
       properties:
@@ -1570,6 +1836,10 @@ components:
           oneOf:
           - $ref: "#/components/schemas/DossierContract"
           - type: "null"
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentView"
         timeline:
           type: array
           items:
@@ -2153,6 +2423,20 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FeedCard"
+    DemoDocument:
+      type: object
+      properties:
+        form:
+          type: string
+        title:
+          type: string
+        year:
+          type: integer
+          format: int32
+        formats:
+          type: array
+          items:
+            type: string
     ApplicationSummary:
       type: object
       properties:
