@@ -105,9 +105,9 @@ class PgEventListener(private val dataSource: DataSource, private val stream: Ev
         thread = Thread.ofVirtual().name("pg-event-listener").start(::loop)
     }
 
+    /** Без прерывания потока: ожидание NOTIFY ограничено 5 с, и цикл завершится сам. */
     override fun stop() {
         running = false
-        thread?.interrupt()
     }
 
     override fun isRunning() = running

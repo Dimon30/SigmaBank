@@ -210,6 +210,10 @@ body {
   gap: 24px;
   align-items: start;
 }
+.sc-login__footer {
+  margin-top: 32px;
+  text-align: center;
+}
 .sc-login__form p {
   margin: 0;
 }
@@ -258,6 +262,20 @@ body {
 .sc-demo__busy {
   font-size: 12px;
   color: var(--sc-accent);
+}
+
+@media (max-width: 1024px) {
+  .sc-header__inner {
+    gap: 16px;
+  }
+  .sc-brand__product {
+    display: none;
+  }
+  /* Остаётся только индикатор-точка, пояснение — во всплывающей подсказке */
+  .sc-header .sc-live {
+    font-size: 0;
+    gap: 0;
+  }
 }
 
 @media (max-width: 760px) {

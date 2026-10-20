@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { AuthProvider } from '@smartcredit/shared';
 import '@smartcredit/shared/styles.css';
+import './bank.css';
 import { App } from './App';
 
 const queryClient = new QueryClient({

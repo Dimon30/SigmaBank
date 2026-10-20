@@ -1,5 +1,6 @@
 package ru.smartcredit.mocks.sources
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.HttpStatus
@@ -99,6 +100,7 @@ data class BkiReport(
 
 data class TurnoverResponse(
     val inn: String,
+    @get:JsonProperty("isClient")
     val isClient: Boolean,
     val months: Int,
     val averageMonthlyCredit: BigDecimal?,

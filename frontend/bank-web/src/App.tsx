@@ -1,6 +1,7 @@
-import { Typography } from '@alfalab/core-components-typography';
 import { Navigate, Outlet, Route, Routes } from 'react-router';
-import { AppHeader, Card, LoginScreen, Page, RequireAuth, SystemStatus, useAuth, useEventStream } from '@smartcredit/shared';
+import { AppHeader, LoginScreen, RequireAuth, useAuth, useEventStream } from '@smartcredit/shared';
+import { DossierPage } from './pages/DossierPage';
+import { QueuePage } from './pages/QueuePage';
 
 const NAV = [{ to: '/', title: 'Очередь заявок' }];
 
@@ -12,21 +13,6 @@ function Shell() {
       <AppHeader product='Рабочее место кредитного аналитика' nav={NAV} live={live} />
       <Outlet />
     </>
-  );
-}
-
-function QueuePage() {
-  const { user } = useAuth();
-  return (
-    <Page title='Очередь заявок' subtitle={user ? `${user.fullName} · ${user.position ?? ''}` : undefined}>
-      <Card title='Скоро здесь'>
-        <Typography.Text view='primary-medium' tag='p'>
-          Очередь заявок с фильтрами, досье клиента с результатами проверок и разбором скоринга, решения и запросы
-          информации.
-        </Typography.Text>
-        <SystemStatus />
-      </Card>
-    </Page>
   );
 }
 
@@ -53,6 +39,7 @@ export function App() {
         }
       >
         <Route index element={<QueuePage />} />
+        <Route path='applications/:id' element={<DossierPage />} />
       </Route>
       <Route path='*' element={<Navigate to='/' replace />} />
     </Routes>

@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router';
 import { unwrap } from '../api/client';
+import { SystemStatus } from '../SystemStatus';
 import type { DemoAccount, Role } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 
@@ -124,6 +125,9 @@ export function LoginScreen({
           </section>
         )}
       </div>
+      <footer className='sc-login__footer'>
+        <SystemStatus />
+      </footer>
     </div>
   );
 }

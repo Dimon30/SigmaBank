@@ -1,0 +1,470 @@
+import { Button } from '@alfalab/core-components-button';
+import { Input } from '@alfalab/core-components-input';
+import { Plate } from '@alfalab/core-components-plate';
+import { Textarea } from '@alfalab/core-components-textarea';
+import { Typography } from '@alfalab/core-components-typography';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router';
+import {
+  Card,
+  COLLATERAL_TITLES,
+  ErrorPlate,
+  Fact,
+  formatAge,
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  formatNumber,
+  Loading,
+  Page,
+  StatusBadge,
+  type Dossier,
+} from '@smartcredit/shared';
+import { useAssign, useDecide, useDossier, useRequestInfo, type DecisionInput } from '../api';
+
+const OUTCOME_TITLES: Record<string, string> = {
+  APPROVED: 'Одобрить',
+  COUNTER_OFFER: 'Одобрить на других условиях',
+  REJECTED: 'Отказать',
+  INFO_REQUESTED: 'Запросить данные',
+  MANUAL_REVIEW: 'Ручное рассмотрение',
+};
+
+const pct = (x: unknown) => (typeof x === 'number' ? `${(x * 100).toFixed(1).replace('.0', '')}%` : '—');
+
+export function DossierPage() {
+  const { id = '' } = useParams();
+  const { data: d, isLoading, error } = useDossier(id);
+  if (isLoading) return <Page title='Досье'><Loading /></Page>;
+  if (error || !d) return <Page title='Досье'><ErrorPlate error={error} /></Page>;
+  const a = d.application;
+
+  return (
+    <Page
+      title={`${a.number} · ${d.company.displayName}`}
+      subtitle={
+        <>
+          <Link to='/'>← Очередь</Link> · ИНН {d.company.inn} · {a.productName} · {formatMoney(a.amount)} на {a.termMonths} мес.
+        </>
+      }
+      actions={<StatusBadge status={a.status} title={a.statusTitle} />}
+    >
+      <div className='sc-dossier'>
+        <div className='sc-stack'>
+          <ScoringCard d={d} />
+          <SystemDecisionCard d={d} />
+          <ApplicationCard d={d} />
+          <CompanyCard d={d} />
+          <FinancialsCard d={d} />
+          <CreditHistoryCard d={d} />
+          <SourcesCard d={d} />
+        </div>
+        <div className='sc-stack sc-dossier__side'>
+          <ActionsCard d={d} />
+          <ClientSideCard d={d} />
+          <Card title='История'>
+            <ul className='sc-timeline'>
+              {[...d.timeline].reverse().map((t) => (
+                <li key={t.id} className='sc-timeline__item'>
+                  <span className='sc-timeline__dot' />
+                  <div>
+                    <div className='sc-strong'>{t.title}</div>
+                    {t.description && <div className='sc-small'>{t.description}</div>}
+                    <div className='sc-muted sc-small'>
+                      {formatDateTime(t.at)} · {t.actor}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
+      </div>
+    </Page>
+  );
+}
+
+function ScoringCard({ d }: { d: Dossier }) {
+  const s = d.scoring;
+  if (!s) return <Card title='Скоринг'><Typography.Text view='primary-medium' color='secondary'>Скоринг ещё не рассчитан</Typography.Text></Card>;
+  return (
+    <Card title='Скоринг' aside={<span className='sc-muted sc-small'>{s.modelVersion} · {formatDateTime(s.createdAt)}</span>}>
+      <div className='sc-score'>
+        <div className={`sc-score__value sc-grade--${s.grade}`}>
+          <span>{s.score}</span>
+          <small>грейд {s.grade}</small>
+        </div>
+        <div className='sc-facts'>
+          <Fact label='Вероятность дефолта (иллюстрация)'>{(s.pd * 100).toFixed(1)}%</Fact>
+          <Fact label='Категория качества (по мотивам 590-П)'>{s.qualityCategory}</Fact>
+        </div>
+      </div>
+      <table className='sc-table sc-factors'>
+        <thead>
+          <tr>
+            <th>Фактор</th>
+            <th>Значение</th>
+            <th>Баллы</th>
+            <th>Пояснение</th>
+          </tr>
+        </thead>
+        <tbody>
+          {s.factors.map((f) => (
+            <tr key={f.code}>
+              <td>{f.title}</td>
+              <td>{f.value}</td>
+              <td className={f.points > 0 ? 'sc-pos' : f.points < 0 ? 'sc-neg' : ''}>{f.points > 0 ? `+${f.points}` : f.points}</td>
+              <td className='sc-small'>{f.explanation}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Card>
+  );
+}
+
+function SystemDecisionCard({ d }: { d: Dossier }) {
+  if (!d.decisions.length) return null;
+  return (
+    <Card title='Решения'>
+      {[...d.decisions].reverse().map((dec) => {
+        const m = dec.metrics as Record<string, unknown>;
+        return (
+          <div key={dec.id} className='sc-decision'>
+            <div className='sc-row'>
+              <span className='sc-strong'>{OUTCOME_TITLES[dec.outcome]}</span>
+              {dec.recommendation && <span className='sc-flag'>Рекомендация системы: {OUTCOME_TITLES[dec.recommendation]}</span>}
+              <span className='sc-muted sc-small'>
+                {dec.decidedBy === 'SYSTEM' ? `Конвейер · ${dec.policyVersion}` : `Специалист: ${dec.employeeName ?? '—'}`} · {formatDateTime(dec.createdAt)}
+              </span>
+            </div>
+            <ul className='sc-plain-list'>
+              {dec.reasons.map((r) => (
+                <li key={r.code + r.title}>{r.title}</li>
+              ))}
+            </ul>
+            {dec.decidedBy === 'SYSTEM' && m.debtLoad !== undefined && (
+              <div className='sc-facts sc-metrics'>
+                <Fact label='Нагрузка с новым платежом'>{pct(m.debtLoad)} (порог {pct(m.maxDebtLoad)})</Fact>
+                <Fact label='Ставка'>{String(m.rate)}%</Fact>
+                <Fact label='Выручка для расчёта'>
+                  {formatMoney(m.revenueForLoad as number)} {m.verifiedRevenueSource ? `(${String(m.verifiedRevenueSource)})` : '(заявленная)'}
+                </Fact>
+                <Fact label='Текущие платежи'>{formatMoney(m.existingMonthlyPayments as number)} в месяц</Fact>
+              </div>
+            )}
+            {dec.comment && <div className='sc-small sc-muted'>Комментарий: {dec.comment}</div>}
+          </div>
+        );
+      })}
+    </Card>
+  );
+}
+
+function ApplicationCard({ d }: { d: Dossier }) {
+  const a = d.application;
+  const f = a.form;
+  return (
+    <Card title='Заявка'>
+      <div className='sc-facts'>
+        <Fact label='Продукт'>{a.productName} · базовая ставка {a.productBaseRate}%</Fact>
+        <Fact label='Сумма и срок'>{formatMoney(a.amount)} на {a.termMonths} мес.</Fact>
+        <Fact label='Цель'>{a.purposeTitle}</Fact>
+        <Fact label='Отправлена'>{formatDateTime(a.submittedAt)}</Fact>
+        <Fact label='Выручка за год (со слов клиента)'>{formatMoney(f.finance?.annualRevenue)}</Fact>
+        <Fact label='Чистая прибыль (со слов клиента)'>{formatMoney(f.finance?.netProfit)}</Fact>
+        <Fact label='Платежи по кредитам (со слов клиента)'>{formatMoney(f.finance?.monthlyLoanPayments)} в месяц</Fact>
+        <Fact label='Согласие на запрос в БКИ'>{a.bkiConsentAt ? formatDateTime(a.bkiConsentAt) : 'нет'}</Fact>
+        {f.collateral?.type && <Fact label='Залог'>{COLLATERAL_TITLES[f.collateral.type] ?? f.collateral.type} · {formatMoney(f.collateral.value)}</Fact>}
+        {f.guarantee?.ownerGuarantee && <Fact label='Поручительство'>собственник бизнеса</Fact>}
+      </div>
+      {a.purposeDescription && <Typography.Text view='primary-small' tag='p'>«{a.purposeDescription}»</Typography.Text>}
+    </Card>
+  );
+}
+
+function CompanyCard({ d }: { d: Dossier }) {
+  const c = d.company;
+  const t = d.taxpayer;
+  return (
+    <Card title='Компания' aside={<span className='sc-muted sc-small'>{c.source.format}</span>}>
+      <div className='sc-facts'>
+        <Fact label={c.kind === 'UL' ? 'ОГРН' : 'ОГРНИП'}>{c.ogrn}</Fact>
+        <Fact label='Статус'>{c.statusTitle}</Fact>
+        <Fact label='В бизнесе'>{formatAge(c.businessAgeMonths)}</Fact>
+        <Fact label='ОКВЭД'>{c.mainActivity ? `${c.mainActivity.code} — ${c.mainActivity.name}` : '—'}</Fact>
+        <Fact label={c.headTitle ?? 'Руководитель'}>{c.headName}</Fact>
+        {c.founders.length > 0 && <Fact label='Учредители'>{c.founders.map((x) => `${x.name}${x.sharePercent ? ` (${x.sharePercent}%)` : ''}`).join(', ')}</Fact>}
+        {t && (
+          <>
+            <Fact label='Численность (ФНС)'>{t.averageHeadcount}</Fact>
+            <Fact label='Режим налогообложения'>{t.taxRegimes.join(', ')}</Fact>
+            <Fact label='Категория МСП'>{t.smbCategory ?? '—'}</Fact>
+            <Fact label='Недоимка'>{formatMoney(t.arrears)}</Fact>
+            <Fact label='Признаки риска ФНС'>
+              {[t.massAddress && 'массовый адрес', t.massHead && 'массовый руководитель', t.unreliableInfo && 'недостоверность'].filter(Boolean).join(', ') || 'нет'}
+            </Fact>
+          </>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function FinancialsCard({ d }: { d: Dossier }) {
+  const s = d.statements;
+  const t = d.turnover;
+  if (!s && !t) return null;
+  return (
+    <Card title='Финансы из источников'>
+      {s && (
+        <div className='sc-facts'>
+          <Fact label={`Выручка, стр. 2110 (ГИР БО, ${s.year})`}>{formatMoney(s.financialResults['2110'])}</Fact>
+          <Fact label='Чистая прибыль, стр. 2400'>{formatMoney(s.financialResults['2400'])}</Fact>
+          <Fact label='Проценты к уплате, стр. 2330'>{formatMoney(s.financialResults['2330'])}</Fact>
+          <Fact label='Активы, стр. 1600'>{formatMoney(s.balance['1600'])}</Fact>
+          <Fact label='Капитал, стр. 1300'>{formatMoney(s.balance['1300'])}</Fact>
+          <Fact label='Заёмные средства, стр. 1410 + 1510'>
+            {formatMoney((s.balance['1410'] ?? 0) + (s.balance['1510'] ?? 0))}
+          </Fact>
+        </div>
+      )}
+      {t && (
+        <div className='sc-facts'>
+          <Fact label='Клиент банка'>{t.isClient ? `да, обороты за ${t.months} мес.` : 'нет'}</Fact>
+          {t.isClient && <Fact label='Среднемесячные поступления'>{formatMoney(t.averageMonthlyCredit)}</Fact>}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function CreditHistoryCard({ d }: { d: Dossier }) {
+  const b = d.creditReport;
+  if (!b) return null;
+  return (
+    <Card title='Кредитная история (БКИ)' aside={<span className='sc-muted sc-small'>Отчёт {b.reportId.slice(0, 8)} от {formatDate(b.generatedAt)}</span>}>
+      <div className='sc-facts'>
+        <Fact label='Действующих обязательств'>{b.summary.activeObligations}</Fact>
+        <Fact label='Платежи в месяц'>{formatMoney(b.summary.monthlyPayments)}</Fact>
+        <Fact label='Текущая просрочка'>{formatMoney(b.summary.currentOverdue)}</Fact>
+        <Fact label='Худшая просрочка за 24 мес.'>{b.summary.worstOverdueDays24m} дн.</Fact>
+        <Fact label='Запросов за 30 / 180 дней'>
+          {b.inquiries30d} / {b.inquiries180d}
+        </Fact>
+        <Fact label='Отказов за 180 дней'>{b.rejections180d}</Fact>
+      </div>
+      {b.obligations.length > 0 && (
+        <table className='sc-table'>
+          <thead>
+            <tr>
+              <th>Обязательство</th>
+              <th>Кредитор</th>
+              <th>Сумма</th>
+              <th>Остаток</th>
+              <th>Платёж</th>
+              <th>Просрочка</th>
+            </tr>
+          </thead>
+          <tbody>
+            {b.obligations.map((o, i) => (
+              <tr key={i}>
+                <td>{o.type}</td>
+                <td>{o.creditor}</td>
+                <td>{formatMoney(o.amount)}</td>
+                <td>{formatMoney(o.outstanding)}</td>
+                <td>{formatMoney(o.monthlyPayment)}</td>
+                <td className={o.worstOverdueDays24m > 0 ? 'sc-neg' : ''}>{o.worstOverdueDays24m ? `${o.worstOverdueDays24m} дн.` : 'нет'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Card>
+  );
+}
+
+function SourcesCard({ d }: { d: Dossier }) {
+  return (
+    <Card title='Источники'>
+      <table className='sc-table'>
+        <thead>
+          <tr>
+            <th>Источник</th>
+            <th>Ответ</th>
+            <th>Время</th>
+            <th>Получен</th>
+          </tr>
+        </thead>
+        <tbody>
+          {d.sources.map((s) => (
+            <tr key={s.source}>
+              <td>{s.title}</td>
+              <td className={s.status === 'UNAVAILABLE' ? 'sc-neg' : s.status === 'OK' ? 'sc-pos' : ''} title={s.error ?? undefined}>
+                {s.statusTitle}
+              </td>
+              <td>{s.latencyMs != null ? `${formatNumber(s.latencyMs)} мс` : '—'}</td>
+              <td>{formatDateTime(s.receivedAt)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <Typography.Text view='primary-small' color='secondary'>
+        Источники смоделированы по официальным форматам (ФНС, ФСБУ 4/2023, 218-ФЗ) — см. docs/sources.md.
+      </Typography.Text>
+    </Card>
+  );
+}
+
+function ClientSideCard({ d }: { d: Dossier }) {
+  if (!d.offer && !d.infoRequest && !d.contract) return null;
+  return (
+    <Card title='У клиента'>
+      {d.offer && (
+        <Fact label={`Предложение (${d.offer.state === 'ACTIVE' ? 'ждёт ответа' : d.offer.state === 'ACCEPTED' ? 'принято' : d.offer.state})`}>
+          {d.offer.productName}: {formatMoney(d.offer.amount)} на {d.offer.termMonths} мес. под {d.offer.rate}%, платёж {formatMoney(d.offer.monthlyPayment)}
+        </Fact>
+      )}
+      {d.infoRequest && (
+        <Fact label={`Запрос информации (${d.infoRequest.requestedBy}, ${d.infoRequest.state === 'OPEN' ? 'ждёт ответа' : 'отвечен'})`}>
+          {d.infoRequest.question}
+          {d.infoRequest.answer && <div className='sc-small'>Ответ клиента: {d.infoRequest.answer}</div>}
+        </Fact>
+      )}
+      {d.contract && (
+        <Fact label={`Договор ${d.contract.number}`}>
+          подписан {formatDateTime(d.contract.signedAt)} ({d.contract.signatureId})
+          {d.contract.disbursedAt && `, выдан ${formatDateTime(d.contract.disbursedAt)} на счёт ${d.contract.loanAccount}`}
+        </Fact>
+      )}
+    </Card>
+  );
+}
+
+const TEMPLATES: Record<DecisionInput['outcome'], string> = {
+  APPROVED: 'Кредит одобрен: платёж комфортен для бизнеса, кредитная история без замечаний.',
+  COUNTER_OFFER: 'Банк готов выдать кредит на других условиях — так платёж останется комфортным для бизнеса.',
+  REJECTED: 'Сейчас банк не может выдать кредит. Причина: ',
+};
+
+function ActionsCard({ d }: { d: Dossier }) {
+  const assign = useAssign(d.application.id);
+  const decide = useDecide(d.application.id);
+  const requestInfo = useRequestInfo(d.application.id);
+  const rec = d.recommendedOffer;
+  const [outcome, setOutcome] = useState<DecisionInput['outcome']>('APPROVED');
+  const [amount, setAmount] = useState<string>('');
+  const [term, setTerm] = useState<string>('');
+  const [rate, setRate] = useState<string>('');
+  const [message, setMessage] = useState(TEMPLATES.APPROVED);
+  const [comment, setComment] = useState('');
+  const [question, setQuestion] = useState('');
+  const [docs, setDocs] = useState('');
+
+  useEffect(() => {
+    setAmount(String(rec?.amount ?? d.application.amount ?? ''));
+    setTerm(String(rec?.termMonths ?? d.application.termMonths ?? ''));
+    setRate(rec ? String(rec.rate) : '');
+  }, [d.application.id, rec, d.application.amount, d.application.termMonths]);
+
+  const { actions } = d;
+  if (!actions.canDecide && !actions.canRequestInfo && !actions.canAssign) {
+    return (
+      <Card title='Действия'>
+        <Typography.Text view='primary-medium' color='secondary'>
+          Сейчас заявка не требует решения специалиста.
+        </Typography.Text>
+      </Card>
+    );
+  }
+
+  const submit = () => {
+    const body: DecisionInput = { outcome, clientMessage: message, comment: comment || undefined };
+    if (outcome !== 'REJECTED') {
+      body.amount = amount ? Number(amount) : undefined;
+      body.termMonths = term ? Number(term) : undefined;
+      body.rate = rate ? Number(rate.replace(',', '.')) : undefined;
+    }
+    decide.mutate(body);
+  };
+
+  return (
+    <Card title='Действия' className='sc-actions'>
+      <Typography.Text view='primary-small' color='secondary'>
+        {d.application.assignee ? `В работе у: ${d.application.assignee}` : 'Заявка ещё не назначена'}
+      </Typography.Text>
+      {actions.canAssign && (
+        <Button view='secondary' size={40} loading={assign.isPending} onClick={() => assign.mutate()}>
+          Взять в работу
+        </Button>
+      )}
+      {actions.canDecide && (
+        <>
+          {rec && (
+            <Plate view='common' title='Рекомендация системы'>
+              {formatMoney(rec.amount)} на {rec.termMonths} мес. под {rec.rate}% — платёж {formatMoney(rec.monthlyPayment)}
+            </Plate>
+          )}
+          <div className='sc-segment' role='radiogroup'>
+            {(['APPROVED', 'COUNTER_OFFER', 'REJECTED'] as const).map((o) => (
+              <button
+                key={o}
+                role='radio'
+                aria-checked={outcome === o}
+                className={`sc-segment__item ${outcome === o ? 'sc-segment__item--active' : ''}`}
+                onClick={() => {
+                  setOutcome(o);
+                  setMessage(TEMPLATES[o]);
+                }}
+              >
+                {OUTCOME_TITLES[o]}
+              </button>
+            ))}
+          </div>
+          {outcome !== 'REJECTED' && (
+            <div className='sc-grid sc-actions__terms'>
+              <Input
+                className='sc-actions__amount'
+                label='Сумма, ₽'
+                block
+                inputMode='numeric'
+                value={amount ? formatNumber(Number(amount)) : ''}
+                onChange={(_, { value }) => setAmount(value.replace(/\D/g, ''))}
+              />
+              <Input label='Срок, мес.' block value={term} onChange={(_, { value }) => setTerm(value.replace(/\D/g, ''))} />
+              <Input label='Ставка, %' block value={rate} placeholder='по грейду' onChange={(_, { value }) => setRate(value)} />
+            </div>
+          )}
+          <Textarea label='Объяснение для клиента' block minRows={3} value={message} onChange={(_, { value }) => setMessage(value)} />
+          <Textarea label='Внутренний комментарий (аудит)' block minRows={2} value={comment} onChange={(_, { value }) => setComment(value)} />
+          {actions.decisionLimit != null && (
+            <Typography.Text view='primary-small' color='secondary'>
+              Ваш лимит решения — {formatMoney(actions.decisionLimit)}; выше — решение руководителя.
+            </Typography.Text>
+          )}
+          <Button view='accent' block loading={decide.isPending} disabled={message.trim().length < 5} onClick={submit}>
+            Принять решение
+          </Button>
+          {decide.error && <ErrorPlate error={decide.error} title='Решение не принято' />}
+        </>
+      )}
+      {actions.canRequestInfo && (
+        <details className='sc-details'>
+          <summary>Запросить информацию у клиента</summary>
+          <Textarea label='Вопрос клиенту' block minRows={2} value={question} onChange={(_, { value }) => setQuestion(value)} />
+          <Input label='Документы (через точку с запятой)' block value={docs} onChange={(_, { value }) => setDocs(value)} />
+          <Button
+            view='secondary'
+            block
+            loading={requestInfo.isPending}
+            disabled={question.trim().length < 5}
+            onClick={() => requestInfo.mutate({ question, requiredDocuments: docs.split(';').map((x) => x.trim()).filter(Boolean) })}
+          >
+            Отправить запрос в кабинет клиента
+          </Button>
+          {requestInfo.error && <ErrorPlate error={requestInfo.error} />}
+        </details>
+      )}
+    </Card>
+  );
+}

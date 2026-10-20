@@ -3,6 +3,7 @@ import { Typography } from '@alfalab/core-components-typography';
 import { Link, useNavigate } from 'react-router';
 import { Card, ErrorPlate, Fact, formatAge, formatMoney, Loading, Page, StatusBadge, useAuth } from '@smartcredit/shared';
 import { useApplications, useCompany } from '../api';
+import { Feed } from '../components/Feed';
 
 export function HomePage() {
   const { user } = useAuth();
@@ -43,7 +44,8 @@ export function HomePage() {
         </Card>
       </div>
 
-      <div className='sc-stack sc-section'>
+      <div className='sc-home sc-section'>
+        <Feed />
         <Card title='Мои заявки' aside={<Link to='/applications'>Все заявки</Link>}>
           {applications.isLoading && <Loading />}
           {applications.error && <ErrorPlate error={applications.error} />}

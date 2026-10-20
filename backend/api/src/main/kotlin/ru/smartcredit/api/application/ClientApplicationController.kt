@@ -22,7 +22,10 @@ import java.util.UUID
 @RestController
 @RequestMapping("/api/v1/client/applications")
 @Tag(name = "client-applications", description = "Заявки клиента: черновик, автосохранение, отправка, статус")
-class ClientApplicationController(private val service: ApplicationService) {
+class ClientApplicationController(
+    private val service: ApplicationService,
+    private val contracts: ru.smartcredit.api.contract.ContractService,
+) {
 
     @GetMapping
     @Operation(summary = "Заявки компании")
@@ -75,6 +78,19 @@ class ClientApplicationController(private val service: ApplicationService) {
     @Operation(summary = "Ответить на запрос банка — заявка вернётся на проверку")
     fun answer(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @RequestBody request: InfoResponseRequest) =
         service.answerInfoRequest(CurrentUser.from(jwt), id, request.answer)
+
+    @PostMapping("/{id}/sign")
+    @Operation(summary = "Подписать договор простой электронной подписью: ключ — пароль от кабинета (63-ФЗ, ст. 9)")
+    fun sign(
+        @AuthenticationPrincipal jwt: Jwt,
+        @PathVariable id: UUID,
+        @RequestHeader("Idempotency-Key") idempotencyKey: String,
+        @RequestBody request: SignRequest,
+    ): ApplicationView {
+        val user = CurrentUser.from(jwt)
+        contracts.sign(user, id, request.password, idempotencyKey)
+        return service.view(user, id)
+    }
 
     @PostMapping("/{id}/cancel")
     @Operation(summary = "Отозвать заявку до решения")

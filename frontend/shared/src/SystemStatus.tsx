@@ -4,7 +4,7 @@ import { apiFetch } from './api/http';
 
 type SystemInfo = { service: string; version: string; schemaVersion: string | null; serverTime: string };
 
-/** Проверка связки «браузер → nginx → api → БД» на каркасе. */
+/** Версия сервера и схемы БД в подвале страницы входа: по ней видно, что связка «браузер → nginx → api → БД» работает. */
 export function SystemStatus() {
   const [info, setInfo] = useState<SystemInfo | null>(null);
   const [error, setError] = useState<string | null>(null);

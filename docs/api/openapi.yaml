@@ -11,6 +11,8 @@ servers:
 security:
 - bearer: []
 tags:
+- name: bank-applications
+  description: "Рабочее место: очередь заявок, досье клиента, решения специалиста"
 - name: events
   description: "Поток событий (SSE): изменения заявок в реальном времени"
 - name: products
@@ -19,6 +21,9 @@ tags:
   description: Служебная информация о сервисе
 - name: client-company
   description: "Компания клиента: сведения из ЕГРЮЛ/ЕГРИП"
+- name: client-feed
+  description: "Персональная лента: следующие шаги, предложения, новости и советы\
+    \ под клиента"
 - name: auth
   description: Вход и профиль пользователя
 - name: client-applications
@@ -69,6 +74,21 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/RecommendationResponse"
+  /api/v1/client/feed/{key}/read:
+    post:
+      tags:
+      - client-feed
+      summary: Отметить карточку прочитанной
+      operationId: read
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
   /api/v1/client/company/refresh:
     post:
       tags:
@@ -134,6 +154,38 @@ paths:
         required: true
         schema:
           type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationView"
+  /api/v1/client/applications/{id}/sign:
+    post:
+      tags:
+      - client-applications
+      summary: "Подписать договор простой электронной подписью: ключ — пароль от к\
+        абинета (63-ФЗ, ст. 9)"
+      operationId: sign
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignRequest"
+        required: true
       responses:
         "200":
           description: OK
@@ -232,6 +284,84 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApplicationView"
+  /api/v1/bank/applications/{id}/info-request:
+    post:
+      tags:
+      - bank-applications
+      summary: Запросить у клиента информацию или документы
+      operationId: requestInfo
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeInfoRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Dossier"
+  /api/v1/bank/applications/{id}/decision:
+    post:
+      tags:
+      - bank-applications
+      summary: "Решение специалиста по заявке на ручном рассмотрении (одобрить, ин\
+        ые условия, отказ)"
+      operationId: decide
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeDecisionRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Dossier"
+  /api/v1/bank/applications/{id}/assign:
+    post:
+      tags:
+      - bank-applications
+      summary: Взять заявку в работу
+      operationId: assign
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Dossier"
   /api/v1/auth/login:
     post:
       tags:
@@ -402,11 +532,11 @@ paths:
             text/event-stream:
               schema:
                 $ref: "#/components/schemas/SseEmitter"
-  /api/v1/client/company:
+  /api/v1/client/feed:
     get:
       tags:
-      - client-company
-      summary: Сведения о компании (при первом обращении — из ЕГРЮЛ/ЕГРИП)
+      - client-feed
+      summary: Лента клиента (у каждой карточки — почему она показана)
       operationId: get_2
       responses:
         "200":
@@ -414,7 +544,76 @@ paths:
           content:
             '*/*':
               schema:
+                $ref: "#/components/schemas/FeedResponse"
+  /api/v1/client/company:
+    get:
+      tags:
+      - client-company
+      summary: Сведения о компании (при первом обращении — из ЕГРЮЛ/ЕГРИП)
+      operationId: get_3
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
                 $ref: "#/components/schemas/CompanyView"
+  /api/v1/bank/applications:
+    get:
+      tags:
+      - bank-applications
+      summary: "Очередь заявок: группы, поиск по номеру, компании или ИНН, «мои»"
+      operationId: queue
+      parameters:
+      - name: group
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - REVIEW
+          - PIPELINE
+          - CLIENT
+          - CLOSED
+      - name: mine
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/QueueResponse"
+  /api/v1/bank/applications/{id}:
+    get:
+      tags:
+      - bank-applications
+      summary: "Досье: заявка, компания, ответы источников, скоринг с разбором фак\
+        торов, решения, история"
+      operationId: dossier
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Dossier"
   /api/v1/auth/me:
     get:
       tags:
@@ -914,6 +1113,10 @@ components:
           oneOf:
           - $ref: "#/components/schemas/InfoRequestView"
           - type: "null"
+        contract:
+          oneOf:
+          - $ref: "#/components/schemas/ContractView"
+          - type: "null"
         timeline:
           type: array
           items:
@@ -933,6 +1136,41 @@ components:
           type:
           - string
           - "null"
+    ContractView:
+      type: object
+      properties:
+        number:
+          type: string
+        signedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        signatureId:
+          type:
+          - string
+          - "null"
+        signatureMethod:
+          type: string
+        documentHash:
+          type: string
+        disbursedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        loanAccount:
+          type:
+          - string
+          - "null"
+        settlementAccount:
+          type:
+          - string
+          - "null"
+        schedule:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleRow"
     DecisionView:
       type: object
       properties:
@@ -1128,11 +1366,624 @@ components:
           format: date-time
         actor:
           type: string
+    SignRequest:
+      type: object
+      properties:
+        password:
+          type: string
     InfoResponseRequest:
       type: object
       properties:
         answer:
           type: string
+    EmployeeInfoRequest:
+      type: object
+      properties:
+        question:
+          type: string
+        requiredDocuments:
+          type: array
+          items:
+            type: string
+    BankTimelineItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        type:
+          type: string
+        title:
+          type: string
+        description:
+          type:
+          - string
+          - "null"
+        at:
+          type: string
+          format: date-time
+        actor:
+          type: string
+    BkiObligationData:
+      type: object
+      properties:
+        type:
+          type: string
+        creditor:
+          type: string
+        amount:
+          type: number
+        openedAt:
+          type: string
+          format: date
+        termMonths:
+          type: integer
+          format: int32
+        outstanding:
+          type: number
+        monthlyPayment:
+          type: number
+        currentOverdue:
+          type: number
+        worstOverdueDays24m:
+          type: integer
+          format: int32
+        status:
+          type: string
+    BkiReportData:
+      type: object
+      properties:
+        reportId:
+          type: string
+        generatedAt:
+          type: string
+          format: date
+        subjectInn:
+          type: string
+        subjectName:
+          type: string
+        obligations:
+          type: array
+          items:
+            $ref: "#/components/schemas/BkiObligationData"
+        summary:
+          $ref: "#/components/schemas/BkiSummaryData"
+        inquiries30d:
+          type: integer
+          format: int32
+        inquiries180d:
+          type: integer
+          format: int32
+        rejections180d:
+          type: integer
+          format: int32
+    BkiSummaryData:
+      type: object
+      properties:
+        activeObligations:
+          type: integer
+          format: int32
+        totalOutstanding:
+          type: number
+        monthlyPayments:
+          type: number
+        currentOverdue:
+          type: number
+        worstOverdueDays24m:
+          type: integer
+          format: int32
+    DecisionBankView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        outcome:
+          type: string
+          enum:
+          - APPROVED
+          - COUNTER_OFFER
+          - REJECTED
+          - INFO_REQUESTED
+          - MANUAL_REVIEW
+        decidedBy:
+          type: string
+        employeeName:
+          type:
+          - string
+          - "null"
+        policyVersion:
+          type: string
+        recommendation:
+          type:
+          - string
+          - "null"
+          enum:
+          - APPROVED
+          - COUNTER_OFFER
+          - REJECTED
+          - INFO_REQUESTED
+          - MANUAL_REVIEW
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/Reason"
+        clientMessage:
+          type: string
+        metrics:
+          $ref: "#/components/schemas/JsonNode"
+        comment:
+          type:
+          - string
+          - "null"
+        createdAt:
+          type: string
+          format: date-time
+    Dossier:
+      type: object
+      properties:
+        application:
+          $ref: "#/components/schemas/DossierApplication"
+        company:
+          $ref: "#/components/schemas/CompanyView"
+        taxpayer:
+          oneOf:
+          - $ref: "#/components/schemas/TaxpayerData"
+          - type: "null"
+        statements:
+          oneOf:
+          - $ref: "#/components/schemas/StatementsData"
+          - type: "null"
+        creditReport:
+          oneOf:
+          - $ref: "#/components/schemas/BkiReportData"
+          - type: "null"
+        turnover:
+          oneOf:
+          - $ref: "#/components/schemas/TurnoverData"
+          - type: "null"
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceView"
+        scoring:
+          oneOf:
+          - $ref: "#/components/schemas/ScoringView"
+          - type: "null"
+        decisions:
+          type: array
+          items:
+            $ref: "#/components/schemas/DecisionBankView"
+        recommendedOffer:
+          oneOf:
+          - $ref: "#/components/schemas/OfferTerms"
+          - type: "null"
+        offer:
+          oneOf:
+          - $ref: "#/components/schemas/DossierOffer"
+          - type: "null"
+        infoRequest:
+          oneOf:
+          - $ref: "#/components/schemas/InfoRequestBankView"
+          - type: "null"
+        contract:
+          oneOf:
+          - $ref: "#/components/schemas/DossierContract"
+          - type: "null"
+        timeline:
+          type: array
+          items:
+            $ref: "#/components/schemas/BankTimelineItem"
+        actions:
+          $ref: "#/components/schemas/DossierActions"
+    DossierActions:
+      type: object
+      properties:
+        canAssign:
+          type: boolean
+        canDecide:
+          type: boolean
+        canRequestInfo:
+          type: boolean
+        decisionLimit:
+          type:
+          - number
+          - "null"
+    DossierApplication:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - SUBMITTED
+          - CHECKING
+          - ENRICHMENT
+          - SCORING
+          - MANUAL_REVIEW
+          - INFO_REQUESTED
+          - APPROVED
+          - COUNTER_OFFER
+          - REJECTED
+          - OFFER_ACCEPTED
+          - SIGNED
+          - ISSUED
+          - DECLINED
+          - CANCELLED
+        statusTitle:
+          type: string
+        productCode:
+          type:
+          - string
+          - "null"
+        productName:
+          type:
+          - string
+          - "null"
+        productBaseRate:
+          type:
+          - number
+          - "null"
+        productMinAmount:
+          type:
+          - number
+          - "null"
+        productMaxAmount:
+          type:
+          - number
+          - "null"
+        productMinTerm:
+          type:
+          - integer
+          - "null"
+          format: int32
+        productMaxTerm:
+          type:
+          - integer
+          - "null"
+          format: int32
+        autoDecisionLimit:
+          type:
+          - number
+          - "null"
+        amount:
+          type:
+          - number
+          - "null"
+        termMonths:
+          type:
+          - integer
+          - "null"
+          format: int32
+        purposeTitle:
+          type:
+          - string
+          - "null"
+        purposeDescription:
+          type:
+          - string
+          - "null"
+        form:
+          $ref: "#/components/schemas/JsonNode"
+        bkiConsentAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        submittedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        assignee:
+          type:
+          - string
+          - "null"
+        assigneeId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        version:
+          type: integer
+          format: int64
+    DossierContract:
+      type: object
+      properties:
+        number:
+          type: string
+        signedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        signatureId:
+          type:
+          - string
+          - "null"
+        documentHash:
+          type: string
+        disbursedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        loanAccount:
+          type:
+          - string
+          - "null"
+        schedule:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleRow"
+    DossierOffer:
+      type: object
+      properties:
+        productName:
+          type: string
+        amount:
+          type: number
+        termMonths:
+          type: integer
+          format: int32
+        rate:
+          type: number
+        monthlyPayment:
+          type: number
+        state:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    Factor:
+      type: object
+      properties:
+        code:
+          type: string
+        title:
+          type: string
+        value:
+          type: string
+        points:
+          type: integer
+          format: int32
+        impact:
+          type: string
+          enum:
+          - POSITIVE
+          - NEGATIVE
+          - NEUTRAL
+        explanation:
+          type: string
+    InfoRequestBankView:
+      type: object
+      properties:
+        question:
+          type: string
+        requiredDocuments:
+          type: array
+          items:
+            type: string
+        requestedBy:
+          type: string
+        state:
+          type: string
+        answer:
+          type:
+          - string
+          - "null"
+        createdAt:
+          type: string
+          format: date-time
+        answeredAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+    OfferTerms:
+      type: object
+      properties:
+        productCode:
+          type: string
+        amount:
+          type: number
+        termMonths:
+          type: integer
+          format: int32
+        rate:
+          type: number
+        monthlyPayment:
+          type: number
+    Reason:
+      type: object
+      properties:
+        code:
+          type: string
+        title:
+          type: string
+        clientText:
+          type: string
+    ScoringView:
+      type: object
+      properties:
+        score:
+          type: integer
+          format: int32
+        grade:
+          type: string
+        pd:
+          type: number
+        qualityCategory:
+          type: string
+        modelVersion:
+          type: string
+        factors:
+          type: array
+          items:
+            $ref: "#/components/schemas/Factor"
+        createdAt:
+          type: string
+          format: date-time
+    SourceView:
+      type: object
+      properties:
+        source:
+          type: string
+          enum:
+          - EGRUL
+          - PB
+          - GIRBO
+          - BKI
+          - ABS
+        title:
+          type: string
+        status:
+          type: string
+        statusTitle:
+          type: string
+        latencyMs:
+          type:
+          - integer
+          - "null"
+          format: int32
+        error:
+          type:
+          - string
+          - "null"
+        receivedAt:
+          type: string
+          format: date-time
+    StatementsData:
+      type: object
+      properties:
+        inn:
+          type: string
+        year:
+          type: integer
+          format: int32
+        balance:
+          type: object
+          additionalProperties:
+            type: number
+        financialResults:
+          type: object
+          additionalProperties:
+            type: number
+        revenue:
+          type:
+          - number
+          - "null"
+        netProfit:
+          type:
+          - number
+          - "null"
+        interestPayable:
+          type:
+          - number
+          - "null"
+        totalAssets:
+          type:
+          - number
+          - "null"
+        equity:
+          type:
+          - number
+          - "null"
+        borrowings:
+          type: number
+    TaxpayerData:
+      type: object
+      properties:
+        inn:
+          type: string
+        year:
+          type: integer
+          format: int32
+        averageHeadcount:
+          type: integer
+          format: int32
+        taxRegimes:
+          type: array
+          items:
+            type: string
+        income:
+          type:
+          - number
+          - "null"
+        expenses:
+          type:
+          - number
+          - "null"
+        taxesPaid:
+          type: number
+        arrears:
+          type: number
+        taxOffencesCount:
+          type: integer
+          format: int32
+        massAddress:
+          type: boolean
+        massHead:
+          type: boolean
+        unreliableInfo:
+          type: boolean
+        smbCategory:
+          type:
+          - string
+          - "null"
+    TurnoverData:
+      type: object
+      properties:
+        inn:
+          type: string
+        months:
+          type: integer
+          format: int32
+        averageMonthlyCredit:
+          type:
+          - number
+          - "null"
+        averageMonthlyDebit:
+          type:
+          - number
+          - "null"
+        isClient:
+          type: boolean
+    EmployeeDecisionRequest:
+      type: object
+      properties:
+        outcome:
+          type: string
+          enum:
+          - APPROVED
+          - COUNTER_OFFER
+          - REJECTED
+          - INFO_REQUESTED
+          - MANUAL_REVIEW
+        amount:
+          type:
+          - number
+          - "null"
+        termMonths:
+          type:
+          - integer
+          - "null"
+          format: int32
+        rate:
+          type:
+          - number
+          - "null"
+        clientMessage:
+          type: string
+        comment:
+          type:
+          - string
+          - "null"
     LoginRequest:
       type: object
       properties:
@@ -1250,6 +2101,58 @@ components:
         timeout:
           type: integer
           format: int64
+    FeedCard:
+      type: object
+      properties:
+        key:
+          type: string
+        kind:
+          type: string
+          enum:
+          - NEXT_STEP
+          - OFFER
+          - EVENT
+          - NEWS
+          - TIP
+        title:
+          type: string
+        body:
+          type: string
+        link:
+          type:
+          - string
+          - "null"
+        linkTitle:
+          type:
+          - string
+          - "null"
+        at:
+          type: string
+          format: date-time
+        pinned:
+          type: boolean
+        read:
+          type: boolean
+        why:
+          type: array
+          items:
+            type: string
+    FeedProfile:
+      type: object
+      properties:
+        segments:
+          type: array
+          items:
+            type: string
+    FeedResponse:
+      type: object
+      properties:
+        profile:
+          $ref: "#/components/schemas/FeedProfile"
+        cards:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeedCard"
     ApplicationSummary:
       type: object
       properties:
@@ -1299,6 +2202,112 @@ components:
         updatedAt:
           type: string
           format: date-time
+    QueueItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        companyName:
+          type: string
+        inn:
+          type: string
+        productName:
+          type:
+          - string
+          - "null"
+        amount:
+          type:
+          - number
+          - "null"
+        termMonths:
+          type:
+          - integer
+          - "null"
+          format: int32
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - SUBMITTED
+          - CHECKING
+          - ENRICHMENT
+          - SCORING
+          - MANUAL_REVIEW
+          - INFO_REQUESTED
+          - APPROVED
+          - COUNTER_OFFER
+          - REJECTED
+          - OFFER_ACCEPTED
+          - SIGNED
+          - ISSUED
+          - DECLINED
+          - CANCELLED
+        statusTitle:
+          type: string
+        group:
+          type: string
+          enum:
+          - REVIEW
+          - PIPELINE
+          - CLIENT
+          - CLOSED
+        score:
+          type:
+          - integer
+          - "null"
+          format: int32
+        grade:
+          type:
+          - string
+          - "null"
+        recommendation:
+          type:
+          - string
+          - "null"
+          enum:
+          - APPROVED
+          - COUNTER_OFFER
+          - REJECTED
+          - INFO_REQUESTED
+          - MANUAL_REVIEW
+        flags:
+          type: array
+          items:
+            type: string
+        assignee:
+          type:
+          - string
+          - "null"
+        submittedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        slaDueAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        slaOverdue:
+          type: boolean
+    QueueResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QueueItem"
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int32
     DemoAccount:
       type: object
       properties:

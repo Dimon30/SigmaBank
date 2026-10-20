@@ -21,6 +21,7 @@ import ru.smartcredit.api.assessment.Reason
 import ru.smartcredit.api.assessment.Scorecard
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.company.CompanyRepository
+import ru.smartcredit.api.contract.ContractService
 import ru.smartcredit.api.integration.BkiReportData
 import ru.smartcredit.api.integration.RegistryClient
 import ru.smartcredit.api.integration.SourceClients
@@ -58,6 +59,7 @@ class ConveyorStages(
     private val props: ConveyorProperties,
     private val tx: TransactionTemplate,
     private val json: Jsonb,
+    private val contracts: ContractService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -65,7 +67,20 @@ class ConveyorStages(
         Stage.CHECK -> check(task)
         Stage.ENRICH -> enrich(task)
         Stage.ASSESS -> assess(task)
-        Stage.DISBURSE -> StageOutcome.Done
+        Stage.DISBURSE -> disburse(task)
+    }
+
+    // ---------------------------------------------------------------- выдача кредита
+
+    private fun disburse(task: ConveyorTask): StageOutcome {
+        val app = load(task)
+        if (app.status != ApplicationStatus.SIGNED) return StageOutcome.Done
+        return try {
+            contracts.disburse(app)
+            StageOutcome.Done
+        } catch (e: SourceUnavailableException) {
+            StageOutcome.RetryLater(e.message ?: "АБС недоступна", props.retryBackoff.multipliedBy(task.attempts.toLong()))
+        }
     }
 
     // ---------------------------------------------------------------- проверка полноты и корректности

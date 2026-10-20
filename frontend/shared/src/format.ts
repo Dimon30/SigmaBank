@@ -45,3 +45,10 @@ export function parseMoney(input: string): number | null {
   const mult = m[2]?.startsWith('м') ? 1_000_000 : m[2] ? 1_000 : 1;
   return Math.round(base * mult);
 }
+
+/** Виды залога — общие для мастера заявки и досье */
+export const COLLATERAL_TITLES: Record<string, string> = {
+  EQUIPMENT: 'Оборудование',
+  VEHICLE: 'Транспорт',
+  REAL_ESTATE: 'Недвижимость',
+};

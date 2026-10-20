@@ -7,6 +7,9 @@ import { useNavigate } from 'react-router';
 import { Card, ErrorPlate, Fact, formatDate, formatMoney, formatMonths, type ApplicationView } from '@smartcredit/shared';
 import { useAcceptOffer, useAnswerInfo, useDeclineOffer } from '../api';
 
+/** Причины решения без повтора основного текста (у решения специалиста они совпадают). */
+const reasonsOf = (app: ApplicationView) => app.decision?.reasons.filter((r) => r !== app.decision?.message) ?? [];
+
 /** Предложение банка: условия, чем отличаются от запроса, почему так — и действия клиента. */
 export function OfferCard({ app }: { app: ApplicationView }) {
   const accept = useAcceptOffer(app.id);
@@ -46,13 +49,13 @@ export function OfferCard({ app }: { app: ApplicationView }) {
           </ul>
         </Plate>
       )}
-      {app.decision && app.decision.reasons.length > 0 && (
+      {reasonsOf(app).length > 0 && (
         <div>
           <Typography.Text view='primary-medium' weight='medium' tag='div'>
             Почему такое решение
           </Typography.Text>
           <ul className='sc-checklist'>
-            {app.decision.reasons.map((r) => (
+            {reasonsOf(app).map((r) => (
               <li key={r} className={counter ? 'sc-checklist__warn' : 'sc-checklist__ok'}>
                 {r}
               </li>
@@ -151,7 +154,7 @@ export function RejectionCard({ app }: { app: ApplicationView }) {
         {app.decision.message}
       </Typography.Text>
       <ul className='sc-checklist'>
-        {app.decision.reasons.map((r) => (
+        {reasonsOf(app).map((r) => (
           <li key={r} className='sc-checklist__warn'>
             {r}
           </li>

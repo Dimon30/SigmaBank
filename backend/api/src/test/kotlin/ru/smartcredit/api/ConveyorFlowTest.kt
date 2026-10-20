@@ -100,6 +100,10 @@ class ConveyorFlowTest(@Autowired private val mapper: JsonMapper) {
         assertThat(accepted.get("status").asString()).isEqualTo("OFFER_ACCEPTED")
         assertThat(accepted.get("stage").get("title").asString()).isEqualTo("Подпишите договор")
 
+        // В ленте — вехи заявки, без промежуточных шагов конвейера
+        val feedTitles = call(token, "GET", "/client/feed").get("cards").items().map { it.get("title").asString() }
+        assertThat(feedTitles).contains("Вы приняли предложение").doesNotContain("Проверяем данные заявки", "Сведения получены")
+
         val deadline = System.currentTimeMillis() + 5_000
         while (received.none { it.contains(id) && it.contains("OFFER_ACCEPTED") } && System.currentTimeMillis() < deadline) Thread.sleep(100)
         sse.cancel(true)
@@ -120,5 +124,75 @@ class ConveyorFlowTest(@Autowired private val mapper: JsonMapper) {
         val decided = awaitStatus(token, id, "APPROVED", "COUNTER_OFFER", "MANUAL_REVIEW", "REJECTED")
         assertThat(decided.get("status").asString()).isIn("APPROVED", "COUNTER_OFFER")
         assertThat(decided.get("timeline").items().map { it.path("title").asString("") }).contains("Вы ответили на запрос банка")
+    }
+
+    @Test
+    fun `оформление — подпись паролем от кабинета, выдача через АБС, график платежей`() {
+        val token = token("demo-coffee")
+        val id = prepare(token, 1_000_000, 9_600_000)
+        awaitStatus(token, id, "APPROVED")
+        call(token, "POST", "/client/applications/$id/offer/accept", headers = mapOf("Idempotency-Key" to UUID.randomUUID().toString()))
+
+        // Неверный пароль — подпись не создаётся
+        val wrong = runCatching {
+            call(token, "POST", "/client/applications/$id/sign", """{"password":"wrong"}""",
+                mapOf("Idempotency-Key" to UUID.randomUUID().toString()))
+        }
+        assertThat(wrong.exceptionOrNull()?.message).contains("422")
+
+        val signed = call(token, "POST", "/client/applications/$id/sign", """{"password":"demo1234"}""",
+            mapOf("Idempotency-Key" to UUID.randomUUID().toString()))
+        assertThat(signed.get("status").asString()).isIn("SIGNED", "ISSUED")
+        assertThat(signed.get("contract").get("documentHash").asString()).hasSize(64)
+
+        val issued = awaitStatus(token, id, "ISSUED")
+        val contract = issued.get("contract")
+        assertThat(contract.get("loanAccount").asString()).startsWith("45406")
+        assertThat(contract.get("schedule").size()).isEqualTo(24)
+        assertThat(issued.get("stage").get("title").asString()).isEqualTo("Кредит выдан")
+    }
+
+    @Test
+    fun `ручное рассмотрение — аналитик берёт заявку и одобряет, клиент видит решение`() {
+        val client = token("demo-metal")
+        val draft = call(client, "POST", "/client/applications",
+            """{"productCode":"INVESTMENT","amount":20000000,"termMonths":60,"purpose":"EQUIPMENT"}""")
+        val id = draft.get("id").asString()
+        call(client, "PATCH", "/client/applications/$id",
+            """{"bkiConsent":true,"form":{"finance":{"annualRevenue":31000000,"netProfit":2500000,"monthlyLoanPayments":0},
+               "collateral":{"type":"EQUIPMENT","value":22000000},"confirmations":{"dataAccurate":true}}}""",
+            mapOf("If-Match" to draft.get("version").asLong().toString()))
+        call(client, "POST", "/client/applications/$id/submit", headers = mapOf("Idempotency-Key" to UUID.randomUUID().toString()))
+        awaitStatus(client, id, "MANUAL_REVIEW")
+
+        val analyst = token("analyst")
+        val queue = call(analyst, "GET", "/bank/applications?group=REVIEW")
+        val item = queue.get("items").items().first { it.get("id").asString() == id }
+        assertThat(item.get("flags").items().map { it.asString() }).contains("Сумма выше авто-лимита")
+
+        val dossier = call(analyst, "POST", "/bank/applications/$id/assign")
+        assertThat(dossier.get("application").get("assignee").asString()).isEqualTo("Аналитикова Мария Викторовна")
+        assertThat(dossier.get("scoring").get("factors").size()).isGreaterThan(5)
+        assertThat(dossier.get("recommendedOffer").get("amount").decimalValue()).isEqualByComparingTo("20000000")
+        assertThat(dossier.get("sources").size()).isEqualTo(5)
+
+        call(analyst, "POST", "/bank/applications/$id/decision",
+            """{"outcome":"APPROVED","clientMessage":"Одобрено: залог покрывает сумму, нагрузка комфортная","comment":"Проверил залог"}""",
+            mapOf("Idempotency-Key" to UUID.randomUUID().toString()))
+        val app = awaitStatus(client, id, "APPROVED")
+        assertThat(app.get("decision").get("message").asString()).isEqualTo("Одобрено: залог покрывает сумму, нагрузка комфортная")
+        assertThat(app.get("offer").get("amount").decimalValue()).isEqualByComparingTo("20000000")
+    }
+
+    @Test
+    fun `лента подобрана под клиента и объясняет почему`() {
+        val token = token("demo-coffee")
+        val feed = call(token, "GET", "/client/feed")
+        val cards = feed.get("cards").items()
+        val industry = cards.firstOrNull { it.get("title").asString().startsWith("Кофейням") }
+        assertThat(industry).isNotNull
+        assertThat(industry!!.get("why").items().joinToString { it.asString() }).contains("Для вашей отрасли")
+        assertThat(feed.get("profile").get("segments").items().map { it.asString() }).contains("ИП")
+        assertThat(cards.none { it.get("title").asString().startsWith("Строительным") }).isTrue()
     }
 }

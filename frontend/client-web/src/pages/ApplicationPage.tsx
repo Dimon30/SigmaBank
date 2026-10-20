@@ -10,6 +10,7 @@ import { useNavigate, useParams } from 'react-router';
 import {
   ApiError,
   Card,
+  COLLATERAL_TITLES,
   ErrorPlate,
   Fact,
   formatAge,
@@ -25,6 +26,7 @@ import {
   type PurposeCode,
 } from '@smartcredit/shared';
 import { useApplication, useCancel, useCompany, useProducts, usePurposes, useSaveDraft, useSubmit, type DraftPatch } from '../api';
+import { ContractCard, SignCard } from '../components/Contract';
 import { InfoRequestCard, OfferCard, RejectionCard } from '../components/Decision';
 import { MoneyField } from '../components/MoneyField';
 import { ProgressTracker, Timeline } from '../components/Progress';
@@ -41,11 +43,7 @@ export function ApplicationPage() {
 
 const STEPS = ['Условия', 'Финансы', 'Обеспечение', 'Проверка и отправка'];
 const TERMS = [3, 6, 12, 18, 24, 36, 48, 60, 72, 84];
-const COLLATERAL_TYPES = [
-  { key: 'EQUIPMENT', content: 'Оборудование' },
-  { key: 'VEHICLE', content: 'Транспорт' },
-  { key: 'REAL_ESTATE', content: 'Недвижимость' },
-];
+const COLLATERAL_TYPES = Object.entries(COLLATERAL_TITLES).map(([key, content]) => ({ key, content }));
 
 interface LocalDraft {
   productCode: string | null;
@@ -498,7 +496,9 @@ function StatusView({ app }: { app: ApplicationView }) {
         </Card>
 
         <InfoRequestCard app={app} />
-        <OfferCard app={app} />
+        <SignCard app={app} />
+        <ContractCard app={app} />
+        {app.status !== 'ISSUED' && app.status !== 'SIGNED' && <OfferCard app={app} />}
         <RejectionCard app={app} />
 
         <div className='sc-grid sc-grid--2'>

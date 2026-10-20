@@ -63,6 +63,20 @@ object FakeRegistry {
                 "summary":{"activeObligations":${if (monthly > 0) 1 else 0},"totalOutstanding":0,"monthlyPayments":$monthly,
                 "currentOverdue":0,"worstOverdueDays24m":0},"inquiries30d":0,"inquiries180d":1,"rejections180d":0}""")
         }
+        createContext("/esign/v1/signatures") { ex ->
+            val body = ex.requestBody.readAllBytes().decodeToString()
+            val hash = Regex("\"documentHash\":\"([0-9a-f]+)\"").find(body)!!.groupValues[1]
+            json(ex, 200, """{"signatureId":"PEP-TEST-1","method":"PEP","documentHash":"$hash","signedAt":"2026-10-21T10:00:00Z"}""")
+        }
+        createContext("/abs/v1/disbursements") { ex ->
+            val body = ex.requestBody.readAllBytes().decodeToString()
+            val inn = Regex("\"inn\":\"(\\d+)\"").find(body)!!.groupValues[1]
+            val amount = Regex("\"amount\":([0-9.]+)").find(body)!!.groupValues[1]
+            val ip = inn.length == 12
+            json(ex, 200, """{"disbursementId":"DSB-TEST","loanAccount":"${if (ip) "45406" else "45206"}810000000000001",
+                "settlementAccount":"${if (ip) "40802" else "40702"}810000000000001","amount":$amount,
+                "disbursedAt":"2026-10-21T10:05:00Z"}""")
+        }
         createContext("/abs/v1/clients/") { ex ->
             val inn = ex.requestURI.path.substringAfter("/clients/").substringBefore("/")
             val client = inn == "019910010109"

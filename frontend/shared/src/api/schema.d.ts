@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/client/feed/{key}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Отметить карточку прочитанной */
+        post: operations["read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/client/company/refresh": {
         parameters: {
             query?: never;
@@ -84,6 +101,23 @@ export interface paths {
         put?: never;
         /** Отправить заявку в банк. Idempotency-Key защищает от повторной отправки */
         post: operations["submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/applications/{id}/sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Подписать договор простой электронной подписью: ключ — пароль от кабинета (63-ФЗ, ст. 9) */
+        post: operations["sign"];
         delete?: never;
         options?: never;
         head?: never;
@@ -152,6 +186,57 @@ export interface paths {
         put?: never;
         /** Отозвать заявку до решения */
         post: operations["cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank/applications/{id}/info-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Запросить у клиента информацию или документы */
+        post: operations["requestInfo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank/applications/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Решение специалиста по заявке на ручном рассмотрении (одобрить, иные условия, отказ) */
+        post: operations["decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank/applications/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Взять заявку в работу */
+        post: operations["assign"];
         delete?: never;
         options?: never;
         head?: never;
@@ -295,6 +380,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/client/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Лента клиента (у каждой карточки — почему она показана) */
+        get: operations["get_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/client/company": {
         parameters: {
             query?: never;
@@ -303,7 +405,41 @@ export interface paths {
             cookie?: never;
         };
         /** Сведения о компании (при первом обращении — из ЕГРЮЛ/ЕГРИП) */
-        get: operations["get_2"];
+        get: operations["get_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Очередь заявок: группы, поиск по номеру, компании или ИНН, «мои» */
+        get: operations["queue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank/applications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Досье: заявка, компания, ответы источников, скоринг с разбором факторов, решения, история */
+        get: operations["dossier"];
         put?: never;
         post?: never;
         delete?: never;
@@ -529,6 +665,7 @@ export interface components {
             decision: components["schemas"]["DecisionView"] | null;
             offer: components["schemas"]["OfferView"] | null;
             infoRequest: components["schemas"]["InfoRequestView"] | null;
+            contract: components["schemas"]["ContractView"] | null;
             timeline: components["schemas"]["TimelineItem"][];
         };
         ClientStage: {
@@ -537,6 +674,19 @@ export interface components {
             description: string;
             actionRequired: boolean;
             nextStep: string | null;
+        };
+        ContractView: {
+            number: string;
+            /** Format: date-time */
+            signedAt: string | null;
+            signatureId: string | null;
+            signatureMethod: string;
+            documentHash: string;
+            /** Format: date-time */
+            disbursedAt: string | null;
+            loanAccount: string | null;
+            settlementAccount: string | null;
+            schedule: components["schemas"]["ScheduleRow"][];
         };
         DecisionView: {
             /** @enum {string} */
@@ -631,8 +781,269 @@ export interface components {
             at: string;
             actor: string;
         };
+        SignRequest: {
+            password: string;
+        };
         InfoResponseRequest: {
             answer: string;
+        };
+        EmployeeInfoRequest: {
+            question: string;
+            requiredDocuments: string[];
+        };
+        BankTimelineItem: {
+            /** Format: int64 */
+            id: number;
+            type: string;
+            title: string;
+            description: string | null;
+            /** Format: date-time */
+            at: string;
+            actor: string;
+        };
+        BkiObligationData: {
+            type: string;
+            creditor: string;
+            amount: number;
+            /** Format: date */
+            openedAt: string;
+            /** Format: int32 */
+            termMonths: number;
+            outstanding: number;
+            monthlyPayment: number;
+            currentOverdue: number;
+            /** Format: int32 */
+            worstOverdueDays24m: number;
+            status: string;
+        };
+        BkiReportData: {
+            reportId: string;
+            /** Format: date */
+            generatedAt: string;
+            subjectInn: string;
+            subjectName: string;
+            obligations: components["schemas"]["BkiObligationData"][];
+            summary: components["schemas"]["BkiSummaryData"];
+            /** Format: int32 */
+            inquiries30d: number;
+            /** Format: int32 */
+            inquiries180d: number;
+            /** Format: int32 */
+            rejections180d: number;
+        };
+        BkiSummaryData: {
+            /** Format: int32 */
+            activeObligations: number;
+            totalOutstanding: number;
+            monthlyPayments: number;
+            currentOverdue: number;
+            /** Format: int32 */
+            worstOverdueDays24m: number;
+        };
+        DecisionBankView: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            outcome: "APPROVED" | "COUNTER_OFFER" | "REJECTED" | "INFO_REQUESTED" | "MANUAL_REVIEW";
+            decidedBy: string;
+            employeeName: string | null;
+            policyVersion: string;
+            /** @enum {string|null} */
+            recommendation: "APPROVED" | "COUNTER_OFFER" | "REJECTED" | "INFO_REQUESTED" | "MANUAL_REVIEW" | null;
+            reasons: components["schemas"]["Reason"][];
+            clientMessage: string;
+            metrics: components["schemas"]["JsonNode"];
+            comment: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        Dossier: {
+            application: components["schemas"]["DossierApplication"];
+            company: components["schemas"]["CompanyView"];
+            taxpayer: components["schemas"]["TaxpayerData"] | null;
+            statements: components["schemas"]["StatementsData"] | null;
+            creditReport: components["schemas"]["BkiReportData"] | null;
+            turnover: components["schemas"]["TurnoverData"] | null;
+            sources: components["schemas"]["SourceView"][];
+            scoring: components["schemas"]["ScoringView"] | null;
+            decisions: components["schemas"]["DecisionBankView"][];
+            recommendedOffer: components["schemas"]["OfferTerms"] | null;
+            offer: components["schemas"]["DossierOffer"] | null;
+            infoRequest: components["schemas"]["InfoRequestBankView"] | null;
+            contract: components["schemas"]["DossierContract"] | null;
+            timeline: components["schemas"]["BankTimelineItem"][];
+            actions: components["schemas"]["DossierActions"];
+        };
+        DossierActions: {
+            canAssign: boolean;
+            canDecide: boolean;
+            canRequestInfo: boolean;
+            decisionLimit: number | null;
+        };
+        DossierApplication: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** @enum {string} */
+            status: "DRAFT" | "SUBMITTED" | "CHECKING" | "ENRICHMENT" | "SCORING" | "MANUAL_REVIEW" | "INFO_REQUESTED" | "APPROVED" | "COUNTER_OFFER" | "REJECTED" | "OFFER_ACCEPTED" | "SIGNED" | "ISSUED" | "DECLINED" | "CANCELLED";
+            statusTitle: string;
+            productCode: string | null;
+            productName: string | null;
+            productBaseRate: number | null;
+            productMinAmount: number | null;
+            productMaxAmount: number | null;
+            /** Format: int32 */
+            productMinTerm: number | null;
+            /** Format: int32 */
+            productMaxTerm: number | null;
+            autoDecisionLimit: number | null;
+            amount: number | null;
+            /** Format: int32 */
+            termMonths: number | null;
+            purposeTitle: string | null;
+            purposeDescription: string | null;
+            form: components["schemas"]["JsonNode"];
+            /** Format: date-time */
+            bkiConsentAt: string | null;
+            /** Format: date-time */
+            submittedAt: string | null;
+            assignee: string | null;
+            /** Format: uuid */
+            assigneeId: string | null;
+            /** Format: int64 */
+            version: number;
+        };
+        DossierContract: {
+            number: string;
+            /** Format: date-time */
+            signedAt: string | null;
+            signatureId: string | null;
+            documentHash: string;
+            /** Format: date-time */
+            disbursedAt: string | null;
+            loanAccount: string | null;
+            schedule: components["schemas"]["ScheduleRow"][];
+        };
+        DossierOffer: {
+            productName: string;
+            amount: number;
+            /** Format: int32 */
+            termMonths: number;
+            rate: number;
+            monthlyPayment: number;
+            state: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        Factor: {
+            code: string;
+            title: string;
+            value: string;
+            /** Format: int32 */
+            points: number;
+            /** @enum {string} */
+            impact: "POSITIVE" | "NEGATIVE" | "NEUTRAL";
+            explanation: string;
+        };
+        InfoRequestBankView: {
+            question: string;
+            requiredDocuments: string[];
+            requestedBy: string;
+            state: string;
+            answer: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            answeredAt: string | null;
+        };
+        OfferTerms: {
+            productCode: string;
+            amount: number;
+            /** Format: int32 */
+            termMonths: number;
+            rate: number;
+            monthlyPayment: number;
+        };
+        Reason: {
+            code: string;
+            title: string;
+            clientText: string;
+        };
+        ScoringView: {
+            /** Format: int32 */
+            score: number;
+            grade: string;
+            pd: number;
+            qualityCategory: string;
+            modelVersion: string;
+            factors: components["schemas"]["Factor"][];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SourceView: {
+            /** @enum {string} */
+            source: "EGRUL" | "PB" | "GIRBO" | "BKI" | "ABS";
+            title: string;
+            status: string;
+            statusTitle: string;
+            /** Format: int32 */
+            latencyMs: number | null;
+            error: string | null;
+            /** Format: date-time */
+            receivedAt: string;
+        };
+        StatementsData: {
+            inn: string;
+            /** Format: int32 */
+            year: number;
+            balance: {
+                [key: string]: number;
+            };
+            financialResults: {
+                [key: string]: number;
+            };
+            revenue: number | null;
+            netProfit: number | null;
+            interestPayable: number | null;
+            totalAssets: number | null;
+            equity: number | null;
+            borrowings: number;
+        };
+        TaxpayerData: {
+            inn: string;
+            /** Format: int32 */
+            year: number;
+            /** Format: int32 */
+            averageHeadcount: number;
+            taxRegimes: string[];
+            income: number | null;
+            expenses: number | null;
+            taxesPaid: number;
+            arrears: number;
+            /** Format: int32 */
+            taxOffencesCount: number;
+            massAddress: boolean;
+            massHead: boolean;
+            unreliableInfo: boolean;
+            smbCategory: string | null;
+        };
+        TurnoverData: {
+            inn: string;
+            /** Format: int32 */
+            months: number;
+            averageMonthlyCredit: number | null;
+            averageMonthlyDebit: number | null;
+            isClient: boolean;
+        };
+        EmployeeDecisionRequest: {
+            /** @enum {string} */
+            outcome: "APPROVED" | "COUNTER_OFFER" | "REJECTED" | "INFO_REQUESTED" | "MANUAL_REVIEW";
+            amount: number | null;
+            /** Format: int32 */
+            termMonths: number | null;
+            rate: number | null;
+            clientMessage: string;
+            comment: string | null;
         };
         LoginRequest: {
             login: string;
@@ -681,6 +1092,27 @@ export interface components {
             /** Format: int64 */
             timeout: number;
         };
+        FeedCard: {
+            key: string;
+            /** @enum {string} */
+            kind: "NEXT_STEP" | "OFFER" | "EVENT" | "NEWS" | "TIP";
+            title: string;
+            body: string;
+            link: string | null;
+            linkTitle: string | null;
+            /** Format: date-time */
+            at: string;
+            pinned: boolean;
+            read: boolean;
+            why: string[];
+        };
+        FeedProfile: {
+            segments: string[];
+        };
+        FeedResponse: {
+            profile: components["schemas"]["FeedProfile"];
+            cards: components["schemas"]["FeedCard"][];
+        };
         ApplicationSummary: {
             /** Format: uuid */
             id: string;
@@ -697,6 +1129,42 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        QueueItem: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            companyName: string;
+            inn: string;
+            productName: string | null;
+            amount: number | null;
+            /** Format: int32 */
+            termMonths: number | null;
+            /** @enum {string} */
+            status: "DRAFT" | "SUBMITTED" | "CHECKING" | "ENRICHMENT" | "SCORING" | "MANUAL_REVIEW" | "INFO_REQUESTED" | "APPROVED" | "COUNTER_OFFER" | "REJECTED" | "OFFER_ACCEPTED" | "SIGNED" | "ISSUED" | "DECLINED" | "CANCELLED";
+            statusTitle: string;
+            /** @enum {string} */
+            group: "REVIEW" | "PIPELINE" | "CLIENT" | "CLOSED";
+            /** Format: int32 */
+            score: number | null;
+            grade: string | null;
+            /** @enum {string|null} */
+            recommendation: "APPROVED" | "COUNTER_OFFER" | "REJECTED" | "INFO_REQUESTED" | "MANUAL_REVIEW" | null;
+            flags: string[];
+            assignee: string | null;
+            /** Format: date-time */
+            submittedAt: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            slaDueAt: string | null;
+            slaOverdue: boolean;
+        };
+        QueueResponse: {
+            items: components["schemas"]["QueueItem"][];
+            counts: {
+                [key: string]: number;
+            };
         };
         DemoAccount: {
             login: string;
@@ -763,6 +1231,26 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["RecommendationResponse"];
                 };
+            };
+        };
+    };
+    read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -842,6 +1330,34 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApplicationView"];
+                };
+            };
+        };
+    };
+    sign: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -944,6 +1460,82 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApplicationView"];
+                };
+            };
+        };
+    };
+    requestInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmployeeInfoRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Dossier"];
+                };
+            };
+        };
+    };
+    decide: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmployeeDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Dossier"];
+                };
+            };
+        };
+    };
+    assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Dossier"];
                 };
             };
         };
@@ -1166,7 +1758,73 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "*/*": components["schemas"]["FeedResponse"];
+                };
+            };
+        };
+    };
+    get_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "*/*": components["schemas"]["CompanyView"];
+                };
+            };
+        };
+    };
+    queue: {
+        parameters: {
+            query?: {
+                group?: "REVIEW" | "PIPELINE" | "CLIENT" | "CLOSED";
+                mine?: boolean;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QueueResponse"];
+                };
+            };
+        };
+    };
+    dossier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Dossier"];
                 };
             };
         };

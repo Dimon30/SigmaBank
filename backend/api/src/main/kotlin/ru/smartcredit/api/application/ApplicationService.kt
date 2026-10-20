@@ -8,7 +8,9 @@ import ru.smartcredit.api.assessment.Reason
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.conveyor.ConveyorProperties
 import ru.smartcredit.api.conveyor.Stage
+import ru.smartcredit.api.contract.ContractRepository
 import ru.smartcredit.api.conveyor.TaskRepository
+import ru.smartcredit.api.product.ScheduleRow
 import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.common.ConflictException
 import ru.smartcredit.api.common.FieldProblem
@@ -90,6 +92,21 @@ data class InfoRequestView(
 
 data class InfoResponseRequest(val answer: String)
 
+data class SignRequest(val password: String)
+
+/** Договор: подпись и выдача. График платежей появляется после выдачи. */
+data class ContractView(
+    val number: String,
+    val signedAt: OffsetDateTime?,
+    val signatureId: String?,
+    val signatureMethod: String,
+    val documentHash: String,
+    val disbursedAt: OffsetDateTime?,
+    val loanAccount: String?,
+    val settlementAccount: String?,
+    val schedule: List<ScheduleRow>,
+)
+
 data class TimelineItem(
     val id: Long,
     val type: String,
@@ -137,6 +154,7 @@ data class ApplicationView(
     val decision: DecisionView?,
     val offer: OfferView?,
     val infoRequest: InfoRequestView?,
+    val contract: ContractView?,
     val timeline: List<TimelineItem>,
 )
 
@@ -151,6 +169,7 @@ class ApplicationService(
     private val assessments: AssessmentRepository,
     private val tasks: TaskRepository,
     private val conveyor: ConveyorProperties,
+    private val contracts: ContractRepository,
 ) {
     @Transactional
     fun createDraft(user: CurrentUser, request: CreateDraftRequest): ApplicationView {
@@ -307,6 +326,10 @@ class ApplicationService(
                 InfoRequestView(it.id, it.question, json.readList(it.requiredDocuments, String::class.java), it.state, it.answer,
                     it.requestedBy == "EMPLOYEE", it.createdAt)
             },
+            contract = contracts.findByApplication(app.id)?.let {
+                ContractView(it.number, it.signedAt, it.signatureId, "Простая электронная подпись (63-ФЗ, ст. 9)", it.documentHash,
+                    it.disbursedAt, it.loanAccount, it.settlementAccount, json.readList(it.schedule, ScheduleRow::class.java))
+            },
             timeline = events.listByApplication(app.id).mapNotNull(EventTypes::clientTimelineItem),
         )
     }
@@ -451,6 +474,8 @@ object EventTypes {
     const val INFO_PROVIDED = "INFO_PROVIDED"
     const val OFFER_ACCEPTED = "OFFER_ACCEPTED"
     const val OFFER_DECLINED = "OFFER_DECLINED"
+    const val CONTRACT_SIGNED = "CONTRACT_SIGNED"
+    const val ASSIGNED = "ASSIGNED"
 
     private val STATUS_TITLES = mapOf(
         ApplicationStatus.CHECKING to "Проверяем данные заявки",
@@ -487,6 +512,8 @@ object EventTypes {
             INFO_PROVIDED -> "Вы ответили на запрос банка" to "Заявка снова на проверке"
             OFFER_ACCEPTED -> "Вы приняли предложение" to "Осталось подписать договор"
             OFFER_DECLINED -> "Вы отказались от предложения" to null
+            CONTRACT_SIGNED -> "Вы подписали договор ${text("contractNumber").orEmpty()}" to "Простая электронная подпись, идентификатор ${text("signatureId").orEmpty()}"
+            ASSIGNED -> "Заявку взял в работу специалист банка" to null
             else -> return null
         }
         val actor = when (e.actorType) {

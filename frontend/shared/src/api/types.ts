@@ -39,3 +39,16 @@ export interface FieldProblem {
   field: string;
   message: string;
 }
+
+export type ContractView = S['ContractView'];
+export type OfferView = S['OfferView'];
+export type FeedCard = S['FeedCard'];
+export type FeedResponse = S['FeedResponse'];
+export type QueueItem = S['QueueItem'];
+export type QueueResponse = S['QueueResponse'];
+export type QueueGroup = S['QueueItem']['group'];
+export type Dossier = Omit<S['Dossier'], 'application'> & {
+  application: Omit<S['DossierApplication'], 'form'> & { form: ApplicationForm };
+};
+export type Factor = S['Factor'];
+export type ScheduleRow = S['ScheduleRow'];

@@ -1,5 +1,6 @@
 package ru.smartcredit.api.integration
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException
 import io.github.resilience4j.circuitbreaker.CircuitBreaker
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig
@@ -95,6 +96,7 @@ data class BkiReportData(
 
 data class TurnoverData(
     val inn: String,
+    @get:JsonProperty("isClient")
     val isClient: Boolean,
     val months: Int,
     val averageMonthlyCredit: BigDecimal?,
