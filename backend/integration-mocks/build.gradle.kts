@@ -6,12 +6,12 @@ plugins {
 
 dependencies {
     implementation(platform(libs.spring.boot.bom))
+    implementation(project(":fns-common"))
 
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.boot.starter.actuator)
     implementation(libs.jackson.kotlin)
-    implementation(libs.jackson.xml)
     implementation(libs.kotlin.reflect)
     implementation(libs.springdoc.webmvc.ui)
 

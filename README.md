@@ -107,7 +107,8 @@ docker compose --profile ai up -d --build
 | `frontend/client-web` | React 19, TypeScript, Vite, дизайн-система Альфа-Банка `@alfalab/core-components` (MIT) | Кабинет клиента |
 | `frontend/bank-web` | то же | Рабочее место сотрудника банка |
 | `frontend/shared` | TypeScript | Общий API-клиент, форматирование, стили |
-| `backend/api` | Kotlin 2.3, Spring Boot 4.1, PostgreSQL 17, Flyway, springdoc-openapi | Кредитный конвейер: заявки, машина состояний, скоринг, решение, документы, лента, события |
+| `backend/api` | Kotlin 2.3, Spring Boot 4.1, Spring JDBC, PostgreSQL 17, Flyway, springdoc-openapi | Кредитный конвейер: заявки, машина состояний, скоринг, решение, документы, лента, события |
+| `backend/fns-common` | Kotlin | Форматы ФНС: реквизиты, ОКВЭД, выписки ЕГРЮЛ/ЕГРИП и официальные XSD |
 | `backend/integration-mocks` | Kotlin, Spring Boot 4.1 | Симулятор внешних систем по официальным форматам ([docs/sources.md](docs/sources.md)) |
 | `llm` (опционально) | Ollama + Qwen3-4B-Instruct-2507 (Apache-2.0) | ИИ-помощник клиента и саммари для аналитика |
 
@@ -123,7 +124,20 @@ docker compose --profile ai up -d --build
 
 ## Тестовые учётные записи и данные
 
-(в работе) Шесть синтетических персон — по одной на каждую ветку процесса — и учётки аналитика и руководителя засеиваются автоматически при первом запуске. Все данные синтетические: см. [docs/test-scenarios.md](docs/test-scenarios.md) и [docs/assumptions.md](docs/assumptions.md).
+Засеиваются автоматически при первом запуске (демо-режим). Пароль для всех — `demo1234`; в кабинете есть демо-панель для входа в один клик.
+
+| Логин | Кто | Сценарий |
+|---|---|---|
+| `demo-coffee` | ИП, кофейня «Демо-Кофе» | автоматическое одобрение |
+| `demo-metal` | ООО «Демо-Металл» | крупная сумма → ручное рассмотрение |
+| `demo-trans` | ООО «Демо-Транс» | высокая долговая нагрузка → контрпредложение |
+| `demo-market` | ИП, магазин «Демо-Маркет» | нет отчётности → запрос документов |
+| `demo-stroy` | ООО «Демо-Строй» | просрочки 90+ → отказ с альтернативами |
+| `demo-soft` | ООО «Демо-Софт» | БКИ недоступно → ручное рассмотрение |
+| `analyst` | кредитный аналитик | рабочее место банка (http://localhost:3001) |
+| `head` | руководитель | рабочее место банка, дашборд |
+
+Все данные синтетические: см. [docs/test-scenarios.md](docs/test-scenarios.md) и [docs/assumptions.md](docs/assumptions.md).
 
 ## Документация
 

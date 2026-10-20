@@ -2,15 +2,252 @@ openapi: 3.1.0
 info:
   title: Умный кредитный кабинет — API
   description: "Сервер кредитного конвейера для малого и микробизнеса: кабинет кли\
-    ента, обработка заявки банком, скоринг и кредитное решение."
+    ента, обработка заявки банком, скоринг и кредитное решение. Авторизация: POST\
+    \ /api/v1/auth/login → Bearer-токен."
   version: 0.1.0
 servers:
 - url: http://localhost:8080
   description: Generated server url
+security:
+- bearer: []
 tags:
+- name: products
+  description: "Кредитные продукты: каталог, подбор под задачу, калькулятор"
 - name: system
   description: Служебная информация о сервисе
+- name: client-company
+  description: "Компания клиента: сведения из ЕГРЮЛ/ЕГРИП"
+- name: auth
+  description: Вход и профиль пользователя
+- name: client-applications
+  description: "Заявки клиента: черновик, автосохранение, отправка, статус"
 paths:
+  /api/v1/products/{code}/calculation:
+    post:
+      tags:
+      - products
+      summary: Калькулятор платежа и график
+      operationId: calculate
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CalculationRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CalculationResult"
+  /api/v1/products/recommendations:
+    post:
+      tags:
+      - products
+      summary: Подбор продуктов под задачу (с токеном клиента учитывается возраст
+        бизнеса)
+      operationId: recommend
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecommendationRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RecommendationResponse"
+  /api/v1/client/company/refresh:
+    post:
+      tags:
+      - client-company
+      summary: Обновить сведения из ЕГРЮЛ/ЕГРИП
+      operationId: refresh
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CompanyView"
+  /api/v1/client/applications:
+    get:
+      tags:
+      - client-applications
+      summary: Заявки компании
+      operationId: list
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApplicationSummary"
+    post:
+      tags:
+      - client-applications
+      summary: "Создать черновик заявки (можно сразу с продуктом, суммой и сроком\
+        \ из подбора)"
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDraftRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationView"
+  /api/v1/client/applications/{id}/submit:
+    post:
+      tags:
+      - client-applications
+      summary: Отправить заявку в банк. Idempotency-Key защищает от повторной отправки
+      operationId: submit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationView"
+  /api/v1/client/applications/{id}/cancel:
+    post:
+      tags:
+      - client-applications
+      summary: Отозвать заявку до решения
+      operationId: cancel
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationView"
+  /api/v1/auth/login:
+    post:
+      tags:
+      - auth
+      summary: Вход по логину и паролю
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+  /api/v1/auth/demo-login:
+    post:
+      tags:
+      - auth
+      summary: Вход демо-персоны в один клик (только в демо-режиме)
+      operationId: demoLogin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DemoLoginRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+  /api/v1/client/applications/{id}:
+    get:
+      tags:
+      - client-applications
+      summary: "Заявка: статус простыми словами, прогресс, таймлайн"
+      operationId: get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationView"
+    patch:
+      tags:
+      - client-applications
+      summary: Автосохранение черновика. If-Match — версия заявки (оптимистичная блокировка)
+      operationId: update
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: If-Match
+        in: header
+        description: Текущая версия заявки
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDraftRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationView"
   /api/v1/system/info:
     get:
       tags:
@@ -24,8 +261,791 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/SystemInfo"
+  /api/v1/products:
+    get:
+      tags:
+      - products
+      summary: Каталог продуктов
+      operationId: list_1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProductView"
+  /api/v1/products/{code}:
+    get:
+      tags:
+      - products
+      summary: Продукт
+      operationId: get_1
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ProductView"
+  /api/v1/products/purposes:
+    get:
+      tags:
+      - products
+      summary: Цели кредита для подбора
+      operationId: purposes
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PurposeView"
+  /api/v1/client/company:
+    get:
+      tags:
+      - client-company
+      summary: Сведения о компании (при первом обращении — из ЕГРЮЛ/ЕГРИП)
+      operationId: get_2
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CompanyView"
+  /api/v1/auth/me:
+    get:
+      tags:
+      - auth
+      summary: Текущий пользователь
+      operationId: me
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserView"
+  /api/v1/auth/demo-accounts:
+    get:
+      tags:
+      - auth
+      summary: Демо-персоны и сотрудники для панели быстрого входа (только в демо-режиме)
+      operationId: demoAccounts
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DemoAccount"
 components:
   schemas:
+    CalculationRequest:
+      type: object
+      properties:
+        amount:
+          type: number
+          minimum: 1
+        termMonths:
+          type: integer
+          format: int32
+          maximum: 120
+          minimum: 1
+      required:
+      - amount
+      - termMonths
+    CalculationResult:
+      type: object
+      properties:
+        productCode:
+          type: string
+        amount:
+          type: number
+        termMonths:
+          type: integer
+          format: int32
+        rate:
+          type: number
+        repayment:
+          type: string
+          enum:
+          - ANNUITY
+          - INTEREST_ONLY
+        monthlyPayment:
+          type: number
+        totalPayment:
+          type: number
+        overpayment:
+          type: number
+        note:
+          type: string
+        schedule:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleRow"
+    ScheduleRow:
+      type: object
+      properties:
+        month:
+          type: integer
+          format: int32
+        date:
+          type: string
+          format: date
+        payment:
+          type: number
+        principal:
+          type: number
+        interest:
+          type: number
+        balance:
+          type: number
+    RecommendationRequest:
+      type: object
+      properties:
+        purpose:
+          type: string
+          enum:
+          - WORKING_CAPITAL
+          - EQUIPMENT
+          - EXPANSION
+          - CASH_GAP
+          - CONTRACT
+        amount:
+          type: number
+          minimum: 1
+        termMonths:
+          type: integer
+          format: int32
+          maximum: 120
+          minimum: 1
+      required:
+      - amount
+      - purpose
+      - termMonths
+    ProductView:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        tagline:
+          type: string
+        description:
+          type: string
+        purposes:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurposeView"
+        minAmount:
+          type: number
+        maxAmount:
+          type: number
+        minTermMonths:
+          type: integer
+          format: int32
+        maxTermMonths:
+          type: integer
+          format: int32
+        rateFrom:
+          type: number
+        collateral:
+          type: string
+          enum:
+          - NONE
+          - OPTIONAL
+          - REQUIRED
+        collateralTitle:
+          type: string
+        guaranteeRequired:
+          type: boolean
+        minBusinessAgeMonths:
+          type: integer
+          format: int32
+        repayment:
+          type: string
+          enum:
+          - ANNUITY
+          - INTEREST_ONLY
+        repaymentTitle:
+          type: string
+        requiredDocuments:
+          type: array
+          items:
+            type: string
+        advantages:
+          type: array
+          items:
+            type: string
+    PurposeView:
+      type: object
+      properties:
+        code:
+          type: string
+          enum:
+          - WORKING_CAPITAL
+          - EQUIPMENT
+          - EXPANSION
+          - CASH_GAP
+          - CONTRACT
+        title:
+          type: string
+        hint:
+          type: string
+    Recommendation:
+      type: object
+      properties:
+        product:
+          $ref: "#/components/schemas/ProductView"
+        recommended:
+          type: boolean
+        available:
+          type: boolean
+        unavailableReason:
+          type:
+          - string
+          - "null"
+        fit:
+          type: integer
+          format: int32
+        amount:
+          type: number
+        termMonths:
+          type: integer
+          format: int32
+        monthlyPayment:
+          type: number
+        overpayment:
+          type: number
+        reasons:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string
+    RecommendationResponse:
+      type: object
+      properties:
+        purpose:
+          $ref: "#/components/schemas/PurposeView"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Recommendation"
+    ActivityView:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        section:
+          type:
+          - string
+          - "null"
+        sectionName:
+          type:
+          - string
+          - "null"
+    CompanyView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        inn:
+          type: string
+        kind:
+          type: string
+          enum:
+          - UL
+          - IP
+        kindTitle:
+          type: string
+        displayName:
+          type: string
+        brand:
+          type:
+          - string
+          - "null"
+        fullName:
+          type:
+          - string
+          - "null"
+        shortName:
+          type:
+          - string
+          - "null"
+        ogrn:
+          type:
+          - string
+          - "null"
+        kpp:
+          type:
+          - string
+          - "null"
+        registeredAt:
+          type:
+          - string
+          - "null"
+          format: date
+        businessAgeMonths:
+          type:
+          - integer
+          - "null"
+          format: int32
+        status:
+          type:
+          - string
+          - "null"
+          enum:
+          - ACTIVE
+          - LIQUIDATING
+          - TERMINATED
+        statusTitle:
+          type: string
+        region:
+          type:
+          - string
+          - "null"
+        locality:
+          type:
+          - string
+          - "null"
+        headName:
+          type:
+          - string
+          - "null"
+        headTitle:
+          type:
+          - string
+          - "null"
+        founders:
+          type: array
+          items:
+            $ref: "#/components/schemas/Founder"
+        authorizedCapital:
+          type:
+          - number
+          - "null"
+        mainActivity:
+          oneOf:
+          - $ref: "#/components/schemas/ActivityView"
+          - type: "null"
+        extraActivities:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityView"
+        taxAuthority:
+          type:
+          - string
+          - "null"
+        source:
+          $ref: "#/components/schemas/RegistrySource"
+    Founder:
+      type: object
+      properties:
+        name:
+          type: string
+        inn:
+          type:
+          - string
+          - "null"
+        sharePercent:
+          type:
+          - number
+          - "null"
+        nominalValue:
+          type:
+          - number
+          - "null"
+    RegistrySource:
+      type: object
+      properties:
+        register:
+          type: string
+        format:
+          type: string
+        syncedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        simulated:
+          type: boolean
+        available:
+          type: boolean
+        message:
+          type:
+          - string
+          - "null"
+    CreateDraftRequest:
+      type: object
+      properties:
+        productCode:
+          type:
+          - string
+          - "null"
+        amount:
+          type:
+          - number
+          - "null"
+        termMonths:
+          type:
+          - integer
+          - "null"
+          format: int32
+        purpose:
+          type:
+          - string
+          - "null"
+          enum:
+          - WORKING_CAPITAL
+          - EQUIPMENT
+          - EXPANSION
+          - CASH_GAP
+          - CONTRACT
+        purposeDescription:
+          type:
+          - string
+          - "null"
+    ApplicationView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - SUBMITTED
+          - CHECKING
+          - ENRICHMENT
+          - SCORING
+          - MANUAL_REVIEW
+          - INFO_REQUESTED
+          - APPROVED
+          - COUNTER_OFFER
+          - REJECTED
+          - OFFER_ACCEPTED
+          - SIGNED
+          - ISSUED
+          - DECLINED
+          - CANCELLED
+        statusTitle:
+          type: string
+        stage:
+          $ref: "#/components/schemas/ClientStage"
+        progress:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProgressStep"
+        product:
+          oneOf:
+          - $ref: "#/components/schemas/ProductBrief"
+          - type: "null"
+        amount:
+          type:
+          - number
+          - "null"
+        termMonths:
+          type:
+          - integer
+          - "null"
+          format: int32
+        purpose:
+          oneOf:
+          - $ref: "#/components/schemas/PurposeView"
+          - type: "null"
+        purposeDescription:
+          type:
+          - string
+          - "null"
+        form:
+          $ref: "#/components/schemas/JsonNode"
+        bkiConsent:
+          type: boolean
+        requiredDocuments:
+          type: array
+          items:
+            type: string
+        estimate:
+          oneOf:
+          - $ref: "#/components/schemas/Estimate"
+          - type: "null"
+        canEdit:
+          type: boolean
+        canCancel:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        submittedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        timeline:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimelineItem"
+    ClientStage:
+      type: object
+      properties:
+        code:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        actionRequired:
+          type: boolean
+        nextStep:
+          type:
+          - string
+          - "null"
+    Estimate:
+      type: object
+      properties:
+        rate:
+          type: number
+        monthlyPayment:
+          type: number
+        overpayment:
+          type: number
+        note:
+          type: string
+    JsonNode:
+      type: object
+      properties:
+        array:
+          type: boolean
+        empty:
+          type: boolean
+        "null":
+          type: boolean
+        float:
+          type: boolean
+        valueNode:
+          type: boolean
+        container:
+          type: boolean
+        missingNode:
+          type: boolean
+        object:
+          type: boolean
+        nodeType:
+          type: string
+          enum:
+          - ARRAY
+          - BINARY
+          - BOOLEAN
+          - MISSING
+          - "NULL"
+          - NUMBER
+          - OBJECT
+          - POJO
+          - STRING
+        string:
+          type: boolean
+        integralNumber:
+          type: boolean
+        pojo:
+          type: boolean
+        floatingPointNumber:
+          type: boolean
+        short:
+          type: boolean
+        int:
+          type: boolean
+        long:
+          type: boolean
+        double:
+          type: boolean
+        bigDecimal:
+          type: boolean
+        bigInteger:
+          type: boolean
+        textual:
+          type: boolean
+          deprecated: true
+        boolean:
+          type: boolean
+        binary:
+          type: boolean
+        number:
+          type: boolean
+        embeddedValue:
+          type: boolean
+    ProductBrief:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        rateFrom:
+          type: number
+        repayment:
+          type: string
+          enum:
+          - ANNUITY
+          - INTEREST_ONLY
+    ProgressStep:
+      type: object
+      properties:
+        key:
+          type: string
+        title:
+          type: string
+        state:
+          type: string
+          enum:
+          - DONE
+          - CURRENT
+          - PENDING
+          - FAILED
+    TimelineItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        type:
+          type: string
+        title:
+          type: string
+        description:
+          type:
+          - string
+          - "null"
+        at:
+          type: string
+          format: date-time
+        actor:
+          type: string
+    LoginRequest:
+      type: object
+      properties:
+        login:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+      required:
+      - login
+      - password
+    TokenResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        user:
+          $ref: "#/components/schemas/UserView"
+    UserView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        login:
+          type: string
+        role:
+          type: string
+          enum:
+          - CLIENT
+          - UNDERWRITER
+          - HEAD
+        fullName:
+          type: string
+        position:
+          type:
+          - string
+          - "null"
+        companyId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        companyName:
+          type:
+          - string
+          - "null"
+    DemoLoginRequest:
+      type: object
+      properties:
+        login:
+          type: string
+          minLength: 1
+      required:
+      - login
+    UpdateDraftRequest:
+      type: object
+      properties:
+        productCode:
+          type:
+          - string
+          - "null"
+        amount:
+          type:
+          - number
+          - "null"
+        termMonths:
+          type:
+          - integer
+          - "null"
+          format: int32
+        purpose:
+          type:
+          - string
+          - "null"
+          enum:
+          - WORKING_CAPITAL
+          - EQUIPMENT
+          - EXPANSION
+          - CASH_GAP
+          - CONTRACT
+        purposeDescription:
+          type:
+          - string
+          - "null"
+        form:
+          oneOf:
+          - $ref: "#/components/schemas/JsonNode"
+          - type: "null"
+        bkiConsent:
+          type:
+          - boolean
+          - "null"
     SystemInfo:
       type: object
       properties:
@@ -40,3 +1060,82 @@ components:
         serverTime:
           type: string
           format: date-time
+    ApplicationSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - SUBMITTED
+          - CHECKING
+          - ENRICHMENT
+          - SCORING
+          - MANUAL_REVIEW
+          - INFO_REQUESTED
+          - APPROVED
+          - COUNTER_OFFER
+          - REJECTED
+          - OFFER_ACCEPTED
+          - SIGNED
+          - ISSUED
+          - DECLINED
+          - CANCELLED
+        statusTitle:
+          type: string
+        stage:
+          $ref: "#/components/schemas/ClientStage"
+        productName:
+          type:
+          - string
+          - "null"
+        amount:
+          type:
+          - number
+          - "null"
+        termMonths:
+          type:
+          - integer
+          - "null"
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    DemoAccount:
+      type: object
+      properties:
+        login:
+          type: string
+        role:
+          type: string
+          enum:
+          - CLIENT
+          - UNDERWRITER
+          - HEAD
+        fullName:
+          type: string
+        position:
+          type:
+          - string
+          - "null"
+        companyName:
+          type:
+          - string
+          - "null"
+        scenario:
+          type:
+          - string
+          - "null"
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

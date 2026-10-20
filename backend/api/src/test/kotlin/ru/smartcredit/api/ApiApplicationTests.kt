@@ -1,34 +1,15 @@
 package ru.smartcredit.api
 
 import org.junit.jupiter.api.Test
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
-import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.Import
-import org.springframework.boot.test.context.TestConfiguration
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
-import org.testcontainers.postgresql.PostgreSQLContainer
 
-@TestConfiguration(proxyBeanMethods = false)
-class PostgresTestcontainer {
-    @Bean
-    @ServiceConnection
-    fun postgres(): PostgreSQLContainer = PostgreSQLContainer("postgres:17-alpine")
-}
-
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(PostgresTestcontainer::class)
-class ApiApplicationTests(@Autowired private val mvc: MockMvc) {
+class ApiApplicationTests : ApiTest() {
 
     @Test
     fun `миграции применяются и сервис отдаёт версию схемы`() {
         mvc.get("/api/v1/system/info").andExpect {
             status { isOk() }
-            jsonPath("$.schemaVersion") { value("1") }
+            jsonPath("$.schemaVersion") { value("3") }
         }
     }
 
@@ -41,9 +22,10 @@ class ApiApplicationTests(@Autowired private val mvc: MockMvc) {
     }
 
     @Test
-    fun `закрытые эндпоинты недоступны без авторизации`() {
+    fun `закрытые эндпоинты требуют входа`() {
         mvc.get("/api/v1/client/applications").andExpect {
-            status { isForbidden() }
+            status { isUnauthorized() }
+            jsonPath("$.code") { value("UNAUTHORIZED") }
         }
     }
 }

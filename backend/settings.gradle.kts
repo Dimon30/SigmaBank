@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 
-include("api", "integration-mocks")
+include("fns-common", "api", "integration-mocks")

@@ -1,24 +1,23 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.spring)
-    alias(libs.plugins.kotlin.jpa)
     alias(libs.plugins.spring.boot)
 }
 
 dependencies {
     implementation(platform(libs.spring.boot.bom))
+    implementation(project(":fns-common"))
 
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.boot.starter.actuator)
     implementation(libs.spring.boot.starter.security)
     implementation(libs.spring.boot.starter.oauth2.resource.server)
-    implementation(libs.spring.boot.starter.data.jpa)
+    implementation(libs.spring.boot.starter.jdbc)
     implementation(libs.spring.boot.starter.flyway)
     implementation(libs.spring.boot.starter.restclient)
     implementation(libs.flyway.postgresql)
     implementation(libs.jackson.kotlin)
-    implementation(libs.jackson.xml)
     implementation(libs.kotlin.reflect)
     implementation(libs.springdoc.webmvc.ui)
     implementation(libs.resilience4j.circuitbreaker)

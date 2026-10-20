@@ -5,10 +5,6 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/smartcredit}
     username: ${DB_USER:smartcredit}
     password: ${DB_PASSWORD:smartcredit}
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: validate
   flyway:
     enabled: true
   threads:
@@ -47,3 +43,11 @@ springdoc:
 
 app:
   version: ${APP_VERSION:0.1.0}
+  demo-mode: ${DEMO_MODE:true}
+  jwt:
+    secret: ${JWT_SECRET:change-me-local-demo-secret-at-least-32-bytes}
+    ttl: ${JWT_TTL:8h}
+  integrations:
+    mocks-base-url: ${MOCKS_BASE_URL:http://localhost:8090}
+    connect-timeout: 2s
+    read-timeout: ${INTEGRATION_READ_TIMEOUT:5s}

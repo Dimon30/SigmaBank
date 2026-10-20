@@ -1,0 +1,70 @@
+package ru.smartcredit.api.integration
+
+import org.slf4j.LoggerFactory
+import org.springframework.http.HttpStatusCode
+import org.springframework.http.client.JdkClientHttpRequestFactory
+import org.springframework.stereotype.Component
+import org.springframework.web.client.ResourceAccessException
+import org.springframework.web.client.RestClient
+import ru.smartcredit.api.config.AppProperties
+import ru.smartcredit.fns.RegistryExtract
+import ru.smartcredit.fns.RegistryXml
+import ru.smartcredit.fns.Requisites
+import java.net.http.HttpClient
+
+/** Внешний источник недоступен или ответил ошибкой — повод для ретрая или ручного рассмотрения. */
+class SourceUnavailableException(val source: String, message: String) : RuntimeException(message)
+
+/** Источник ответил, но данные не соответствуют формату или запросу. */
+class SourceDataException(val source: String, message: String) : RuntimeException(message)
+
+/** Общая настройка HTTP-клиентов интеграций: таймауты подключения и чтения. */
+@Component
+class IntegrationHttp(props: AppProperties) {
+    val client: RestClient = RestClient.builder()
+        .baseUrl(props.integrations.mocksBaseUrl)
+        .requestFactory(
+            JdkClientHttpRequestFactory(
+                HttpClient.newBuilder().connectTimeout(props.integrations.connectTimeout).build(),
+            ).apply { setReadTimeout(props.integrations.readTimeout) },
+        )
+        .build()
+}
+
+/**
+ * ЕГРЮЛ/ЕГРИП: выписка по ИНН в XML по формату ФНС.
+ * Ответ проверяется по официальной XSD до разбора — на границе интеграции.
+ */
+@Component
+class RegistryClient(private val http: IntegrationHttp) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    fun extract(inn: String): RegistryExtract {
+        val kind = Requisites.kindOf(inn) ?: throw SourceDataException(SOURCE, "ИНН должен содержать 10 или 12 цифр")
+        val xml = try {
+            http.client.get().uri { it.path("/egrul/v1/extract").queryParam("inn", inn).build() }
+                .retrieve()
+                .onStatus(HttpStatusCode::is4xxClientError) { _, response ->
+                    throw SourceDataException(SOURCE, "Реестр отклонил запрос: HTTP ${response.statusCode.value()}")
+                }
+                .onStatus(HttpStatusCode::is5xxServerError) { _, response ->
+                    throw SourceUnavailableException(SOURCE, "Реестр недоступен: HTTP ${response.statusCode.value()}")
+                }
+                .body(ByteArray::class.java)
+                ?: throw SourceUnavailableException(SOURCE, "Реестр вернул пустой ответ")
+        } catch (e: ResourceAccessException) {
+            throw SourceUnavailableException(SOURCE, "Реестр не ответил вовремя")
+        }
+
+        val errors = RegistryXml.validate(xml, kind)
+        if (errors.isNotEmpty()) {
+            log.warn("Выписка по ИНН {} не прошла XSD ФНС: {}", inn.take(4) + "******", errors.take(3))
+            throw SourceDataException(SOURCE, "Выписка не соответствует формату ФНС")
+        }
+        return RegistryXml.read(xml)
+    }
+
+    companion object {
+        const val SOURCE = "EGRUL"
+    }
+}

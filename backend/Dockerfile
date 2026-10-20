@@ -8,11 +8,13 @@ ENV GRADLE_OPTS="-Dorg.gradle.daemon=false -Dorg.gradle.vfs.watch=false"
 # Сначала только описание сборки и lock-файлы — слой с зависимостями кэшируется
 COPY settings.gradle.kts build.gradle.kts gradle.properties ./
 COPY gradle/libs.versions.toml gradle/libs.versions.toml
+COPY fns-common/build.gradle.kts fns-common/gradle.lockfile fns-common/
 COPY api/build.gradle.kts api/gradle.lockfile api/
 COPY integration-mocks/build.gradle.kts integration-mocks/gradle.lockfile integration-mocks/
 RUN --mount=type=cache,target=/home/gradle/.gradle/caches \
     gradle :api:dependencies :integration-mocks:dependencies --configuration runtimeClasspath -q > /dev/null
 
+COPY fns-common/src fns-common/src
 COPY api/src api/src
 COPY integration-mocks/src integration-mocks/src
 # Тесты требуют Docker (Testcontainers) и запускаются в CI, а не внутри сборки образа
