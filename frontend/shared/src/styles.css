@@ -1,0 +1,20 @@
+/* Дизайн-система Альфа-Банка (MIT): CSS-переменные корпоративного набора и тема corp */
+@import '@alfalab/core-components-vars/bundle/corp.css';
+@import '@alfalab/core-components-themes/corp.css';
+
+/* Фирменный шрифт не встраиваем (платный контент запрещён) — системный стек */
+:root {
+  --font-family-system: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--color-light-base-bg-secondary, #f3f4f5);
+  font-family: var(--font-family-system);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}

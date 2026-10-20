@@ -1,0 +1,49 @@
+spring:
+  application:
+    name: smart-credit-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/smartcredit}
+    username: ${DB_USER:smartcredit}
+    password: ${DB_PASSWORD:smartcredit}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  threads:
+    virtual:
+      enabled: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+
+server:
+  port: 8080
+  shutdown: graceful
+  forward-headers-strategy: framework
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMAT:logstash}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+app:
+  version: ${APP_VERSION:0.1.0}

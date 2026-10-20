@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: smart-credit-integration-mocks
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: 8090
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMAT:logstash}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+mocks:
+  # Искусственная задержка ответов, чтобы на демо было видно движение конвейера
+  latency-ms: ${MOCKS_LATENCY_MS:400}
