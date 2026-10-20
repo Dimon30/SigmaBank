@@ -3,12 +3,6 @@
   --sc-max: 1440px;
 }
 
-.sc-strong {
-  font-weight: 600;
-}
-.sc-small {
-  font-size: 13px;
-}
 .sc-pos {
   color: #0a8a37;
   font-weight: 600;

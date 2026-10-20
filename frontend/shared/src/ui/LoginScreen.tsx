@@ -4,7 +4,7 @@ import { PasswordInput } from '@alfalab/core-components-password-input';
 import { Plate } from '@alfalab/core-components-plate';
 import { Typography } from '@alfalab/core-components-typography';
 import { useQuery } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
 import { unwrap } from '../api/client';
 import { SystemStatus } from '../SystemStatus';
@@ -18,12 +18,15 @@ export function LoginScreen({
   subtitle,
   roles,
   demoTitle,
+  register,
 }: {
   product: string;
   title: string;
   subtitle: string;
   roles: Role[];
   demoTitle: string;
+  /** Ссылка на регистрацию — только в кабинете клиента. */
+  register?: ReactNode;
 }) {
   const { api, user, login, demoLogin } = useAuth();
   const [form, setForm] = useState({ login: '', password: '' });
@@ -95,6 +98,7 @@ export function LoginScreen({
           <Button type='submit' view='accent' block loading={busy === 'form'} disabled={!form.login || !form.password}>
             Войти
           </Button>
+          {register}
         </form>
 
         {accounts.length > 0 && (

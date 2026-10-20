@@ -80,7 +80,7 @@ class AuthService(
 
     fun me(current: CurrentUser): UserView = view(users.findById(current.id) ?: throw NotFoundException("Пользователь не найден — войдите заново"))
 
-    private fun issue(user: User): TokenResponse {
+    fun issue(user: User): TokenResponse {
         val now = Instant.now()
         val expiresAt = now.plus(props.jwt.ttl)
         val claims = JwtClaimsSet.builder()

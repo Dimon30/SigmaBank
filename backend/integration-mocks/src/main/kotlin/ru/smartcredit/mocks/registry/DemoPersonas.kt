@@ -16,7 +16,7 @@ import java.time.LocalDate
 object DemoPersonas {
     private const val REGION = "01"
     private const val REGION_NAME = "Республика Адыгея"
-    private const val CITY = "Демоград"
+    private const val CITY = "Майкоп"
 
     private fun rub(value: Long) = BigDecimal.valueOf(value)
     private fun activity(code: String) = Okved.find(code)!!.let { Activity(it.code, it.name) }

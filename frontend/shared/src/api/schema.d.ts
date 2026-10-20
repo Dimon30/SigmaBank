@@ -261,6 +261,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Регистрация представителя компании: сведения о компании подтягиваются из ЕГРЮЛ/ЕГРИП, сразу выдаётся токен */
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -526,6 +543,23 @@ export interface paths {
         };
         /** Скачать файл документа клиента */
         get: operations["file_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/registration/company": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Компания по ИНН из ЕГРЮЛ/ЕГРИП — для подтверждения перед регистрацией */
+        get: operations["company"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1183,9 +1217,18 @@ export interface components {
             clientMessage: string;
             comment: string | null;
         };
-        LoginRequest: {
+        RegistrationRequest: {
+            inn: string;
+            lastName: string;
+            firstName: string;
+            middleName: string | null;
+            position: string;
+            phone: string;
+            email: string;
             login: string;
             password: string;
+            personalDataConsent: boolean;
+            authorityConfirmed: boolean;
         };
         TokenResponse: {
             accessToken: string;
@@ -1204,6 +1247,10 @@ export interface components {
             /** Format: uuid */
             companyId: string | null;
             companyName: string | null;
+        };
+        LoginRequest: {
+            login: string;
+            password: string;
         };
         DemoLoginRequest: {
             login: string;
@@ -1310,6 +1357,25 @@ export interface components {
             counts: {
                 [key: string]: number;
             };
+        };
+        RegistrationCompany: {
+            inn: string;
+            /** @enum {string} */
+            kind: "UL" | "IP";
+            kindTitle: string;
+            name: string;
+            ogrn: string;
+            kpp: string | null;
+            /** Format: date */
+            registeredAt: string;
+            active: boolean;
+            statusTitle: string;
+            address: string | null;
+            headName: string | null;
+            headTitle: string | null;
+            mainActivity: string | null;
+            alreadyRegistered: boolean;
+            positions: string[];
         };
         DemoAccount: {
             login: string;
@@ -1736,6 +1802,30 @@ export interface operations {
             };
         };
     };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TokenResponse"];
+                };
+            };
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -2111,6 +2201,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    company: {
+        parameters: {
+            query: {
+                inn: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RegistrationCompany"];
                 };
             };
         };

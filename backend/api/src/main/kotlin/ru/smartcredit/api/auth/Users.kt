@@ -20,6 +20,10 @@ data class User(
     val companyId: UUID?,
     val demoScenario: String?,
     val demoOrder: Int?,
+    val phone: String? = null,
+    val email: String? = null,
+    /** Когда пользователь дал согласие на обработку персональных данных (при регистрации). */
+    val pdConsentAt: java.time.OffsetDateTime? = null,
 )
 
 /** Текущий пользователь из JWT. */
@@ -53,6 +57,9 @@ class UserRepository(private val jdbc: JdbcClient) {
             companyId = rs.getObject("company_id", UUID::class.java),
             demoScenario = rs.getString("demo_scenario"),
             demoOrder = rs.getObject("demo_order", Integer::class.java)?.toInt(),
+            phone = rs.getString("phone"),
+            email = rs.getString("email"),
+            pdConsentAt = rs.getObject("pd_consent_at", java.time.OffsetDateTime::class.java),
         )
     }
 
@@ -63,20 +70,30 @@ class UserRepository(private val jdbc: JdbcClient) {
     fun findById(id: UUID): User? =
         jdbc.sql("select * from users where id = :id").param("id", id).query(mapper).optional().orElse(null)
 
+    fun findByEmail(email: String): User? =
+        jdbc.sql("select * from users where lower(email) = lower(:email)").param("email", email)
+            .query(mapper).optional().orElse(null)
+
+    fun countClients(companyId: UUID): Long =
+        jdbc.sql("select count(*) from users where company_id = :company and role = 'CLIENT'").param("company", companyId)
+            .query(Long::class.java).single()
+
     fun findDemoAccounts(): List<User> =
         jdbc.sql("select * from users where demo_order is not null order by demo_order").query(mapper).list()
 
-    fun insert(user: User) {
+    /** false — логин уже занят (вставка пропущена). */
+    fun insert(user: User): Boolean =
         jdbc.sql(
             """
-            insert into users (id, login, password_hash, role, full_name, position, company_id, demo_scenario, demo_order)
-            values (:id, :login, :hash, :role, :name, :position, :company, :scenario, :order)
+            insert into users (id, login, password_hash, role, full_name, position, company_id, demo_scenario, demo_order,
+                phone, email, pd_consent_at)
+            values (:id, :login, :hash, :role, :name, :position, :company, :scenario, :order, :phone, :email, :consent)
             on conflict (login) do nothing
             """,
         )
             .param("id", user.id).param("login", user.login).param("hash", user.passwordHash)
             .param("role", user.role.name).param("name", user.fullName).param("position", user.position)
             .param("company", user.companyId).param("scenario", user.demoScenario).param("order", user.demoOrder)
-            .update()
-    }
+            .param("phone", user.phone).param("email", user.email).param("consent", user.pdConsentAt)
+            .update() == 1
 }

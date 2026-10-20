@@ -188,6 +188,12 @@ body {
   gap: 12px;
   padding: 24px 0;
 }
+.sc-strong {
+  font-weight: 600;
+}
+.sc-small {
+  font-size: 13px;
+}
 .sc-muted {
   color: var(--sc-text-secondary);
 }

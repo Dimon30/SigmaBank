@@ -539,3 +539,34 @@
   align-items: center;
   gap: 2px;
 }
+
+/* Регистрация */
+.sc-register__form {
+  display: grid;
+  gap: 18px;
+  max-width: 880px;
+}
+.sc-register__section {
+  display: grid;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--sc-border);
+}
+.sc-register__inn {
+  display: grid;
+  grid-template-columns: minmax(0, 360px) auto;
+  gap: 12px;
+  align-items: start;
+}
+.sc-register__company {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--sc-bg);
+}
+@media (max-width: 760px) {
+  .sc-register__inn {
+    grid-template-columns: 1fr;
+  }
+}

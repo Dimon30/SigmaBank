@@ -419,6 +419,26 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/Dossier"
+  /api/v1/auth/register:
+    post:
+      tags:
+      - auth
+      summary: "Регистрация представителя компании: сведения о компании подтягиваю\
+        тся из ЕГРЮЛ/ЕГРИП, сразу выдаётся токен"
+      operationId: register
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistrationRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
   /api/v1/auth/login:
     post:
       tags:
@@ -767,6 +787,25 @@ paths:
               schema:
                 type: string
                 format: byte
+  /api/v1/auth/registration/company:
+    get:
+      tags:
+      - auth
+      summary: Компания по ИНН из ЕГРЮЛ/ЕГРИП — для подтверждения перед регистрацией
+      operationId: company
+      parameters:
+      - name: inn
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RegistrationCompany"
   /api/v1/auth/me:
     get:
       tags:
@@ -2254,18 +2293,33 @@ components:
           type:
           - string
           - "null"
-    LoginRequest:
+    RegistrationRequest:
       type: object
       properties:
+        inn:
+          type: string
+        lastName:
+          type: string
+        firstName:
+          type: string
+        middleName:
+          type:
+          - string
+          - "null"
+        position:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
         login:
           type: string
-          minLength: 1
         password:
           type: string
-          minLength: 1
-      required:
-      - login
-      - password
+        personalDataConsent:
+          type: boolean
+        authorityConfirmed:
+          type: boolean
     TokenResponse:
       type: object
       properties:
@@ -2305,6 +2359,18 @@ components:
           type:
           - string
           - "null"
+    LoginRequest:
+      type: object
+      properties:
+        login:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+      required:
+      - login
+      - password
     DemoLoginRequest:
       type: object
       properties:
@@ -2592,6 +2658,55 @@ components:
           additionalProperties:
             type: integer
             format: int32
+    RegistrationCompany:
+      type: object
+      properties:
+        inn:
+          type: string
+        kind:
+          type: string
+          enum:
+          - UL
+          - IP
+        kindTitle:
+          type: string
+        name:
+          type: string
+        ogrn:
+          type: string
+        kpp:
+          type:
+          - string
+          - "null"
+        registeredAt:
+          type: string
+          format: date
+        active:
+          type: boolean
+        statusTitle:
+          type: string
+        address:
+          type:
+          - string
+          - "null"
+        headName:
+          type:
+          - string
+          - "null"
+        headTitle:
+          type:
+          - string
+          - "null"
+        mainActivity:
+          type:
+          - string
+          - "null"
+        alreadyRegistered:
+          type: boolean
+        positions:
+          type: array
+          items:
+            type: string
     DemoAccount:
       type: object
       properties:

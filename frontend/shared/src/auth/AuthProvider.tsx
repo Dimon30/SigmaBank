@@ -10,6 +10,8 @@ interface AuthApi {
   token: string | null;
   login: (login: string, password: string) => Promise<void>;
   demoLogin: (login: string) => Promise<void>;
+  /** Начать сессию по токену, полученному не через вход (например, после регистрации). */
+  startSession: (response: TokenResponse) => void;
   logout: () => void;
 }
 
@@ -101,8 +103,8 @@ export function AuthProvider({
   }, [api, logout]);
 
   const value = useMemo(
-    () => ({ api, user: session?.user ?? null, token: session?.accessToken ?? null, login, demoLogin, logout }),
-    [api, session, login, demoLogin, logout],
+    () => ({ api, user: session?.user ?? null, token: session?.accessToken ?? null, login, demoLogin, startSession: accept, logout }),
+    [api, session, login, demoLogin, accept, logout],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

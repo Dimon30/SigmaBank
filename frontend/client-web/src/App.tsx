@@ -1,10 +1,12 @@
-import { Navigate, Outlet, Route, Routes } from 'react-router';
+import { Typography } from '@alfalab/core-components-typography';
+import { Link, Navigate, Outlet, Route, Routes } from 'react-router';
 import { AppHeader, LoginScreen, RequireAuth, useAuth, useEventStream } from '@smartcredit/shared';
 import { ApplicationPage } from './pages/ApplicationPage';
 import { ApplicationsPage } from './pages/ApplicationsPage';
 import { CompanyPage } from './pages/CompanyPage';
 import { CreditPage } from './pages/CreditPage';
 import { HomePage } from './pages/HomePage';
+import { RegisterPage } from './pages/RegisterPage';
 
 const NAV = [
   { to: '/', title: 'Главная' },
@@ -36,9 +38,15 @@ export function App() {
             subtitle='Подберите кредит под задачу бизнеса, подайте заявку и следите за решением — всё в одном месте.'
             roles={['CLIENT']}
             demoTitle='Демо-клиенты: по одному на каждый сценарий'
+            register={
+              <Typography.Text view='primary-small' color='secondary' tag='p'>
+                Нет учётной записи? <Link to='/register'>Подключить компанию</Link>
+              </Typography.Text>
+            }
           />
         }
       />
+      <Route path='/register' element={<RegisterPage />} />
       <Route
         element={
           <RequireAuth>

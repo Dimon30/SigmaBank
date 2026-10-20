@@ -55,3 +55,5 @@ export type ScheduleRow = S['ScheduleRow'];
 export type DocumentView = S['DocumentView'];
 export type DocumentCheck = S['DocumentCheck'];
 export type DemoDocument = S['DemoDocument'];
+export type RegistrationRequest = S['RegistrationRequest'];
+export type RegistrationCompany = S['RegistrationCompany'];
