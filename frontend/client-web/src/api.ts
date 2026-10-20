@@ -1,0 +1,139 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  unwrap,
+  useAuth,
+  type ApplicationForm,
+  type ApplicationSummary,
+  type ApplicationView,
+  type CompanyView,
+  type PurposeCode,
+  type RecommendationResponse,
+} from '@smartcredit/shared';
+
+/** Статусы, в которых заявка «едет» по конвейеру без участия клиента — обновляем экран сами. */
+const IN_PROGRESS = new Set(['SUBMITTED', 'CHECKING', 'ENRICHMENT', 'SCORING', 'MANUAL_REVIEW', 'SIGNED']);
+
+export function useCompany() {
+  const { api } = useAuth();
+  return useQuery({
+    queryKey: ['company'],
+    queryFn: () => unwrap(api.GET('/api/v1/client/company')) as Promise<CompanyView>,
+  });
+}
+
+export function useRefreshCompany() {
+  const { api } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/v1/client/company/refresh')) as Promise<CompanyView>,
+    onSuccess: (data) => qc.setQueryData(['company'], data),
+  });
+}
+
+export function usePurposes() {
+  const { api } = useAuth();
+  return useQuery({ queryKey: ['purposes'], queryFn: () => unwrap(api.GET('/api/v1/products/purposes')), staleTime: Infinity });
+}
+
+export function useProducts() {
+  const { api } = useAuth();
+  return useQuery({ queryKey: ['products'], queryFn: () => unwrap(api.GET('/api/v1/products')), staleTime: Infinity });
+}
+
+export function useRecommendations() {
+  const { api } = useAuth();
+  return useMutation({
+    mutationFn: (body: { purpose: PurposeCode; amount: number; termMonths: number }) =>
+      unwrap(api.POST('/api/v1/products/recommendations', { body })) as Promise<RecommendationResponse>,
+  });
+}
+
+export function useApplications() {
+  const { api } = useAuth();
+  return useQuery({
+    queryKey: ['applications'],
+    queryFn: () => unwrap(api.GET('/api/v1/client/applications')) as Promise<ApplicationSummary[]>,
+  });
+}
+
+export function useApplication(id: string) {
+  const { api } = useAuth();
+  return useQuery({
+    queryKey: ['application', id],
+    queryFn: () =>
+      unwrap(api.GET('/api/v1/client/applications/{id}', { params: { path: { id } } })) as Promise<ApplicationView>,
+    refetchInterval: (query) => (query.state.data && IN_PROGRESS.has(query.state.data.status) ? 3_000 : false),
+  });
+}
+
+export interface DraftParams {
+  productCode?: string;
+  amount?: number;
+  termMonths?: number;
+  purpose?: PurposeCode;
+  purposeDescription?: string;
+}
+
+export function useCreateDraft() {
+  const { api } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: DraftParams) =>
+      unwrap(api.POST('/api/v1/client/applications', { body: body as never })) as Promise<ApplicationView>,
+    onSuccess: (app) => {
+      qc.setQueryData(['application', app.id], app);
+      void qc.invalidateQueries({ queryKey: ['applications'] });
+    },
+  });
+}
+
+export interface DraftPatch extends DraftParams {
+  form?: ApplicationForm;
+  bkiConsent?: boolean;
+}
+
+/** Сохранение черновика: версия из последнего ответа сервера (оптимистичная блокировка). */
+export function useSaveDraft(id: string) {
+  const { api } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ version, patch }: { version: number; patch: DraftPatch }) =>
+      unwrap(
+        api.PATCH('/api/v1/client/applications/{id}', {
+          params: { path: { id }, header: { 'If-Match': String(version) } },
+          body: patch as never,
+        }),
+      ) as Promise<ApplicationView>,
+    onSuccess: (app) => qc.setQueryData(['application', id], app),
+  });
+}
+
+export function useSubmit(id: string) {
+  const { api } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (idempotencyKey: string) =>
+      unwrap(
+        api.POST('/api/v1/client/applications/{id}/submit', {
+          params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey } },
+        }),
+      ) as Promise<ApplicationView>,
+    onSuccess: (app) => {
+      qc.setQueryData(['application', id], app);
+      void qc.invalidateQueries({ queryKey: ['applications'] });
+    },
+  });
+}
+
+export function useCancel(id: string) {
+  const { api } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      unwrap(api.POST('/api/v1/client/applications/{id}/cancel', { params: { path: { id } } })) as Promise<ApplicationView>,
+    onSuccess: (app) => {
+      qc.setQueryData(['application', id], app);
+      void qc.invalidateQueries({ queryKey: ['applications'] });
+    },
+  });
+}

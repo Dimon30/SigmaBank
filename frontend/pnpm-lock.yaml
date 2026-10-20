@@ -170,6 +170,9 @@ importers:
       '@tanstack/react-query':
         specifier: 5.104.5
         version: 5.104.5(@types/react@19.3.0)(react@19.3.1)
+      openapi-fetch:
+        specifier: 0.17.0
+        version: 0.17.0
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -357,6 +360,9 @@ importers:
       '@tanstack/react-query':
         specifier: 5.104.5
         version: 5.104.5(@types/react@19.3.0)(react@19.3.1)
+      openapi-fetch:
+        specifier: 0.17.0
+        version: 0.17.0
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -390,13 +396,47 @@ importers:
         version: 7.3.7
 
   shared:
+    dependencies:
+      openapi-fetch:
+        specifier: 0.17.0
+        version: 0.17.0
     devDependencies:
+      '@alfalab/core-components-button':
+        specifier: 13.2.4
+        version: 13.2.4(@alfalab/core-components-config@1.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@alfalab/core-components-config':
         specifier: 1.1.0
         version: 1.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@alfalab/core-components-divider':
+        specifier: 5.0.2
+        version: 5.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@alfalab/core-components-gap':
+        specifier: 3.0.2
+        version: 3.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@alfalab/core-components-input':
+        specifier: 17.2.2
+        version: 17.2.2(@alfalab/core-components-config@1.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@alfalab/core-components-link':
+        specifier: 7.0.3
+        version: 7.0.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@alfalab/core-components-password-input':
+        specifier: 7.0.15
+        version: 7.0.15(@alfalab/core-components-config@1.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@alfalab/core-components-plate':
+        specifier: 9.0.12
+        version: 9.0.12(@alfalab/core-components-config@1.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@alfalab/core-components-skeleton':
+        specifier: 7.0.5
+        version: 7.0.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@alfalab/core-components-spinner':
+        specifier: 6.0.9
+        version: 6.0.9(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@alfalab/core-components-stack-context':
         specifier: 1.0.1
         version: 1.0.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@alfalab/core-components-status':
+        specifier: 5.1.1
+        version: 5.1.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@alfalab/core-components-themes':
         specifier: 15.2.1
         version: 15.2.1
@@ -406,15 +446,24 @@ importers:
       '@alfalab/core-components-vars':
         specifier: 11.4.1
         version: 11.4.1
+      '@tanstack/react-query':
+        specifier: 5.104.5
+        version: 5.104.5(@types/react@19.3.0)(react@19.3.1)
       '@types/react':
         specifier: 19.3.0
         version: 19.3.0
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.0)
       react:
         specifier: 19.3.1
         version: 19.3.1
       react-dom:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
+      react-router:
+        specifier: 7.18.4
+        version: 7.18.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       typescript:
         specifier: 5.9.3
         version: 5.9.3
@@ -1621,6 +1670,12 @@ packages:
   object-assign@4.1.1:
     resolution: {integrity: sha512-rJgTQnkUnH1sFw8yT6VSU3zD3sWmu6sZhIseY8VX+GRu3P6F7Fu+JNDoXfklElbLJSnc3FUQHVe4cU5hj+BcUg==}
     engines: {node: '>=0.10.0'}
+
+  openapi-fetch@0.17.0:
+    resolution: {integrity: sha512-PsbZR1wAPcG91eEthKhN+Zn92FMHxv+/faECIwjXdxfTODGSGegYv0sc1Olz+HYPvKOuoXfp+0pA2XVt2cI0Ig==}
+
+  openapi-typescript-helpers@0.1.0:
+    resolution: {integrity: sha512-OKTGPthhivLw/fHz6c3OPtg72vi86qaMlqbJuVJ23qOvQ+53uw1n7HdmkJFibloF7QEjDrDkzJiOJuockM/ljw==}
 
   openapi-typescript@7.13.0:
     resolution: {integrity: sha512-EFP392gcqXS7ntPvbhBzbF8TyBA+baIYEm791Hy5YkjDYKTnk/Tn5OQeKm5BIZvJihpp8Zzr4hzx0Irde1LNGQ==}
@@ -3358,6 +3413,12 @@ snapshots:
   nouislider@15.8.1: {}
 
   object-assign@4.1.1: {}
+
+  openapi-fetch@0.17.0:
+    dependencies:
+      openapi-typescript-helpers: 0.1.0
+
+  openapi-typescript-helpers@0.1.0: {}
 
   openapi-typescript@7.13.0(typescript@5.9.3):
     dependencies:

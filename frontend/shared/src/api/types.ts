@@ -1,0 +1,41 @@
+import type { components } from './schema';
+
+type S = components['schemas'];
+
+/** Данные мастера заявки (поле form): структура согласована с проверкой полноты на сервере. */
+export interface ApplicationForm {
+  finance?: {
+    annualRevenue?: number | null;
+    netProfit?: number | null;
+    monthlyLoanPayments?: number | null;
+    employees?: number | null;
+  };
+  collateral?: {
+    type?: 'EQUIPMENT' | 'VEHICLE' | 'REAL_ESTATE' | null;
+    description?: string | null;
+    value?: number | null;
+  };
+  guarantee?: { ownerGuarantee?: boolean | null };
+  confirmations?: { dataAccurate?: boolean | null };
+}
+
+export type ApplicationView = Omit<S['ApplicationView'], 'form'> & { form: ApplicationForm };
+export type ApplicationSummary = S['ApplicationSummary'];
+export type ApplicationStatus = S['ApplicationView']['status'];
+export type ProgressStep = S['ProgressStep'];
+export type TimelineItem = S['TimelineItem'];
+export type CompanyView = S['CompanyView'];
+export type ProductView = S['ProductView'];
+export type PurposeView = S['PurposeView'];
+export type PurposeCode = S['PurposeView']['code'];
+export type Recommendation = S['Recommendation'];
+export type RecommendationResponse = S['RecommendationResponse'];
+export type UserView = S['UserView'];
+export type TokenResponse = S['TokenResponse'];
+export type DemoAccount = S['DemoAccount'];
+export type Role = S['UserView']['role'];
+
+export interface FieldProblem {
+  field: string;
+  message: string;
+}

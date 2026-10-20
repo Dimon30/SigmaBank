@@ -1,25 +1,58 @@
-import { Button } from '@alfalab/core-components-button';
-import { Gap } from '@alfalab/core-components-gap';
-import { Plate } from '@alfalab/core-components-plate';
 import { Typography } from '@alfalab/core-components-typography';
-import { SystemStatus } from '@smartcredit/shared';
+import { Navigate, Outlet, Route, Routes } from 'react-router';
+import { AppHeader, Card, LoginScreen, Page, RequireAuth, SystemStatus, useAuth } from '@smartcredit/shared';
+
+const NAV = [{ to: '/', title: 'Очередь заявок' }];
+
+function Shell() {
+  return (
+    <>
+      <AppHeader product='Рабочее место кредитного аналитика' nav={NAV} />
+      <Outlet />
+    </>
+  );
+}
+
+function QueuePage() {
+  const { user } = useAuth();
+  return (
+    <Page title='Очередь заявок' subtitle={user ? `${user.fullName} · ${user.position ?? ''}` : undefined}>
+      <Card title='Скоро здесь'>
+        <Typography.Text view='primary-medium' tag='p'>
+          Очередь заявок с фильтрами, досье клиента с результатами проверок и разбором скоринга, решения и запросы
+          информации.
+        </Typography.Text>
+        <SystemStatus />
+      </Card>
+    </Page>
+  );
+}
 
 export function App() {
   return (
-    <main style={{ maxWidth: 960, margin: '0 auto', padding: '48px 16px' }}>
-      <Typography.TitleResponsive tag='h1' view='large' font='system'>
-        Рабочее место кредитного аналитика
-      </Typography.TitleResponsive>
-      <Gap size={16} />
-      <Plate view='common' title='Каркас запущен'>
-        Здесь будут очередь заявок, досье и решения.
-      </Plate>
-      <Gap size={24} />
-      <Button view='primary' size={48}>
-        Продолжить
-      </Button>
-      <Gap size={24} />
-      <SystemStatus />
-    </main>
+    <Routes>
+      <Route
+        path='/login'
+        element={
+          <LoginScreen
+            product='Рабочее место'
+            title='Вход для сотрудников банка'
+            subtitle='Очередь заявок, досье клиента, решения по нестандартным случаям.'
+            roles={['UNDERWRITER', 'HEAD']}
+            demoTitle='Демо-сотрудники'
+          />
+        }
+      />
+      <Route
+        element={
+          <RequireAuth>
+            <Shell />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<QueuePage />} />
+      </Route>
+      <Route path='*' element={<Navigate to='/' replace />} />
+    </Routes>
   );
 }

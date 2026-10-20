@@ -1,25 +1,56 @@
-import { Button } from '@alfalab/core-components-button';
-import { Gap } from '@alfalab/core-components-gap';
-import { Plate } from '@alfalab/core-components-plate';
-import { Typography } from '@alfalab/core-components-typography';
-import { SystemStatus } from '@smartcredit/shared';
+import { Navigate, Outlet, Route, Routes } from 'react-router';
+import { AppHeader, LoginScreen, RequireAuth } from '@smartcredit/shared';
+import { ApplicationPage } from './pages/ApplicationPage';
+import { ApplicationsPage } from './pages/ApplicationsPage';
+import { CompanyPage } from './pages/CompanyPage';
+import { CreditPage } from './pages/CreditPage';
+import { HomePage } from './pages/HomePage';
+
+const NAV = [
+  { to: '/', title: 'Главная' },
+  { to: '/credit', title: 'Получить кредит' },
+  { to: '/applications', title: 'Мои заявки' },
+  { to: '/company', title: 'Компания' },
+];
+
+function Shell() {
+  return (
+    <>
+      <AppHeader product='Кредитный кабинет' nav={NAV} />
+      <Outlet />
+    </>
+  );
+}
 
 export function App() {
   return (
-    <main style={{ maxWidth: 960, margin: '0 auto', padding: '48px 16px' }}>
-      <Typography.TitleResponsive tag='h1' view='large' font='system'>
-        Умный кредитный кабинет
-      </Typography.TitleResponsive>
-      <Gap size={16} />
-      <Plate view='common' title='Каркас запущен'>
-        Здесь будет путь клиента: от подбора кредита до выдачи.
-      </Plate>
-      <Gap size={24} />
-      <Button view='primary' size={48}>
-        Продолжить
-      </Button>
-      <Gap size={24} />
-      <SystemStatus />
-    </main>
+    <Routes>
+      <Route
+        path='/login'
+        element={
+          <LoginScreen
+            product='Кредитный кабинет'
+            title='Вход в кредитный кабинет'
+            subtitle='Подберите кредит под задачу бизнеса, подайте заявку и следите за решением — всё в одном месте.'
+            roles={['CLIENT']}
+            demoTitle='Демо-клиенты: по одному на каждый сценарий'
+          />
+        }
+      />
+      <Route
+        element={
+          <RequireAuth>
+            <Shell />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<HomePage />} />
+        <Route path='credit' element={<CreditPage />} />
+        <Route path='applications' element={<ApplicationsPage />} />
+        <Route path='applications/:id' element={<ApplicationPage />} />
+        <Route path='company' element={<CompanyPage />} />
+      </Route>
+      <Route path='*' element={<Navigate to='/' replace />} />
+    </Routes>
   );
 }

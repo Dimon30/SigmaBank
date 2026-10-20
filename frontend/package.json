@@ -10,13 +10,15 @@
     "typecheck": "pnpm -r typecheck",
     "dev:client": "pnpm --filter client-web dev",
     "dev:bank": "pnpm --filter bank-web dev",
-    "gen:api": "openapi-typescript ../docs/api/openapi.yaml -o shared/src/api/schema.d.ts"
+    "gen:api": "openapi-typescript ../docs/api/openapi.yaml --properties-required-by-default -o shared/src/api/schema.d.ts"
   },
   "devDependencies": {
     "openapi-typescript": "7.13.0",
     "typescript": "5.9.3"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild"]
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
   }
 }

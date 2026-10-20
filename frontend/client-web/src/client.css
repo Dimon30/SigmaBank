@@ -1,0 +1,340 @@
+.sc-section {
+  margin-top: 16px;
+}
+.sc-hero {
+  background: linear-gradient(135deg, #fff 60%, #fff1f0);
+}
+.sc-hero p {
+  margin: 0;
+}
+
+/* Цели кредита */
+.sc-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.sc-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1.5px solid var(--sc-border);
+  background: var(--sc-surface);
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.sc-tile:hover {
+  border-color: #b9bec5;
+}
+.sc-tile--active {
+  border-color: var(--sc-accent);
+  box-shadow: 0 0 0 3px rgb(239 49 36 / 12%);
+}
+.sc-tile__title {
+  font-weight: 600;
+}
+.sc-tile__hint {
+  font-size: 13px;
+  color: var(--sc-text-secondary);
+}
+
+/* Предложения */
+.sc-offer {
+  border: 1px solid var(--sc-border);
+  border-radius: 14px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sc-offer--best {
+  border-color: var(--sc-accent);
+  box-shadow: 0 4px 18px rgb(14 14 14 / 6%);
+}
+.sc-offer--off {
+  opacity: 0.7;
+}
+.sc-offer__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.sc-offer__badge {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--sc-accent);
+  border-radius: 6px;
+  padding: 2px 8px;
+  margin-bottom: 6px;
+}
+.sc-offer__payment {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.sc-offer__payment strong {
+  font-size: 22px;
+}
+.sc-offer__terms {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-weight: 500;
+}
+.sc-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.sc-checklist li {
+  padding-left: 24px;
+  position: relative;
+  font-size: 14px;
+}
+.sc-checklist__ok::before {
+  content: '✓';
+  position: absolute;
+  left: 2px;
+  color: var(--color-light-status-positive, #0cc44d);
+  font-weight: 700;
+}
+.sc-checklist__warn::before {
+  content: '!';
+  position: absolute;
+  left: 6px;
+  color: var(--color-light-status-attention, #f7a70c);
+  font-weight: 700;
+}
+
+/* Список заявок */
+.sc-app-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--sc-border);
+  border-radius: 12px;
+  background: var(--sc-surface);
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+.sc-app-row:hover {
+  border-color: #b9bec5;
+}
+.sc-app-row__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+.sc-app-row__title {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+/* Мастер заявки */
+.sc-wizard {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+.sc-wizard__steps {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  background: var(--sc-surface);
+  border-radius: var(--sc-radius);
+  display: grid;
+  gap: 4px;
+  position: sticky;
+  top: 80px;
+}
+.sc-wizard__step {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.sc-wizard__step:hover {
+  background: var(--sc-bg);
+}
+.sc-wizard__step--active {
+  background: var(--sc-bg);
+  font-weight: 600;
+}
+.sc-wizard__step--error .sc-wizard__num {
+  background: var(--color-light-status-attention, #f7a70c);
+  color: #fff;
+}
+.sc-wizard__num {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--sc-bg);
+  font-size: 13px;
+  flex: none;
+}
+.sc-wizard__step--active .sc-wizard__num {
+  background: var(--sc-accent);
+  color: #fff;
+}
+.sc-wizard__nav {
+  padding-top: 4px;
+}
+.sc-spacer {
+  flex: 1;
+}
+.sc-estimate {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--sc-bg);
+}
+.sc-problems {
+  margin: 0;
+  padding-left: 18px;
+}
+.sc-link-button {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  text-align: left;
+}
+
+/* Статус заявки */
+.sc-stage p {
+  margin: 0;
+}
+.sc-stage--action {
+  box-shadow: inset 4px 0 0 var(--sc-accent);
+}
+.sc-progress {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+.sc-progress__step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--sc-text-secondary);
+  position: relative;
+}
+.sc-progress__step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 14px;
+  left: calc(50% + 18px);
+  right: calc(-50% + 18px);
+  height: 2px;
+  background: var(--sc-border);
+}
+.sc-progress__dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--sc-bg);
+  font-weight: 600;
+  font-size: 13px;
+}
+.sc-progress__step--done {
+  color: inherit;
+}
+.sc-progress__step--done .sc-progress__dot {
+  background: var(--color-light-status-positive, #0cc44d);
+  color: #fff;
+}
+.sc-progress__step--done:not(:last-child)::after {
+  background: var(--color-light-status-positive, #0cc44d);
+}
+.sc-progress__step--current {
+  color: inherit;
+  font-weight: 600;
+}
+.sc-progress__step--current .sc-progress__dot {
+  background: var(--sc-accent);
+  color: #fff;
+  box-shadow: 0 0 0 4px rgb(239 49 36 / 15%);
+}
+.sc-progress__step--failed .sc-progress__dot {
+  background: var(--color-light-status-negative, #ef3124);
+  color: #fff;
+}
+.sc-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+.sc-timeline__item {
+  display: grid;
+  grid-template-columns: 12px 1fr;
+  gap: 12px;
+}
+.sc-timeline__dot {
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--sc-accent);
+}
+
+@media (max-width: 760px) {
+  .sc-wizard {
+    grid-template-columns: 1fr;
+  }
+  .sc-wizard__steps {
+    position: static;
+    grid-auto-flow: column;
+    overflow-x: auto;
+  }
+  .sc-progress {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .sc-progress__step::after {
+    display: none;
+  }
+  .sc-offer__payment {
+    align-items: flex-start;
+  }
+}

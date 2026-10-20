@@ -1,0 +1,129 @@
+import { Button } from '@alfalab/core-components-button';
+import { Input } from '@alfalab/core-components-input';
+import { PasswordInput } from '@alfalab/core-components-password-input';
+import { Plate } from '@alfalab/core-components-plate';
+import { Typography } from '@alfalab/core-components-typography';
+import { useQuery } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { Navigate } from 'react-router';
+import { unwrap } from '../api/client';
+import type { DemoAccount, Role } from '../api/types';
+import { useAuth } from '../auth/AuthProvider';
+
+/** Экран входа: логин и пароль + демо-панель (персоны в один клик — только в демо-режиме). */
+export function LoginScreen({
+  product,
+  title,
+  subtitle,
+  roles,
+  demoTitle,
+}: {
+  product: string;
+  title: string;
+  subtitle: string;
+  roles: Role[];
+  demoTitle: string;
+}) {
+  const { api, user, login, demoLogin } = useAuth();
+  const [form, setForm] = useState({ login: '', password: '' });
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const demo = useQuery({
+    queryKey: ['demo-accounts'],
+    queryFn: () => unwrap(api.GET('/api/v1/auth/demo-accounts')),
+  });
+
+  if (user) return <Navigate to='/' replace />;
+
+  const run = async (key: string, action: () => Promise<void>) => {
+    setBusy(key);
+    setError(null);
+    try {
+      await action();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось войти');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void run('form', () => login(form.login.trim(), form.password));
+  };
+
+  const accounts: DemoAccount[] = (demo.data ?? []).filter((a) => roles.includes(a.role));
+
+  return (
+    <div className='sc-login'>
+      <div className='sc-login__brand'>
+        <span className='sc-brand__mark' aria-hidden>
+          Σ
+        </span>
+        <span className='sc-brand__name'>SigmaBank</span>
+        <span className='sc-brand__product'>{product}</span>
+      </div>
+      <div className='sc-login__grid'>
+        <form className='sc-card sc-login__form' onSubmit={submit}>
+          <Typography.Title tag='h1' view='small' font='system' weight='bold'>
+            {title}
+          </Typography.Title>
+          <Typography.Text view='primary-medium' color='secondary' tag='p'>
+            {subtitle}
+          </Typography.Text>
+          <Input
+            label='Логин'
+            block
+            value={form.login}
+            autoComplete='username'
+            onChange={(_, { value }) => setForm((f) => ({ ...f, login: value }))}
+          />
+          <PasswordInput
+            label='Пароль'
+            block
+            value={form.password}
+            autoComplete='current-password'
+            onChange={(_, { value }) => setForm((f) => ({ ...f, password: value }))}
+          />
+          {error && (
+            <Plate view='negative' title='Не удалось войти'>
+              {error}
+            </Plate>
+          )}
+          <Button type='submit' view='accent' block loading={busy === 'form'} disabled={!form.login || !form.password}>
+            Войти
+          </Button>
+        </form>
+
+        {accounts.length > 0 && (
+          <section className='sc-card sc-demo'>
+            <Typography.Title tag='h2' view='xsmall' font='system' weight='bold'>
+              {demoTitle}
+            </Typography.Title>
+            <Typography.Text view='primary-small' color='secondary' tag='p'>
+              Демо-режим: вход в один клик. Все компании и данные вымышленные. Пароль для всех — demo1234.
+            </Typography.Text>
+            <ul className='sc-demo__list'>
+              {accounts.map((a) => (
+                <li key={a.login}>
+                  <button
+                    type='button'
+                    className='sc-demo__item'
+                    disabled={busy !== null}
+                    onClick={() => void run(a.login, () => demoLogin(a.login))}
+                  >
+                    <span className='sc-demo__title'>{a.companyName ?? a.fullName}</span>
+                    <span className='sc-demo__sub'>{a.companyName ? `${a.fullName} · ${a.position}` : a.position}</span>
+                    {a.scenario && <span className='sc-demo__scenario'>{a.scenario}</span>}
+                    {busy === a.login && <span className='sc-demo__busy'>Входим…</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}

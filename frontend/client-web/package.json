@@ -61,6 +61,7 @@
     "@microsoft/fetch-event-source": "2.0.1",
     "@smartcredit/shared": "workspace:*",
     "@tanstack/react-query": "5.104.5",
+    "openapi-fetch": "0.17.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "7.90.0",
