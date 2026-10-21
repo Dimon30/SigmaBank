@@ -3,6 +3,7 @@ import {
   downloadFile,
   unwrap,
   useAuth,
+  type DashboardData,
   type DocumentView,
   type Dossier,
   type QueueGroup,
@@ -80,5 +81,13 @@ export function useDownloadDocument(appId: string) {
   const { token } = useAuth();
   return useMutation({
     mutationFn: (doc: DocumentView) => downloadFile(`/bank/applications/${appId}/documents/${doc.id}/file`, token, doc.fileName),
+  });
+}
+
+export function useDashboard(days: number) {
+  const { api } = useAuth();
+  return useQuery({
+    queryKey: ['bank', 'dashboard', days],
+    queryFn: () => unwrap(api.GET('/api/v1/bank/dashboard', { params: { query: { days } } })) as Promise<DashboardData>,
   });
 }

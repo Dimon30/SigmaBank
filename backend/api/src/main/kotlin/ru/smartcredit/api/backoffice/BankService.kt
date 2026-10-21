@@ -478,6 +478,8 @@ class BankService(
             "GRADE_D" to "Грейд D",
             "FNS_FLAGS" to "Риски по данным ФНС",
             "REVENUE_DISCREPANCY" to "Расхождение выручки",
+            "REVENUE_NOT_CONFIRMED" to "Выручка не подтверждена",
+            "DOCUMENT_INN_MISMATCH" to "Документ на чужой ИНН",
             "TECHNICAL" to "Техническая ошибка",
         )
     }

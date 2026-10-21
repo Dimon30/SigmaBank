@@ -56,9 +56,9 @@ class DemoSeeder(
             users.insert(User(UUID.randomUUID(), p.login, hash!!, Role.CLIENT, p.person, p.position, companyId, p.scenario, i + 1))
         }
         users.insert(User(UUID.randomUUID(), "analyst", hash!!, Role.UNDERWRITER, "Аналитикова Мария Викторовна",
-            "Кредитный аналитик", null, "Очередь заявок, досье, решения по нестандартным заявкам", 101))
+            "Кредитный аналитик", null, "Очередь заявок, досье, решения по нестандартным заявкам, дашборд", 101))
         users.insert(User(UUID.randomUUID(), "head", hash, Role.HEAD, "Руководов Олег Павлович",
-            "Руководитель кредитования МСБ", null, "Решения по заявкам сверх лимита аналитика (30 млн ₽)", 102))
+            "Руководитель кредитования МСБ", null, "Дашборд конвейера, решения сверх лимита аналитика (30 млн ₽)", 102))
 
         personas.forEach { p ->
             companies.findByInn(p.inn)?.takeIf { it.registrySyncedAt == null }?.let {

@@ -1,9 +1,13 @@
 import { Navigate, Outlet, Route, Routes } from 'react-router';
 import { AppHeader, LoginScreen, RequireAuth, useAuth, useEventStream } from '@smartcredit/shared';
+import { DashboardPage } from './pages/DashboardPage';
 import { DossierPage } from './pages/DossierPage';
 import { QueuePage } from './pages/QueuePage';
 
-const NAV = [{ to: '/', title: 'Очередь заявок' }];
+const NAV = [
+  { to: '/', title: 'Очередь заявок' },
+  { to: '/dashboard', title: 'Дашборд' },
+];
 
 function Shell() {
   const { token } = useAuth();
@@ -40,6 +44,7 @@ export function App() {
       >
         <Route index element={<QueuePage />} />
         <Route path='applications/:id' element={<DossierPage />} />
+        <Route path='dashboard' element={<DashboardPage />} />
       </Route>
       <Route path='*' element={<Navigate to='/' replace />} />
     </Routes>

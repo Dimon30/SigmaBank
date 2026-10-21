@@ -704,6 +704,28 @@ paths:
               schema:
                 type: string
                 format: byte
+  /api/v1/bank/dashboard:
+    get:
+      tags:
+      - bank
+      summary: "Воронка, доля автоматических решений, время до решения, SLA, проду\
+        кты, источники и причины — за период"
+      operationId: dashboard
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 30
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Dashboard"
   /api/v1/bank/applications:
     get:
       tags:
@@ -2552,6 +2574,155 @@ components:
         updatedAt:
           type: string
           format: date-time
+    Dashboard:
+      type: object
+      properties:
+        days:
+          type: integer
+          format: int32
+        generatedAt:
+          type: string
+          format: date-time
+        submitted:
+          type: integer
+          format: int32
+        decided:
+          type: integer
+          format: int32
+        autoDecided:
+          type: integer
+          format: int32
+        approved:
+          type: integer
+          format: int32
+        counterOffers:
+          type: integer
+          format: int32
+        rejected:
+          type: integer
+          format: int32
+        autoDecisionShare:
+          type:
+          - number
+          - "null"
+        approvalShare:
+          type:
+          - number
+          - "null"
+        medianAutoDecisionSeconds:
+          type:
+          - integer
+          - "null"
+          format: int32
+        medianManualDecisionMinutes:
+          type:
+          - integer
+          - "null"
+          format: int32
+        issuedCount:
+          type: integer
+          format: int32
+        issuedAmount:
+          type: number
+        now:
+          $ref: "#/components/schemas/DashboardNow"
+        funnel:
+          type: array
+          items:
+            $ref: "#/components/schemas/FunnelStep"
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductStat"
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceStat"
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReasonStat"
+    DashboardNow:
+      type: object
+      properties:
+        inConveyor:
+          type: integer
+          format: int32
+        waitingSpecialist:
+          type: integer
+          format: int32
+        overdue:
+          type: integer
+          format: int32
+        waitingClient:
+          type: integer
+          format: int32
+    FunnelStep:
+      type: object
+      properties:
+        title:
+          type: string
+        count:
+          type: integer
+          format: int32
+    ProductStat:
+      type: object
+      properties:
+        name:
+          type: string
+        applications:
+          type: integer
+          format: int32
+        approved:
+          type: integer
+          format: int32
+        requestedAmount:
+          type: number
+        averageRate:
+          type:
+          - number
+          - "null"
+    ReasonStat:
+      type: object
+      properties:
+        code:
+          type: string
+        title:
+          type: string
+        count:
+          type: integer
+          format: int32
+    SourceStat:
+      type: object
+      properties:
+        source:
+          type: string
+          enum:
+          - EGRUL
+          - PB
+          - GIRBO
+          - BKI
+          - ABS
+        title:
+          type: string
+        calls:
+          type: integer
+          format: int32
+        answered:
+          type: integer
+          format: int32
+        unavailable:
+          type: integer
+          format: int32
+        availability:
+          type:
+          - number
+          - "null"
+        averageLatencyMs:
+          type:
+          - integer
+          - "null"
+          format: int32
     QueueItem:
       type: object
       properties:

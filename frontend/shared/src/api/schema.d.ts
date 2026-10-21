@@ -500,6 +500,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bank/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Воронка, доля автоматических решений, время до решения, SLA, продукты, источники и причины — за период */
+        get: operations["dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/bank/applications": {
         parameters: {
             query?: never;
@@ -1322,6 +1339,82 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        Dashboard: {
+            /** Format: int32 */
+            days: number;
+            /** Format: date-time */
+            generatedAt: string;
+            /** Format: int32 */
+            submitted: number;
+            /** Format: int32 */
+            decided: number;
+            /** Format: int32 */
+            autoDecided: number;
+            /** Format: int32 */
+            approved: number;
+            /** Format: int32 */
+            counterOffers: number;
+            /** Format: int32 */
+            rejected: number;
+            autoDecisionShare: number | null;
+            approvalShare: number | null;
+            /** Format: int32 */
+            medianAutoDecisionSeconds: number | null;
+            /** Format: int32 */
+            medianManualDecisionMinutes: number | null;
+            /** Format: int32 */
+            issuedCount: number;
+            issuedAmount: number;
+            now: components["schemas"]["DashboardNow"];
+            funnel: components["schemas"]["FunnelStep"][];
+            products: components["schemas"]["ProductStat"][];
+            sources: components["schemas"]["SourceStat"][];
+            reasons: components["schemas"]["ReasonStat"][];
+        };
+        DashboardNow: {
+            /** Format: int32 */
+            inConveyor: number;
+            /** Format: int32 */
+            waitingSpecialist: number;
+            /** Format: int32 */
+            overdue: number;
+            /** Format: int32 */
+            waitingClient: number;
+        };
+        FunnelStep: {
+            title: string;
+            /** Format: int32 */
+            count: number;
+        };
+        ProductStat: {
+            name: string;
+            /** Format: int32 */
+            applications: number;
+            /** Format: int32 */
+            approved: number;
+            requestedAmount: number;
+            averageRate: number | null;
+        };
+        ReasonStat: {
+            code: string;
+            title: string;
+            /** Format: int32 */
+            count: number;
+        };
+        SourceStat: {
+            /** @enum {string} */
+            source: "EGRUL" | "PB" | "GIRBO" | "BKI" | "ABS";
+            title: string;
+            /** Format: int32 */
+            calls: number;
+            /** Format: int32 */
+            answered: number;
+            /** Format: int32 */
+            unavailable: number;
+            availability: number | null;
+            /** Format: int32 */
+            averageLatencyMs: number | null;
+        };
         QueueItem: {
             /** Format: uuid */
             id: string;
@@ -2132,6 +2225,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    dashboard: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Dashboard"];
                 };
             };
         };
