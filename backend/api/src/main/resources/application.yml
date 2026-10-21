@@ -51,6 +51,10 @@ app:
     mocks-base-url: ${MOCKS_BASE_URL:http://localhost:8090}
     connect-timeout: 2s
     read-timeout: ${INTEGRATION_READ_TIMEOUT:5s}
+  llm:
+    enabled: ${LLM_ENABLED:true}
+    base-url: ${LLM_BASE_URL:http://localhost:11434}
+    model: ${LLM_MODEL:qwen3:4b-instruct-2507-q4_K_M}
   documents:
     dir: ${DOCUMENTS_DIR:${java.io.tmpdir}/smart-credit-documents}
     ocr-command: ${OCR_COMMAND:tesseract}

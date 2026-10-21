@@ -5,6 +5,7 @@ import {
   useAuth,
   type DashboardData,
   type DocumentView,
+  type DossierSummary,
   type Dossier,
   type QueueGroup,
   type QueueResponse,
@@ -89,5 +90,15 @@ export function useDashboard(days: number) {
   return useQuery({
     queryKey: ['bank', 'dashboard', days],
     queryFn: () => unwrap(api.GET('/api/v1/bank/dashboard', { params: { query: { days } } })) as Promise<DashboardData>,
+  });
+}
+
+/** Саммари досье: ИИ по фактам или шаблон. Пересчитывается после новых событий по заявке. */
+export function useSummary(id: string) {
+  const { api } = useAuth();
+  return useQuery({
+    queryKey: ['bank', 'summary', id],
+    queryFn: () => unwrap(api.GET('/api/v1/bank/applications/{id}/summary', { params: { path: { id } } })) as Promise<DossierSummary>,
+    staleTime: 30_000,
   });
 }

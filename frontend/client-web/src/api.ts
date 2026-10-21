@@ -10,6 +10,8 @@ import {
   type CompanyView,
   type DemoDocument,
   type DocumentView,
+  type Explanation,
+  type ParsedTask,
   type FeedResponse,
   type PurposeCode,
   type RecommendationResponse,
@@ -264,5 +266,24 @@ export function useAttachFromAccounting(appId: string) {
       return uploadFile<DocumentView>(`/client/applications/${appId}/documents`, new File([blob], name, { type: blob.type }), token);
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['application', appId] }),
+  });
+}
+
+// ------------------------------------------------------------------ помощник
+
+/** Разбор задачи, описанной своими словами: цель, сумма, срок (ИИ или ключевые слова). */
+export function useParseTask() {
+  const { api } = useAuth();
+  return useMutation({
+    mutationFn: (text: string) => unwrap(api.POST('/api/v1/client/assistant/parse', { body: { text } })) as Promise<ParsedTask>,
+  });
+}
+
+/** Объяснение статуса и решения простыми словами. */
+export function useExplanation(id: string) {
+  const { api } = useAuth();
+  return useMutation({
+    mutationFn: () =>
+      unwrap(api.GET('/api/v1/client/applications/{id}/explanation', { params: { path: { id } } })) as Promise<Explanation>,
   });
 }

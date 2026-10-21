@@ -11,6 +11,8 @@ servers:
 security:
 - bearer: []
 tags:
+- name: assistant
+  description: "ИИ-помощник с шаблонными ответами, если модель недоступна"
 - name: bank-applications
   description: "Рабочее место: очередь заявок, досье клиента, решения специалиста"
 - name: events
@@ -106,6 +108,26 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/CompanyView"
+  /api/v1/client/assistant/parse:
+    post:
+      tags:
+      - assistant
+      summary: "Разобрать задачу клиента, описанную своими словами: цель, сумма, с\
+        рок"
+      operationId: parse
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ParseRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ParsedTask"
   /api/v1/client/applications:
     get:
       tags:
@@ -677,6 +699,26 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/CompanyView"
+  /api/v1/client/applications/{id}/explanation:
+    get:
+      tags:
+      - assistant
+      summary: Объяснить статус и решение по заявке простыми словами
+      operationId: explain
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Explanation"
   /api/v1/client/applications/{id}/documents/{documentId}/file:
     get:
       tags:
@@ -782,6 +824,27 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/Dossier"
+  /api/v1/bank/applications/{id}/summary:
+    get:
+      tags:
+      - assistant
+      summary: "Саммари досье для аналитика: главное, риски, сильные стороны, вопр\
+        осы клиенту"
+      operationId: summary
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DossierSummary"
   /api/v1/bank/applications/{id}/documents/{documentId}/file:
     get:
       tags:
@@ -1223,6 +1286,42 @@ components:
           type:
           - string
           - "null"
+    ParseRequest:
+      type: object
+      properties:
+        text:
+          type: string
+    ParsedTask:
+      type: object
+      properties:
+        purpose:
+          type:
+          - string
+          - "null"
+          enum:
+          - WORKING_CAPITAL
+          - EQUIPMENT
+          - EXPANSION
+          - CASH_GAP
+          - CONTRACT
+        purposeTitle:
+          type:
+          - string
+          - "null"
+        amount:
+          type:
+          - number
+          - "null"
+        termMonths:
+          type:
+          - integer
+          - "null"
+          format: int32
+        source:
+          type: string
+          enum:
+          - AI
+          - TEMPLATE
     CreateDraftRequest:
       type: object
       properties:
@@ -1563,6 +1662,10 @@ components:
           type: boolean
         float:
           type: boolean
+        string:
+          type: boolean
+        integralNumber:
+          type: boolean
         pojo:
           type: boolean
         floatingPointNumber:
@@ -1572,23 +1675,6 @@ components:
         int:
           type: boolean
         long:
-          type: boolean
-        double:
-          type: boolean
-        bigDecimal:
-          type: boolean
-        bigInteger:
-          type: boolean
-        textual:
-          type: boolean
-          deprecated: true
-        boolean:
-          type: boolean
-        binary:
-          type: boolean
-        string:
-          type: boolean
-        integralNumber:
           type: boolean
         valueNode:
           type: boolean
@@ -1610,6 +1696,19 @@ components:
           - OBJECT
           - POJO
           - STRING
+        double:
+          type: boolean
+        bigDecimal:
+          type: boolean
+        bigInteger:
+          type: boolean
+        textual:
+          type: boolean
+          deprecated: true
+        boolean:
+          type: boolean
+        binary:
+          type: boolean
         number:
           type: boolean
         embeddedValue:
@@ -2574,6 +2673,20 @@ components:
         updatedAt:
           type: string
           format: date-time
+    Explanation:
+      type: object
+      properties:
+        text:
+          type: string
+        source:
+          type: string
+          enum:
+          - AI
+          - TEMPLATE
+        model:
+          type:
+          - string
+          - "null"
     Dashboard:
       type: object
       properties:
@@ -2829,6 +2942,35 @@ components:
           additionalProperties:
             type: integer
             format: int32
+    DossierSummary:
+      type: object
+      properties:
+        summary:
+          type: string
+        risks:
+          type: array
+          items:
+            type: string
+        strengths:
+          type: array
+          items:
+            type: string
+        questions:
+          type: array
+          items:
+            type: string
+        source:
+          type: string
+          enum:
+          - AI
+          - TEMPLATE
+        model:
+          type:
+          - string
+          - "null"
+        generatedAt:
+          type: string
+          format: date-time
     RegistrationCompany:
       type: object
       properties:

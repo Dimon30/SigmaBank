@@ -8,6 +8,7 @@ import { Typography } from '@alfalab/core-components-typography';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
+  AiNote,
   ApiError,
   Card,
   COLLATERAL_TITLES,
@@ -26,7 +27,7 @@ import {
   type FieldProblem,
   type PurposeCode,
 } from '@smartcredit/shared';
-import { useApplication, useCancel, useCompany, useProducts, usePurposes, useSaveDraft, useSubmit, type DraftPatch } from '../api';
+import { useApplication, useCancel, useExplanation, useCompany, useProducts, usePurposes, useSaveDraft, useSubmit, type DraftPatch } from '../api';
 import { ContractCard, SignCard } from '../components/Contract';
 import { DocumentList, DocumentUpload } from '../components/Documents';
 import { InfoRequestCard, OfferCard, RejectionCard } from '../components/Decision';
@@ -525,6 +526,7 @@ function StatusView({ app }: { app: ApplicationView }) {
           <ProgressTracker steps={app.progress} />
         </Card>
 
+        <ExplainCard app={app} />
         <InfoRequestCard app={app} />
         {app.status !== 'INFO_REQUESTED' && app.documents.length > 0 && (
           <Card title='Документы'>
@@ -568,5 +570,33 @@ function StatusView({ app }: { app: ApplicationView }) {
         </div>
       </div>
     </Page>
+  );
+}
+
+/** «Объясните простыми словами»: статус, решение и следующий шаг — ИИ или шаблон, всегда с пометкой. */
+function ExplainCard({ app }: { app: ApplicationView }) {
+  const explain = useExplanation(app.id);
+  // Объяснение устаревает при каждом изменении заявки
+  useEffect(() => explain.reset(), [app.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Card className='sc-explain'>
+      <div className='sc-row'>
+        <Typography.Text view='primary-medium' weight='medium'>
+          Непонятно, что происходит?
+        </Typography.Text>
+        <Button view='secondary' size={32} loading={explain.isPending} onClick={() => explain.mutate()}>
+          {explain.data ? 'Объяснить заново' : 'Объяснить простыми словами'}
+        </Button>
+      </div>
+      {explain.data && (
+        <>
+          <Typography.Text view='primary-medium' tag='p'>
+            {explain.data.text}
+          </Typography.Text>
+          <AiNote source={explain.data.source} model={explain.data.model} role='client' />
+        </>
+      )}
+      {explain.error && <ErrorPlate error={explain.error} />}
+    </Card>
   );
 }

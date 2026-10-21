@@ -325,3 +325,10 @@
     display: none;
   }
 }
+
+/* Саммари досье */
+.sc-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}

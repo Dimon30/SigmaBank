@@ -1,0 +1,94 @@
+package ru.smartcredit.api.assistant
+
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Component
+import ru.smartcredit.api.common.Jsonb
+import ru.smartcredit.api.config.AppProperties
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Клиент локальной LLM (Ollama, /api/chat). Любая ошибка или таймаут — null: вызывающий код
+ * переходит на шаблон. Недоступность запоминается на 30 секунд, чтобы без LLM не ждать таймаутов.
+ */
+@Component
+class LlmClient(private val props: AppProperties, private val json: Jsonb) {
+    private val log = LoggerFactory.getLogger(javaClass)
+    private val http = HttpClient.newBuilder().connectTimeout(props.llm.connectTimeout).build()
+
+    @Volatile
+    private var unavailableUntil: Instant = Instant.EPOCH
+    private val thinking = ConcurrentHashMap<String, Boolean>()
+
+    val model: String get() = props.llm.model
+
+    fun available(): Boolean {
+        if (!props.llm.enabled) return false
+        if (Instant.now().isBefore(unavailableUntil)) return false
+        val ok = runCatching {
+            val request = HttpRequest.newBuilder(URI("${props.llm.baseUrl}/api/tags")).timeout(Duration.ofSeconds(3)).GET().build()
+            http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode() == 200
+        }.getOrDefault(false)
+        if (!ok) markUnavailable("сервер LLM не отвечает")
+        return ok
+    }
+
+    /**
+     * Ответ модели на один запрос. [schema] — JSON Schema для структурированного ответа (Ollama format);
+     * [maxTokens] — ограничение длины, чтобы на CPU ответ укладывался в таймаут.
+     */
+    fun chat(system: String, user: String, schema: Map<String, Any?>?, maxTokens: Int, timeout: Duration): String? {
+        if (!available()) return null
+        val body = buildMap<String, Any?> {
+            put("model", props.llm.model)
+            put("stream", false)
+            put("keep_alive", "15m")
+            put("messages", listOf(mapOf("role" to "system", "content" to system), mapOf("role" to "user", "content" to user)))
+            put("options", mapOf("temperature" to 0.2, "num_predict" to maxTokens))
+            schema?.let { put("format", it) }
+            // У моделей с режимом рассуждений он выключается: нужен короткий ответ, а не цепочка мыслей
+            if (supportsThinking()) put("think", false)
+        }
+        return try {
+            val request = HttpRequest.newBuilder(URI("${props.llm.baseUrl}/api/chat"))
+                .timeout(timeout)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json.write(body)))
+                .build()
+            val response = http.send(request, HttpResponse.BodyHandlers.ofString())
+            if (response.statusCode() != 200) {
+                log.warn("LLM ответила {}: {}", response.statusCode(), response.body().take(200))
+                return null
+            }
+            json.tree(response.body()).path("message").path("content").asString("").trim().ifEmpty { null }
+        } catch (e: java.net.http.HttpTimeoutException) {
+            log.warn("LLM не уложилась в {} с — ответ по шаблону", timeout.toSeconds())
+            null
+        } catch (e: Exception) {
+            markUnavailable(e.message ?: e.javaClass.simpleName)
+            null
+        }
+    }
+
+    private fun supportsThinking(): Boolean = thinking.computeIfAbsent(props.llm.model) { model ->
+        runCatching {
+            val request = HttpRequest.newBuilder(URI("${props.llm.baseUrl}/api/show"))
+                .timeout(Duration.ofSeconds(5))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json.write(mapOf("model" to model))))
+                .build()
+            val caps = json.tree(http.send(request, HttpResponse.BodyHandlers.ofString()).body()).path("capabilities")
+            (0 until caps.size()).any { caps.get(it).asString() == "thinking" }
+        }.getOrDefault(false)
+    }
+
+    private fun markUnavailable(reason: String) {
+        if (Instant.now().isAfter(unavailableUntil)) log.info("LLM недоступна ({}), 30 с отвечаем по шаблонам", reason)
+        unavailableUntil = Instant.now().plusSeconds(30)
+    }
+}

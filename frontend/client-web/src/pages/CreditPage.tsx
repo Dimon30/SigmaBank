@@ -6,6 +6,7 @@ import { Typography } from '@alfalab/core-components-typography';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
+  AiNote,
   Card,
   ErrorPlate,
   formatMoney,
@@ -15,7 +16,7 @@ import {
   type PurposeCode,
   type Recommendation,
 } from '@smartcredit/shared';
-import { useCreateDraft, usePurposes, useRecommendations } from '../api';
+import { useCreateDraft, useParseTask, usePurposes, useRecommendations } from '../api';
 import { MoneyField } from '../components/MoneyField';
 
 const TERMS = [3, 6, 12, 18, 24, 36, 48, 60, 84];
@@ -29,6 +30,21 @@ export function CreditPage() {
   const [amount, setAmount] = useState<number | null>(1_500_000);
   const [term, setTerm] = useState(24);
   const [description, setDescription] = useState('');
+  const parse = useParseTask();
+
+  /** Описание своими словами → цель, сумма и срок; если хватает данных — сразу подбираем продукты. */
+  const understand = () =>
+    parse.mutate(description, {
+      onSuccess: (r) => {
+        const nextPurpose = r.purpose ?? purpose;
+        const nextAmount = r.amount ?? amount;
+        const nextTerm = r.termMonths ? TERMS.reduce((a, b) => (Math.abs(b - r.termMonths!) < Math.abs(a - r.termMonths!) ? b : a)) : term;
+        if (r.purpose) setPurpose(r.purpose);
+        if (r.amount) setAmount(r.amount);
+        if (r.termMonths) setTerm(nextTerm);
+        if (nextPurpose && nextAmount) recommend.mutate({ purpose: nextPurpose, amount: nextAmount, termMonths: nextTerm });
+      },
+    });
 
   const canSearch = purpose != null && amount != null && amount > 0;
 
@@ -77,6 +93,20 @@ export function CreditPage() {
             value={description}
             onChange={(_, { value }) => setDescription(value)}
           />
+          <div className='sc-row'>
+            <Button view='secondary' size={40} disabled={description.trim().length < 3} loading={parse.isPending} onClick={understand}>
+              Разобрать описание
+            </Button>
+            {parse.data && (
+              <span className='sc-muted sc-small'>
+                {parse.data.purpose || parse.data.amount || parse.data.termMonths
+                  ? `Заполнили: ${[parse.data.purposeTitle, parse.data.amount ? formatMoney(parse.data.amount) : null, parse.data.termMonths ? formatMonths(parse.data.termMonths) : null].filter(Boolean).join(', ')}`
+                  : 'Не получилось понять задачу — выберите цель и сумму ниже'}
+              </span>
+            )}
+            {parse.data && <AiNote source={parse.data.source} model={null} role='client' />}
+          </div>
+          {parse.error && <ErrorPlate error={parse.error} />}
         </Card>
 
         <Card title='2. Сколько и на какой срок?'>

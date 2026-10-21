@@ -6,6 +6,7 @@ import { Typography } from '@alfalab/core-components-typography';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import {
+  AiNote,
   Card,
   COLLATERAL_TITLES,
   DocumentItem,
@@ -21,7 +22,7 @@ import {
   StatusBadge,
   type Dossier,
 } from '@smartcredit/shared';
-import { useAssign, useDecide, useDossier, useDownloadDocument, useRequestInfo, type DecisionInput } from '../api';
+import { useAssign, useDecide, useDossier, useDownloadDocument, useRequestInfo, useSummary, type DecisionInput } from '../api';
 
 const OUTCOME_TITLES: Record<string, string> = {
   APPROVED: 'Одобрить',
@@ -52,6 +53,7 @@ export function DossierPage() {
     >
       <div className='sc-dossier'>
         <div className='sc-stack'>
+          <SummaryCard id={d.application.id} />
           <ScoringCard d={d} />
           <SystemDecisionCard d={d} />
           <ApplicationCard d={d} />
@@ -83,6 +85,43 @@ export function DossierPage() {
         </div>
       </div>
     </Page>
+  );
+}
+
+function SummaryCard({ id }: { id: string }) {
+  const { data, isLoading, error } = useSummary(id);
+  return (
+    <Card title='Саммари досье' aside={data && <AiNote source={data.source} model={data.model} role='bank' />}>
+      {isLoading && <Typography.Text view='primary-small' color='secondary'>Готовим саммари…</Typography.Text>}
+      {error && <ErrorPlate error={error} />}
+      {data && (
+        <>
+          <Typography.Text view='primary-medium' tag='p'>
+            {data.summary}
+          </Typography.Text>
+          <div className='sc-summary'>
+            {data.risks.length > 0 && <SummaryList title='Риски' items={data.risks} tone='warn' />}
+            {data.strengths.length > 0 && <SummaryList title='Сильные стороны' items={data.strengths} tone='ok' />}
+            {data.questions.length > 0 && <SummaryList title='Что уточнить у клиента' items={data.questions} tone='info' />}
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function SummaryList({ title, items, tone }: { title: string; items: string[]; tone: 'warn' | 'ok' | 'info' }) {
+  return (
+    <div>
+      <div className='sc-strong sc-small'>{title}</div>
+      <ul className='sc-doc__checks'>
+        {items.map((i) => (
+          <li key={i} className={tone === 'ok' ? 'sc-doc__check--ok' : tone === 'warn' ? 'sc-doc__check--warn' : 'sc-doc__check--info'}>
+            {i}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

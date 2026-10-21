@@ -58,3 +58,6 @@ export type DemoDocument = S['DemoDocument'];
 export type RegistrationRequest = S['RegistrationRequest'];
 export type RegistrationCompany = S['RegistrationCompany'];
 export type DashboardData = S['Dashboard'];
+export type ParsedTask = S['ParsedTask'];
+export type Explanation = S['Explanation'];
+export type DossierSummary = S['DossierSummary'];

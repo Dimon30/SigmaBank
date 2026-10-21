@@ -11,6 +11,7 @@ data class AppProperties(
     val jwt: Jwt = Jwt(),
     val integrations: Integrations = Integrations(),
     val documents: Documents = Documents(),
+    val llm: Llm = Llm(),
 ) {
     data class Jwt(
         val secret: String = "change-me-local-demo-secret-at-least-32-bytes",
@@ -22,6 +23,21 @@ data class AppProperties(
         val mocksBaseUrl: String = "http://localhost:8090",
         val connectTimeout: Duration = Duration.ofSeconds(2),
         val readTimeout: Duration = Duration.ofSeconds(5),
+    )
+
+    /**
+     * Локальная LLM с открытыми весами (Ollama). Необязательна: при недоступности или таймауте
+     * ответы формируются по шаблонам. В модель передаются только нужные факты, без ФИО, ИНН и контактов.
+     */
+    data class Llm(
+        val enabled: Boolean = true,
+        val baseUrl: String = "http://localhost:11434",
+        val model: String = "qwen3:4b-instruct-2507-q4_K_M",
+        val connectTimeout: Duration = Duration.ofSeconds(2),
+        /** Разбор задачи клиента — короткий JSON. */
+        val parseTimeout: Duration = Duration.ofSeconds(20),
+        /** Объяснение решения и саммари досье — до нескольких предложений. */
+        val answerTimeout: Duration = Duration.ofSeconds(45),
     )
 
     /** Документы клиента: где лежат файлы и как распознаются сканы. */

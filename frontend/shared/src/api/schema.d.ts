@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/client/assistant/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Разобрать задачу клиента, описанную своими словами: цель, сумма, срок */
+        post: operations["parse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/client/applications": {
         parameters: {
             query?: never;
@@ -483,6 +500,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/client/applications/{id}/explanation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Объяснить статус и решение по заявке простыми словами */
+        get: operations["explain"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/client/applications/{id}/documents/{documentId}/file": {
         parameters: {
             query?: never;
@@ -543,6 +577,23 @@ export interface paths {
         };
         /** Досье: заявка, компания, ответы источников, скоринг с разбором факторов, решения, история */
         get: operations["dossier"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank/applications/{id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Саммари досье для аналитика: главное, риски, сильные стороны, вопросы клиенту */
+        get: operations["summary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -778,6 +829,19 @@ export interface components {
             available: boolean;
             message: string | null;
         };
+        ParseRequest: {
+            text: string;
+        };
+        ParsedTask: {
+            /** @enum {string|null} */
+            purpose: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT" | null;
+            purposeTitle: string | null;
+            amount: number | null;
+            /** Format: int32 */
+            termMonths: number | null;
+            /** @enum {string} */
+            source: "AI" | "TEMPLATE";
+        };
         CreateDraftRequest: {
             productCode: string | null;
             amount: number | null;
@@ -906,11 +970,19 @@ export interface components {
             empty: boolean;
             null: boolean;
             float: boolean;
+            string: boolean;
+            integralNumber: boolean;
             pojo: boolean;
             floatingPointNumber: boolean;
             short: boolean;
             int: boolean;
             long: boolean;
+            valueNode: boolean;
+            container: boolean;
+            missingNode: boolean;
+            object: boolean;
+            /** @enum {string} */
+            nodeType: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             double: boolean;
             bigDecimal: boolean;
             bigInteger: boolean;
@@ -918,14 +990,6 @@ export interface components {
             textual: boolean;
             boolean: boolean;
             binary: boolean;
-            string: boolean;
-            integralNumber: boolean;
-            valueNode: boolean;
-            container: boolean;
-            missingNode: boolean;
-            object: boolean;
-            /** @enum {string} */
-            nodeType: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             number: boolean;
             embeddedValue: boolean;
         };
@@ -1339,6 +1403,12 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        Explanation: {
+            text: string;
+            /** @enum {string} */
+            source: "AI" | "TEMPLATE";
+            model: string | null;
+        };
         Dashboard: {
             /** Format: int32 */
             days: number;
@@ -1450,6 +1520,17 @@ export interface components {
             counts: {
                 [key: string]: number;
             };
+        };
+        DossierSummary: {
+            summary: string;
+            risks: string[];
+            strengths: string[];
+            questions: string[];
+            /** @enum {string} */
+            source: "AI" | "TEMPLATE";
+            model: string | null;
+            /** Format: date-time */
+            generatedAt: string;
         };
         RegistrationCompany: {
             inn: string;
@@ -1574,6 +1655,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CompanyView"];
+                };
+            };
+        };
+    };
+    parse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ParsedTask"];
                 };
             };
         };
@@ -2206,6 +2311,28 @@ export interface operations {
             };
         };
     };
+    explain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Explanation"];
+                };
+            };
+        };
+    };
     file: {
         parameters: {
             query?: never;
@@ -2293,6 +2420,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Dossier"];
+                };
+            };
+        };
+    };
+    summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DossierSummary"];
                 };
             };
         };

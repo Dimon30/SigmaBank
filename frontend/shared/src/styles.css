@@ -443,3 +443,21 @@ body {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* Пометка ответов помощника */
+.sc-ai-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--sc-text-secondary);
+}
+.sc-ai-note--ai::before {
+  content: 'ИИ';
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #ece8ff;
+  color: #5b3fd6;
+  font-weight: 700;
+  font-size: 11px;
+}
