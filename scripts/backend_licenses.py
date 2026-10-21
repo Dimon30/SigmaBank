@@ -7,9 +7,11 @@
 в THIRD_PARTY_NOTICES.md между маркерами backend-licenses.
 
 Использование:
-  python3 scripts/backend_licenses.py           # проверить и обновить THIRD_PARTY_NOTICES.md
-  python3 scripts/backend_licenses.py --check   # только проверить (для CI)
-Перед запуском зависимости должны быть скачаны: ./gradlew dependencies или сборка проекта.
+  python3 scripts/backend_licenses.py           # сформировать таблицу по POM и обновить THIRD_PARTY_NOTICES.md
+  python3 scripts/backend_licenses.py --check   # CI: у каждой зависимости из lock-файлов есть строка
+                                                # в THIRD_PARTY_NOTICES.md с разрешённой лицензией
+Таблица формируется там, где POM-файлы есть в кэше Gradle (после сборки проекта). На CI Gradle берёт
+метаданные .module и POM не скачивает, поэтому --check сверяет lock-файлы с таблицей из репозитория.
 """
 import os
 import pathlib
@@ -101,8 +103,38 @@ def spdx(name):
     return name
 
 
+def check_table():
+    """Сверка lock-файлов с таблицей в THIRD_PARTY_NOTICES.md — без кэша Gradle и сети."""
+    content = NOTICES.read_text(encoding="utf-8")
+    if START not in content:
+        print("В THIRD_PARTY_NOTICES.md нет таблицы лицензий сервера — запустите scripts/backend_licenses.py")
+        sys.exit(1)
+    block = content.split(START, 1)[1].split(END, 1)[0]
+    table = {}
+    for line in block.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) == 4 and cells[0] not in ("Группа", "---"):
+            table[(cells[0], cells[1], cells[2])] = cells[3]
+    problems = []
+    deps = dependencies()
+    for dep in deps:
+        lic = table.get(dep)
+        if lic is None:
+            problems.append(f"{':'.join(dep)} — нет в таблице: обновите её скриптом scripts/backend_licenses.py")
+        elif not any(part.strip() in ALLOWED for part in lic.split("/")):
+            problems.append(f"{':'.join(dep)} — {lic}")
+    if problems:
+        print("Лицензии зависимостей сервера:")
+        for p in problems:
+            print("  " + p)
+        sys.exit(1)
+    print(f"Лицензии в порядке: {len(deps)} библиотек сервера, все в таблице THIRD_PARTY_NOTICES.md и из списка разрешённых.")
+
+
 def main():
-    check_only = "--check" in sys.argv
+    if "--check" in sys.argv:
+        check_table()
+        return
     rows, problems = [], []
     for group, artifact, version in dependencies():
         names = licenses(group, artifact, version) or ([KNOWN[f"{group}:{artifact}"]] if f"{group}:{artifact}" in KNOWN else [])
@@ -124,8 +156,6 @@ def main():
         by_license[row[3]] += 1
     summary = ", ".join(f"{k} — {v}" for k, v in sorted(by_license.items(), key=lambda x: -x[1]))
     print(f"Лицензии в порядке: {len(rows)} библиотек ({summary}).")
-    if check_only:
-        return
 
     table = [START, "",
              f"Сформировано скриптом `scripts/backend_licenses.py` из lock-файлов Gradle (runtimeClasspath модулей api, "

@@ -3,10 +3,10 @@ COMPOSE := docker compose
 # pnpm из PATH, иначе точная версия через npx (corepack не входит в Node ≥ 25)
 PNPM ?= $(shell command -v pnpm >/dev/null 2>&1 && echo pnpm || echo "npx -y pnpm@10.34.7")
 
-.PHONY: help up up-ai down reset logs ps stats test test-backend test-frontend lock-backend check
+.PHONY: help up up-ai down reset logs ps stats test test-backend test-frontend lock-backend check e2e collection
 
 help: ## Список команд
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
 up: ## Собрать и запустить все компоненты
 	$(COMPOSE) up -d --build
@@ -39,6 +39,12 @@ test-frontend: ## Проверка типов и лицензий фронтен
 
 lock-backend: ## Обновить lock-файлы Gradle после изменения зависимостей
 	cd backend && ./gradlew resolveAndLockAll --write-locks
+
+e2e: ## Сквозной тест в браузере (установленный Google Chrome; стенд должен быть запущен)
+	cd e2e && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 $(PNPM) install --frozen-lockfile && $(PNPM) exec playwright test
+
+collection: ## Все запросы коллекции docs/api по запущенному стенду
+	python3 scripts/check_collection.py
 
 check: ## Smoke-проверка стенда и сквозной прогон шести демо-сценариев через API
 	./scripts/smoke.sh
