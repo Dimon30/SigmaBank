@@ -13,7 +13,7 @@ class ReportsTest {
         Loader.loadPDF(pdf).use { PDFTextStripper().apply { sortByPosition = true }.getText(it) }
 
     private val metal = IncomeStatementForm(
-        inn = "0199100220", kpp = "019901001", organization = "ООО «ДЕМО-МЕТАЛЛ»", okved = "25.62", year = 2025,
+        inn = "0199100220", kpp = "019901001", organization = "ООО «ПРОФИЛЬ-М»", okved = "25.62", year = 2025,
         unit = ReportUnit.THOUSAND,
         lines = mapOf("2110" to 86_400, "2120" to -70_300, "2200" to 9_800, "2330" to -1_900, "2300" to 9_250, "2400" to 7_400),
     )

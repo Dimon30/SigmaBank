@@ -1,0 +1,1130 @@
+{
+  "info": {
+    "_postman_id": "6f2b9c1e-5a7d-4c1b-9f3e-2d8a7b6c5e41",
+    "name": "SigmaBank — умный кредитный кабинет",
+    "description": "Сквозной сценарий API: вход, подача заявки, документы, решение банка, оформление, дашборд.\n\nСтенд: `docker compose up -d --build`. Запросы выполняются по порядку — переменные коллекции (токены, id заявки, версия) заполняются сами. Все данные выдуманные, внешние системы смоделированы в контейнере integration-mocks. Спецификация: docs/api/openapi.yaml, Swagger UI: http://localhost:8080/swagger-ui.html",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api/v1"
+    },
+    {
+      "key": "mocksUrl",
+      "value": "http://localhost:8090"
+    },
+    {
+      "key": "clientLogin",
+      "value": "demo-coffee"
+    },
+    {
+      "key": "marketToken",
+      "value": ""
+    },
+    {
+      "key": "clientToken",
+      "value": ""
+    },
+    {
+      "key": "analystToken",
+      "value": ""
+    },
+    {
+      "key": "headToken",
+      "value": ""
+    },
+    {
+      "key": "applicationId",
+      "value": ""
+    },
+    {
+      "key": "version",
+      "value": ""
+    },
+    {
+      "key": "marketApplicationId",
+      "value": ""
+    },
+    {
+      "key": "marketVersion",
+      "value": ""
+    },
+    {
+      "key": "metalApplicationId",
+      "value": ""
+    },
+    {
+      "key": "metalVersion",
+      "value": ""
+    },
+    {
+      "key": "registrationInn",
+      "value": "0199300124"
+    },
+    {
+      "key": "metalToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Система",
+      "item": [
+        {
+          "name": "Версия сервера и схемы БД",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/system/info"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Вход",
+      "item": [
+        {
+          "name": "Демо-панель: персоны и сотрудники",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/demo-accounts"
+            }
+          }
+        },
+        {
+          "name": "Вход клиента (кофейня)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/demo-login"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{clientLogin}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('clientToken', pm.response.json().accessToken);",
+                  "pm.test('2xx', () => pm.expect(pm.response.code).to.be.below(300));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Вход клиента (магазин без подтверждённой выручки)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/demo-login"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"demo-market\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('marketToken', pm.response.json().accessToken);",
+                  "pm.test('2xx', () => pm.expect(pm.response.code).to.be.below(300));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Вход клиента (металлообработка)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/demo-login"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"demo-metal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('metalToken', pm.response.json().accessToken);",
+                  "pm.test('2xx', () => pm.expect(pm.response.code).to.be.below(300));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Вход аналитика",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/demo-login"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"analyst\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('analystToken', pm.response.json().accessToken);",
+                  "pm.test('2xx', () => pm.expect(pm.response.code).to.be.below(300));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Вход руководителя",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/demo-login"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"head\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('headToken', pm.response.json().accessToken);",
+                  "pm.test('2xx', () => pm.expect(pm.response.code).to.be.below(300));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Вход по логину и паролю",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"demo-metal\",\n  \"password\": \"demo1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Текущий пользователь",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clientToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Регистрация компании",
+      "item": [
+        {
+          "name": "Компания по ИНН из ЕГРЮЛ/ЕГРИП",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/registration/company?inn={{registrationInn}}"
+            },
+            "description": "Сведения выдаёт симулятор реестра. Для повторного прогона укажите другой ИНН с верной контрольной суммой."
+          }
+        },
+        {
+          "name": "Регистрация представителя",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"inn\": \"{{registrationInn}}\",\n  \"lastName\": \"Лебедев\",\n  \"firstName\": \"Николай\",\n  \"middleName\": \"Петрович\",\n  \"position\": \"Генеральный директор\",\n  \"phone\": \"+7 912 345-67-89\",\n  \"email\": \"n.lebedev@example.com\",\n  \"login\": \"n.lebedev\",\n  \"password\": \"Servis2026\",\n  \"personalDataConsent\": true,\n  \"authorityConfirmed\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Повторный запрос с тем же ИНН вернёт 409 COMPANY_ALREADY_REGISTERED — это ожидаемо."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Клиент: от подбора до выдачи (кофейня)",
+      "item": [
+        {
+          "name": "Каталог продуктов",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products"
+            }
+          }
+        },
+        {
+          "name": "Подбор продукта под задачу",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clientToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/products/recommendations"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"purpose\": \"WORKING_CAPITAL\",\n  \"amount\": 1500000,\n  \"termMonths\": 24\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Калькулятор платежа",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/products/EXPRESS/calculation"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 1500000,\n  \"termMonths\": 24\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Сведения о компании",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clientToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/company"
+            }
+          }
+        },
+        {
+          "name": "Создать черновик",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clientToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/applications"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productCode\": \"EXPRESS\",\n  \"amount\": 1500000,\n  \"termMonths\": 24,\n  \"purpose\": \"WORKING_CAPITAL\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('applicationId', pm.response.json().id);",
+                  "pm.collectionVariables.set('version', pm.response.json().version);",
+                  "pm.test('2xx', () => pm.expect(pm.response.code).to.be.below(300));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Автосохранение черновика",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clientToken}}"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{version}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/applications/{{applicationId}}"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bkiConsent\": true,\n  \"form\": {\n    \"finance\": {\n      \"annualRevenue\": 9600000,\n      \"netProfit\": 1450000,\n      \"monthlyLoanPayments\": 38000\n    },\n    \"confirmations\": {\n      \"dataAccurate\": true\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('version', pm.response.json().version);",
+                  "pm.test('2xx', () => pm.expect(pm.response.code).to.be.below(300));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Отправить заявку в банк",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clientToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/applications/{{applicationId}}/submit"
+            }
+          }
+        },
+        {
+          "name": "Статус заявки (повторять до решения ~10 с)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clientToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/applications/{{applicationId}}"
+            }
+          }
+        },
+        {
+          "name": "Принять предложение",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clientToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/applications/{{applicationId}}/offer/accept"
+            }
+          }
+        },
+        {
+          "name": "Подписать договор (ПЭП, пароль от кабинета)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clientToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/applications/{{applicationId}}/sign"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"demo1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Персональная лента",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clientToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/feed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Документы (магазин)",
+      "item": [
+        {
+          "name": "Черновик на 5 млн",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{marketToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/applications"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productCode\": \"EXPRESS\",\n  \"amount\": 5000000,\n  \"termMonths\": 24,\n  \"purpose\": \"WORKING_CAPITAL\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('marketApplicationId', pm.response.json().id);",
+                  "pm.collectionVariables.set('marketVersion', pm.response.json().version);",
+                  "pm.test('2xx', () => pm.expect(pm.response.code).to.be.below(300));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Данные заявки",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{marketToken}}"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{marketVersion}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/applications/{{marketApplicationId}}"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bkiConsent\": true,\n  \"form\": {\n    \"finance\": {\n      \"annualRevenue\": 14000000,\n      \"netProfit\": 1200000,\n      \"monthlyLoanPayments\": 0\n    },\n    \"confirmations\": {\n      \"dataAccurate\": true\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Отправить — ждём запрос документов",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{marketToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/applications/{{marketApplicationId}}/submit"
+            }
+          }
+        },
+        {
+          "name": "Статус: ждём «Нужны данные» (~10 с)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{marketToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/applications/{{marketApplicationId}}"
+            }
+          }
+        },
+        {
+          "name": "Документы в бухгалтерии клиента",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{marketToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/demo-documents"
+            }
+          }
+        },
+        {
+          "name": "Скачать скан декларации по УСН",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{marketToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/demo-documents/USN_DECLARATION?format=png"
+            },
+            "description": "Сохраните ответ в файл и приложите его следующим запросом."
+          }
+        },
+        {
+          "name": "Приложить документ (multipart, поле file)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{marketToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/applications/{{marketApplicationId}}/documents"
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            },
+            "description": "Выберите сохранённый файл. Документ распознаётся сразу: в ответе — показатели и сверка."
+          }
+        },
+        {
+          "name": "Ответить на запрос документами",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{marketToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/applications/{{marketApplicationId}}/info-response"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answer\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Решение после документов",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{marketToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/applications/{{marketApplicationId}}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Банк",
+      "item": [
+        {
+          "name": "Заявка металлообработки на 20 млн (уйдёт специалисту)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{metalToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/applications"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productCode\": \"INVESTMENT\",\n  \"amount\": 20000000,\n  \"termMonths\": 60,\n  \"purpose\": \"EQUIPMENT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('metalApplicationId', pm.response.json().id);",
+                  "pm.collectionVariables.set('metalVersion', pm.response.json().version);",
+                  "pm.test('2xx', () => pm.expect(pm.response.code).to.be.below(300));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Данные заявки и залог",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{metalToken}}"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{metalVersion}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/applications/{{metalApplicationId}}"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bkiConsent\": true,\n  \"form\": {\n    \"finance\": {\n      \"annualRevenue\": 86400000,\n      \"netProfit\": 7400000,\n      \"monthlyLoanPayments\": 405000\n    },\n    \"collateral\": {\n      \"type\": \"EQUIPMENT\",\n      \"value\": 22000000,\n      \"description\": \"Обрабатывающий центр\"\n    },\n    \"confirmations\": {\n      \"dataAccurate\": true\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Отправить заявку",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{metalToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/applications/{{metalApplicationId}}/submit"
+            }
+          }
+        },
+        {
+          "name": "Статус: ждём рассмотрения специалистом (~10 с)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{metalToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/applications/{{metalApplicationId}}"
+            }
+          }
+        },
+        {
+          "name": "Очередь: ждут решения",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{analystToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bank/applications?group=REVIEW"
+            }
+          }
+        },
+        {
+          "name": "Досье",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{analystToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bank/applications/{{metalApplicationId}}"
+            }
+          }
+        },
+        {
+          "name": "Взять в работу",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{analystToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bank/applications/{{metalApplicationId}}/assign"
+            }
+          }
+        },
+        {
+          "name": "Решение специалиста",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{analystToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bank/applications/{{metalApplicationId}}/decision"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"outcome\": \"APPROVED\",\n  \"clientMessage\": \"Кредит одобрен: залог покрывает сумму, нагрузка комфортная\",\n  \"comment\": \"Проверил залог\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Клиент видит решение",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{metalToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/client/applications/{{metalApplicationId}}"
+            }
+          }
+        },
+        {
+          "name": "Дашборд за 30 дней",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{headToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bank/dashboard?days=30"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Симулятор внешних систем",
+      "item": [
+        {
+          "name": "Выписка ЕГРЮЛ (XML по формату ФНС)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mocksUrl}}/egrul/v1/extract?inn=0199100220"
+            }
+          }
+        },
+        {
+          "name": "«Прозрачный бизнес»",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mocksUrl}}/pb/v1/taxpayer?inn=0199100220"
+            }
+          }
+        },
+        {
+          "name": "Включить сбой БКИ",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{mocksUrl}}/admin/v1/faults"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"source\": \"BKI\",\n  \"mode\": \"ERROR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Заявки будут уходить специалисту после трёх попыток. Можно ограничить одним клиентом: поле inn. Выключить — тот же запрос с mode NONE или DELETE /admin/v1/faults."
+          }
+        },
+        {
+          "name": "Включённые сбои",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mocksUrl}}/admin/v1/faults"
+            }
+          }
+        },
+        {
+          "name": "Выключить все сбои",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{mocksUrl}}/admin/v1/faults"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

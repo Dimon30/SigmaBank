@@ -46,7 +46,7 @@ object DemoPersonas {
         CompanyProfile(
             extract = entrepreneur("019910010109", "323011000002711", PersonName("КОФЕЙНИКОВА", "АННА", "СЕРГЕЕВНА"), 2,
                 LocalDate.of(2023, 5, 10), "56.30"),
-            brand = "Кофейня «Демо-Кофе»",
+            brand = "Кофейня «Зерно»",
             taxpayer = TaxpayerInfo(6, "УСН", rub(9_600_000), rub(7_900_000), rub(420_000), BigDecimal.ZERO, 0),
             financials = null,
             creditHistory = CreditHistory(
@@ -59,11 +59,11 @@ object DemoPersonas {
         ),
         // 2. Ручное рассмотрение: сумма выше лимита автоматического решения
         CompanyProfile(
-            extract = company("0199100220", "1200110002740", "ДЕМО-МЕТАЛЛ", LocalDate.of(2020, 3, 17),
+            extract = company("0199100220", "1200110002740", "ПРОФИЛЬ-М", LocalDate.of(2020, 3, 17),
                 PersonName("МЕТАЛЛОВ", "ИГОРЬ", "ВИКТОРОВИЧ"),
                 listOf(Founder("МЕТАЛЛОВ ИГОРЬ ВИКТОРОВИЧ", sharePercent = rub(100), nominalValue = rub(500_000))),
                 500_000, "25.62", listOf("28.41")),
-            brand = "ООО «Демо-Металл»",
+            brand = "ООО «Профиль-М»",
             taxpayer = TaxpayerInfo(48, "ОСНО", rub(86_400_000), rub(77_100_000), rub(5_900_000), BigDecimal.ZERO, 0),
             financials = Financials(2025, rub(86_400_000), rub(64_000_000), rub(610_000), rub(7_400_000),
                 rub(52_000_000), rub(21_000_000), rub(6_000_000), rub(4_500_000), rub(9_800_000)),
@@ -81,14 +81,14 @@ object DemoPersonas {
         ),
         // 3. Контрпредложение: высокая долговая нагрузка
         CompanyProfile(
-            extract = company("0199100333", "1210110004114", "ДЕМО-ТРАНС", LocalDate.of(2021, 8, 2),
+            extract = company("0199100333", "1210110004114", "ТРАССА", LocalDate.of(2021, 8, 2),
                 PersonName("ПЕРЕВОЗЧИКОВ", "СЕРГЕЙ", "АНДРЕЕВИЧ"),
                 listOf(
                     Founder("ПЕРЕВОЗЧИКОВ СЕРГЕЙ АНДРЕЕВИЧ", sharePercent = rub(60), nominalValue = rub(60_000)),
                     Founder("ГРУЗОВА ОЛЬГА ПЕТРОВНА", sharePercent = rub(40), nominalValue = rub(40_000)),
                 ),
                 100_000, "49.41", listOf("52.29")),
-            brand = "ООО «Демо-Транс»",
+            brand = "ООО «Трасса»",
             taxpayer = TaxpayerInfo(22, "УСН", rub(31_000_000), rub(28_600_000), rub(1_300_000), BigDecimal.ZERO, 0),
             financials = Financials(2025, rub(31_000_000), rub(25_500_000), rub(1_250_000), rub(1_900_000),
                 rub(24_000_000), rub(4_100_000), rub(9_000_000), rub(6_500_000), rub(3_900_000)),
@@ -108,7 +108,7 @@ object DemoPersonas {
         CompanyProfile(
             extract = entrepreneur("019910040431", "325011000010840", PersonName("ТОРГОВЦЕВ", "МАКСИМ", "ОЛЕГОВИЧ"), 1,
                 LocalDate.of(2025, 9, 15), "47.71"),
-            brand = "Магазин одежды «Демо-Маркет»",
+            brand = "Магазин одежды «Лён»",
             taxpayer = TaxpayerInfo(4, "УСН", rub(4_200_000), rub(3_500_000), rub(126_000), BigDecimal.ZERO, 0),
             financials = null,
             creditHistory = CreditHistory(emptyList(), inquiries30d = 1, inquiries180d = 2, rejections180d = 0),
@@ -117,11 +117,11 @@ object DemoPersonas {
         ),
         // 5. Отказ: просрочка 90+ дней и текущая просроченная задолженность, недоимка по налогам
         CompanyProfile(
-            extract = company("0199100559", "1190110006855", "ДЕМО-СТРОЙ", LocalDate.of(2019, 11, 20),
+            extract = company("0199100559", "1190110006855", "ОПОРА СТРОЙ", LocalDate.of(2019, 11, 20),
                 PersonName("СТРОИТЕЛЕВ", "ПАВЕЛ", "НИКОЛАЕВИЧ"),
                 listOf(Founder("СТРОИТЕЛЕВ ПАВЕЛ НИКОЛАЕВИЧ", sharePercent = rub(100), nominalValue = rub(10_000))),
                 10_000, "43.21", listOf("41.20")),
-            brand = "ООО «Демо-Строй»",
+            brand = "ООО «Опора Строй»",
             taxpayer = TaxpayerInfo(35, "ОСНО", rub(58_000_000), rub(57_400_000), rub(2_100_000), rub(840_000), 2),
             financials = Financials(2025, rub(58_000_000), rub(51_000_000), rub(2_900_000), rub(600_000),
                 rub(41_000_000), rub(3_200_000), rub(14_000_000), rub(11_000_000), rub(12_600_000)),
@@ -137,14 +137,14 @@ object DemoPersonas {
         ),
         // 6. Ручное рассмотрение по сбою: бюро кредитных историй не отвечает
         CompanyProfile(
-            extract = company("0199100661", "1220110008227", "ДЕМО-СОФТ", LocalDate.of(2022, 2, 8),
+            extract = company("0199100661", "1220110008227", "ЛОГОС СОФТ", LocalDate.of(2022, 2, 8),
                 PersonName("ПРОГРАММИСТОВА", "ЕЛЕНА", "ИГОРЕВНА"),
                 listOf(
                     Founder("ПРОГРАММИСТОВА ЕЛЕНА ИГОРЕВНА", sharePercent = rub(50), nominalValue = rub(10_000)),
                     Founder("КОДОВ АРТЁМ ДМИТРИЕВИЧ", sharePercent = rub(50), nominalValue = rub(10_000)),
                 ),
                 20_000, "62.01", listOf("63.11")),
-            brand = "ООО «Демо-Софт»",
+            brand = "ООО «Логос Софт»",
             taxpayer = TaxpayerInfo(18, "УСН", rub(42_000_000), rub(33_500_000), rub(2_520_000), BigDecimal.ZERO, 0),
             financials = Financials(2025, rub(42_000_000), rub(27_000_000), rub(90_000), rub(6_800_000),
                 rub(19_000_000), rub(11_500_000), BigDecimal.ZERO, rub(900_000), rub(2_300_000)),

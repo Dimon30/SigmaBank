@@ -29,6 +29,9 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends tesseract-ocr tesseract-ocr-rus
       - name: Тесты (Testcontainers использует Docker раннера)
         run: ./gradlew test --console=plain
+      - name: Лицензии зависимостей сервера
+        working-directory: .
+        run: python3 scripts/backend_licenses.py --check
       - name: Отчёты тестов
         if: always()
         uses: actions/upload-artifact@v4

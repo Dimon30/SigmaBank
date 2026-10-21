@@ -43,7 +43,7 @@ class SourcesControllerTest(@Autowired private val mvc: MockMvc) {
     }
 
     @Test
-    fun `БКИ — просрочка 90+ и текущая задолженность у Демо-Строй`() {
+    fun `БКИ — просрочка 90+ и текущая задолженность у Опора Строй`() {
         mvc.post("/bki/v1/reports") {
             contentType = MediaType.APPLICATION_JSON
             content = """{"inn":"0199100559","consentDate":"2026-10-21"}"""

@@ -2,7 +2,7 @@
 
 Перечень сторонних компонентов, моделей, наборов данных и сервисов, используемых в решении, а также смоделированных интеграций. Платные компоненты, подписки, API, шрифты и контент не используются ([ADR-0008](docs/adr/0008-only-free-resources.md)).
 
-> Ключевые компоненты перечислены ниже вручную. Полный автоматически сформированный перечень всех транзитивных зависимостей с лицензиями добавляется перед сдачей (Ф6). Лицензии фронтенд-зависимостей проверяются в CI скриптом `frontend/scripts/check-licenses.mjs`.
+> Ключевые компоненты перечислены ниже вручную. Полный перечень зависимостей сервера с лицензиями — в конце файла: его формирует скрипт `scripts/backend_licenses.py` из lock-файлов Gradle и POM-файлов. Лицензии зависимостей и сервера, и фронтенда проверяются в CI по списку разрешённых: `scripts/backend_licenses.py --check` и `frontend/scripts/check-licenses.mjs`.
 
 ## Смоделированные интеграции
 
@@ -82,3 +82,125 @@
 В интерфейсе сторонние шрифты и изображения не встраиваются: используется системный шрифтовой стек; фирменный шрифт Альфа-Банка не используется.
 
 Демо-документы (PDF декларации и отчётности, которые формирует симулятор) набраны шрифтом **DejaVu Sans 2.37** (взят из пакета Ubuntu `fonts-dejavu-core`). Лицензия — Bitstream Vera Fonts License (изменения DejaVu — общественное достояние): свободное использование и распространение при сохранении уведомления. Текст лицензии: `backend/fns-common/src/main/resources/fns/fonts/DejaVu-LICENSE.txt`.
+
+## Сервер — полный перечень зависимостей
+
+<!-- backend-licenses:start -->
+
+Сформировано скриптом `scripts/backend_licenses.py` из lock-файлов Gradle (runtimeClasspath модулей api, integration-mocks, fns-common) и POM-файлов: 111 библиотек. Сводка: Apache-2.0 — 100, MIT — 4, EPL-2.0 / LGPL-2.1 — 2, BSD-3-Clause — 2, EPL-2.0 / GPL-2.0-with-classpath-exception — 1, BSD-2-Clause / CC0-1.0 — 1, BSD-2-Clause — 1.
+
+| Группа | Артефакт | Версия | Лицензия |
+|---|---|---|---|
+| ch.qos.logback | logback-classic | 1.5.38 | EPL-2.0 / LGPL-2.1 |
+| ch.qos.logback | logback-core | 1.5.38 | EPL-2.0 / LGPL-2.1 |
+| com.fasterxml | classmate | 1.7.3 | Apache-2.0 |
+| com.fasterxml.jackson | jackson-bom | 2.22.1 | Apache-2.0 |
+| com.fasterxml.jackson.core | jackson-annotations | 2.22 | Apache-2.0 |
+| com.fasterxml.jackson.core | jackson-core | 2.22.1 | Apache-2.0 |
+| com.fasterxml.jackson.core | jackson-databind | 2.22.1 | Apache-2.0 |
+| com.fasterxml.jackson.dataformat | jackson-dataformat-yaml | 2.22.1 | Apache-2.0 |
+| com.fasterxml.jackson.datatype | jackson-datatype-jsr310 | 2.22.1 | Apache-2.0 |
+| com.nimbusds | nimbus-jose-jwt | 10.9.1 | Apache-2.0 |
+| com.zaxxer | HikariCP | 7.0.2 | Apache-2.0 |
+| commons-logging | commons-logging | 1.4.0 | Apache-2.0 |
+| io.github.resilience4j | resilience4j-circuitbreaker | 2.4.0 | Apache-2.0 |
+| io.github.resilience4j | resilience4j-core | 2.4.0 | Apache-2.0 |
+| io.micrometer | micrometer-commons | 1.17.1 | Apache-2.0 |
+| io.micrometer | micrometer-core | 1.17.1 | Apache-2.0 |
+| io.micrometer | micrometer-jakarta9 | 1.17.1 | Apache-2.0 |
+| io.micrometer | micrometer-observation | 1.17.1 | Apache-2.0 |
+| io.swagger.core.v3 | swagger-annotations-jakarta | 2.2.55 | Apache-2.0 |
+| io.swagger.core.v3 | swagger-core-jakarta | 2.2.55 | Apache-2.0 |
+| io.swagger.core.v3 | swagger-models-jakarta | 2.2.55 | Apache-2.0 |
+| jakarta.activation | jakarta.activation-api | 2.1.4 | BSD-3-Clause |
+| jakarta.annotation | jakarta.annotation-api | 3.0.0 | EPL-2.0 / GPL-2.0-with-classpath-exception |
+| jakarta.validation | jakarta.validation-api | 3.1.1 | Apache-2.0 |
+| jakarta.xml.bind | jakarta.xml.bind-api | 4.0.5 | BSD-3-Clause |
+| org.apache.commons | commons-lang3 | 3.20.0 | Apache-2.0 |
+| org.apache.logging.log4j | log4j-api | 2.25.5 | Apache-2.0 |
+| org.apache.logging.log4j | log4j-to-slf4j | 2.25.5 | Apache-2.0 |
+| org.apache.pdfbox | fontbox | 3.0.8 | Apache-2.0 |
+| org.apache.pdfbox | pdfbox | 3.0.8 | Apache-2.0 |
+| org.apache.pdfbox | pdfbox-io | 3.0.8 | Apache-2.0 |
+| org.apache.tomcat.embed | tomcat-embed-core | 11.0.24 | Apache-2.0 |
+| org.apache.tomcat.embed | tomcat-embed-el | 11.0.24 | Apache-2.0 |
+| org.apache.tomcat.embed | tomcat-embed-websocket | 11.0.24 | Apache-2.0 |
+| org.checkerframework | checker-qual | 3.55.1 | MIT |
+| org.flywaydb | flyway-core | 12.4.0 | Apache-2.0 |
+| org.flywaydb | flyway-database-postgresql | 12.4.0 | Apache-2.0 |
+| org.hdrhistogram | HdrHistogram | 2.2.2 | BSD-2-Clause / CC0-1.0 |
+| org.hibernate.validator | hibernate-validator | 9.1.3.Final | Apache-2.0 |
+| org.jboss.logging | jboss-logging | 3.6.3.Final | Apache-2.0 |
+| org.jetbrains | annotations | 13.0 | Apache-2.0 |
+| org.jetbrains.kotlin | kotlin-reflect | 2.3.21 | Apache-2.0 |
+| org.jetbrains.kotlin | kotlin-stdlib | 2.3.21 | Apache-2.0 |
+| org.jspecify | jspecify | 1.0.1 | Apache-2.0 |
+| org.postgresql | postgresql | 42.7.13 | BSD-2-Clause |
+| org.slf4j | jul-to-slf4j | 2.0.18 | MIT |
+| org.slf4j | slf4j-api | 2.0.18 | MIT |
+| org.springdoc | springdoc-openapi-starter-common | 3.1.1 | Apache-2.0 |
+| org.springdoc | springdoc-openapi-starter-webmvc-api | 3.1.1 | Apache-2.0 |
+| org.springdoc | springdoc-openapi-starter-webmvc-ui | 3.1.1 | Apache-2.0 |
+| org.springframework | spring-aop | 7.0.9 | Apache-2.0 |
+| org.springframework | spring-beans | 7.0.9 | Apache-2.0 |
+| org.springframework | spring-context | 7.0.9 | Apache-2.0 |
+| org.springframework | spring-core | 7.0.9 | Apache-2.0 |
+| org.springframework | spring-expression | 7.0.9 | Apache-2.0 |
+| org.springframework | spring-jdbc | 7.0.9 | Apache-2.0 |
+| org.springframework | spring-tx | 7.0.9 | Apache-2.0 |
+| org.springframework | spring-web | 7.0.9 | Apache-2.0 |
+| org.springframework | spring-webmvc | 7.0.9 | Apache-2.0 |
+| org.springframework.boot | spring-boot | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-actuator | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-actuator-autoconfigure | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-autoconfigure | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-dependencies | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-flyway | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-health | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-http-client | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-http-converter | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-jackson | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-jdbc | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-micrometer-metrics | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-micrometer-observation | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-persistence | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-restclient | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-security | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-security-oauth2-resource-server | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-servlet | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-sql | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-starter | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-starter-actuator | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-starter-flyway | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-starter-jackson | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-starter-jdbc | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-starter-logging | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-starter-micrometer-metrics | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-starter-oauth2-resource-server | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-starter-restclient | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-starter-security | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-starter-tomcat | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-starter-tomcat-runtime | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-starter-validation | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-starter-webmvc | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-tomcat | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-transaction | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-validation | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-web-server | 4.1.1 | Apache-2.0 |
+| org.springframework.boot | spring-boot-webmvc | 4.1.1 | Apache-2.0 |
+| org.springframework.security | spring-security-config | 7.1.1 | Apache-2.0 |
+| org.springframework.security | spring-security-core | 7.1.1 | Apache-2.0 |
+| org.springframework.security | spring-security-crypto | 7.1.1 | Apache-2.0 |
+| org.springframework.security | spring-security-oauth2-core | 7.1.1 | Apache-2.0 |
+| org.springframework.security | spring-security-oauth2-jose | 7.1.1 | Apache-2.0 |
+| org.springframework.security | spring-security-oauth2-resource-server | 7.1.1 | Apache-2.0 |
+| org.springframework.security | spring-security-web | 7.1.1 | Apache-2.0 |
+| org.webjars | swagger-ui | 5.32.14 | Apache-2.0 |
+| org.webjars | webjars-locator-lite | 1.1.4 | MIT |
+| org.yaml | snakeyaml | 2.6 | Apache-2.0 |
+| tools.jackson | jackson-bom | 3.1.5 | Apache-2.0 |
+| tools.jackson.core | jackson-core | 3.1.5 | Apache-2.0 |
+| tools.jackson.core | jackson-databind | 3.1.5 | Apache-2.0 |
+| tools.jackson.module | jackson-module-kotlin | 3.1.5 | Apache-2.0 |
+
+<!-- backend-licenses:end -->

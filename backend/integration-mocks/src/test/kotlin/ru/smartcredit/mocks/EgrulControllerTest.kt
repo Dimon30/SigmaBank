@@ -34,7 +34,7 @@ class EgrulControllerTest(
         val xml = extract("0199100220")
         assertThat(RegistryXml.validate(xml, EntityKind.UL)).isEmpty()
         val read = RegistryXml.read(xml)
-        assertThat(read.shortName).isEqualTo("ООО \"ДЕМО-МЕТАЛЛ\"")
+        assertThat(read.shortName).isEqualTo("ООО \"ПРОФИЛЬ-М\"")
         assertThat(read.mainActivity?.code).isEqualTo("25.62")
     }
 
