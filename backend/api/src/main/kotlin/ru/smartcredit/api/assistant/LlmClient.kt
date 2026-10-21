@@ -67,7 +67,8 @@ class LlmClient(private val props: AppProperties, private val json: Jsonb) {
             }
             json.tree(response.body()).path("message").path("content").asString("").trim().ifEmpty { null }
         } catch (e: java.net.http.HttpTimeoutException) {
-            log.warn("LLM не уложилась в {} с — ответ по шаблону", timeout.toSeconds())
+            // На медленном CPU следующий запрос тоже не уложится — 30 с отвечаем по шаблонам, не нагружая стенд
+            markUnavailable("не уложилась в ${timeout.toSeconds()} с")
             null
         } catch (e: Exception) {
             markUnavailable(e.message ?: e.javaClass.simpleName)

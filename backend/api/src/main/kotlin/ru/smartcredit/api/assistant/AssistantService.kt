@@ -71,7 +71,7 @@ class AssistantService(
     fun parse(text: String): ParsedTask {
         val clean = text.trim().take(MAX_TEXT)
         if (clean.length < 3) throw BadRequestException("EMPTY_TEXT", "Опишите задачу хотя бы парой слов")
-        val ai = llm.chat(PARSE_SYSTEM, clean, PARSE_SCHEMA, 120, props.llm.parseTimeout)?.let { parseAi(it) }
+        val ai = llm.chat(PARSE_SYSTEM, Redact.text(clean), PARSE_SCHEMA, 120, props.llm.parseTimeout)?.let { parseAi(it) }
         return ai ?: TaskParser.parse(clean)
     }
 
@@ -97,7 +97,7 @@ class AssistantService(
         return if (ai != null) Explanation(ai, AnswerSource.AI, llm.model) else Explanation(template, AnswerSource.TEMPLATE, null)
     }
 
-    /** Только то, что клиент и так видит в кабинете: без ФИО, ИНН и внутренних метрик банка. */
+    /** Только то, что клиент и так видит в кабинете, без внутренних метрик банка; свободный текст — через Redact. */
     private fun clientFacts(app: ApplicationView): Map<String, Any?> = mapOf(
         "статус" to app.stage.title,
         "описание статуса" to app.stage.description,
@@ -105,12 +105,14 @@ class AssistantService(
         "продукт" to app.product?.name,
         "запрошено" to app.amount?.let(CreditPolicy::rub),
         "срок, мес." to app.termMonths,
-        "решение" to app.decision?.let { mapOf("итог" to it.message, "причины" to it.reasons) },
+        "решение" to app.decision?.let { mapOf("итог" to Redact.text(it.message), "причины" to it.reasons.map(Redact::text)) },
         "предложение банка" to app.offer?.let {
             mapOf("сумма" to CreditPolicy.rub(it.amount), "срок, мес." to it.termMonths, "ставка, %" to it.rate,
                 "платёж в месяц" to CreditPolicy.rub(it.monthlyPayment), "отличия от заявки" to it.changes)
         },
-        "запрос банка" to app.infoRequest?.takeIf { it.state == "OPEN" }?.let { mapOf("вопрос" to it.question, "документы" to it.requiredDocuments) },
+        "запрос банка" to app.infoRequest?.takeIf { it.state == "OPEN" }?.let {
+            mapOf("вопрос" to Redact.text(it.question), "документы" to it.requiredDocuments.map(Redact::text))
+        },
     )
 
     // ---------------------------------------------------------------- саммари досье для аналитика
@@ -216,6 +218,18 @@ class AssistantController(private val service: AssistantService) {
     fun summary(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID) = service.summary(CurrentUser.from(jwt), id)
 }
 
+/**
+ * Тексты для модели без персональных данных и реквизитов: email, российские номера телефонов и длинные
+ * последовательности цифр (ИНН, ОГРН, номера счетов) заменяются многоточием. Суммы вида «3 500 000» не трогаются.
+ */
+object Redact {
+    private val EMAIL = Regex("[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+")
+    private val PHONE = Regex("(?:\\+7|\\b8)[\\s(-]*\\d{3}[\\s)-]*\\d{3}[\\s-]*\\d{2}[\\s-]*\\d{2}")
+    private val LONG_NUMBER = Regex("\\d{10,20}")
+
+    fun text(value: String): String = value.replace(EMAIL, "…").replace(PHONE, "…").replace(LONG_NUMBER, "…")
+}
+
 /** Разбор задачи без LLM: ключевые слова, суммы («1,5 млн», «500 тыс») и сроки («на 2 года», «18 мес»). */
 object TaskParser {
     private val PURPOSES = listOf(
@@ -278,7 +292,7 @@ object Templates {
         app.stage.nextStep?.let { append("Что дальше: ").append(it.trimEnd('.')).append('.') }
     }.trim()
 
-    /** Факты досье для модели: без ФИО, ИНН и контактов. */
+    /** Факты досье для модели: без ФИО и реквизитов; тексты причин и сверки — через Redact (в них бывают ИНН). */
     fun dossierFacts(d: Dossier): Map<String, Any?> = mapOf(
         "заявка" to mapOf("продукт" to d.application.productName, "сумма" to d.application.amount?.let(CreditPolicy::rub),
             "срок, мес." to d.application.termMonths, "цель" to d.application.purposeTitle, "статус" to d.application.statusTitle),
@@ -288,13 +302,13 @@ object Templates {
             mapOf("балл" to s.score, "грейд" to s.grade, "факторы" to s.factors.map { "${it.title}: ${it.value} (${if (it.points > 0) "+" else ""}${it.points})" })
         },
         "решение системы" to d.decisions.lastOrNull()?.let { mapOf("исход" to it.outcome.name, "рекомендация" to it.recommendation?.name,
-            "причины" to it.reasons.map { r -> r.title }) },
+            "причины" to it.reasons.map { r -> Redact.text(r.title) }) },
         "кредитная история" to d.creditReport?.let { b -> mapOf("обязательств" to b.summary.activeObligations,
             "платежи в месяц" to CreditPolicy.rub(b.summary.monthlyPayments), "текущая просрочка" to CreditPolicy.rub(b.summary.currentOverdue),
             "худшая просрочка за 24 мес., дн." to b.summary.worstOverdueDays24m, "запросов за 30 дн." to b.inquiries30d) },
         "источники" to d.sources.map { "${it.title}: ${it.statusTitle}" },
         "документы" to d.documents.map { doc -> mapOf("вид" to doc.kindTitle, "год" to doc.year, "статус" to doc.statusTitle,
-            "сверка" to doc.checks.filter { it.ok == false }.map { it.text }) },
+            "сверка" to doc.checks.filter { it.ok == false }.map { Redact.text(it.text) }) },
     )
 
     fun summary(d: Dossier): DossierSummary {

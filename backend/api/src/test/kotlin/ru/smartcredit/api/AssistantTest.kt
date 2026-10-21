@@ -10,6 +10,7 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import ru.smartcredit.api.assistant.AnswerSource
+import ru.smartcredit.api.assistant.Redact
 import ru.smartcredit.api.assistant.TaskParser
 import ru.smartcredit.api.product.Purpose
 import java.net.InetSocketAddress
@@ -43,6 +44,15 @@ class AssistantFallbackTest : ApiTest() {
             assertThat(it.amount).isNull()
             assertThat(it.termMonths).isNull()
         }
+    }
+
+    @Test
+    fun `в модель не уходят ИНН, телефоны и email, суммы остаются`() {
+        assertThat(Redact.text("ИНН в документе (019910010109) не совпадает с ИНН компании 0199100220"))
+            .isEqualTo("ИНН в документе (…) не совпадает с ИНН компании …")
+        assertThat(Redact.text("Позвоните: +7 (912) 345-67-89 или 8 912 345 67 89, почта n.lebedev@example.com"))
+            .isEqualTo("Позвоните: … или …, почта …")
+        assertThat(Redact.text("Нужно 3 500 000 ₽ или 8 500 000 ₽ на 24 мес.")).isEqualTo("Нужно 3 500 000 ₽ или 8 500 000 ₽ на 24 мес.")
     }
 
     @Test
