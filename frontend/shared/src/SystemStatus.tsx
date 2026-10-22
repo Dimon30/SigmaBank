@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Typography } from '@alfalab/core-components-typography';
-import { apiFetch } from './api/http';
+import { apiFetch, API_AVAILABLE } from './api/http';
 
 type SystemInfo = { service: string; version: string; schemaVersion: string | null; serverTime: string };
 
@@ -10,11 +10,13 @@ export function SystemStatus() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!API_AVAILABLE) return;
     apiFetch<SystemInfo>('/system/info')
       .then(setInfo)
       .catch((e: Error) => setError(e.message));
   }, []);
 
+  if (!API_AVAILABLE) return <Typography.Text view='primary-small' color='secondary'>Сервер кабинета не подключён. Вход и работа с заявками временно недоступны.</Typography.Text>;
   if (error) {
     return <Typography.Text view='primary-small' color='negative'>Сервер недоступен: {error}</Typography.Text>;
   }

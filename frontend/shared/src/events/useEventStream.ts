@@ -1,5 +1,6 @@
 import { EventStreamContentType, fetchEventSource } from '@microsoft/fetch-event-source';
 import { useQueryClient } from '@tanstack/react-query';
+import { API_BASE } from '../api/http';
 import { useEffect, useState } from 'react';
 
 /** Событие из потока: достаточно, чтобы понять, какие данные обновить. */
@@ -25,7 +26,7 @@ export function useEventStream(token: string | null, onEvent?: (e: StreamEvent) 
   useEffect(() => {
     if (!token) return;
     const controller = new AbortController();
-    void fetchEventSource('/api/v1/events/stream', {
+    void fetchEventSource(`${API_BASE}/events/stream`, {
       headers: { Authorization: `Bearer ${token}` },
       signal: controller.signal,
       openWhenHidden: true,

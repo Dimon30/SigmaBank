@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  API_BASE,
   downloadFile,
   unwrap,
   uploadFile,
@@ -256,7 +257,7 @@ export function useAttachFromAccounting(appId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ form, format }: { form: string; format: 'pdf' | 'png' }) => {
-      const response = await fetch(`/api/v1/client/demo-documents/${form}?format=${format}`, {
+      const response = await fetch(`${API_BASE}/client/demo-documents/${form}?format=${format}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!response.ok) throw new Error('Бухгалтерия не отдала документ');

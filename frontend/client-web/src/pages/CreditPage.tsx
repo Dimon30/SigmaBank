@@ -42,14 +42,14 @@ export function CreditPage() {
         if (r.purpose) setPurpose(r.purpose);
         if (r.amount) setAmount(r.amount);
         if (r.termMonths) setTerm(nextTerm);
-        if (nextPurpose && nextAmount) recommend.mutate({ purpose: nextPurpose, amount: nextAmount, termMonths: nextTerm });
+        if (nextPurpose && nextAmount && nextAmount <= 500_000_000) recommend.mutate({ purpose: nextPurpose, amount: nextAmount, termMonths: nextTerm });
       },
     });
 
-  const canSearch = purpose != null && amount != null && amount > 0;
+  const canSearch = purpose != null && amount != null && amount > 0 && amount <= 500_000_000;
 
   const search = () => {
-    if (purpose && amount) recommend.mutate({ purpose, amount, termMonths: term });
+    if (purpose && amount && amount <= 500_000_000) recommend.mutate({ purpose, amount, termMonths: term });
   };
 
   const apply = (r: Recommendation) => {
@@ -67,7 +67,7 @@ export function CreditPage() {
   };
 
   return (
-    <Page title='Подбор кредита' subtitle='Три вопроса — и мы покажем подходящие продукты с расчётом платежа'>
+    <div className='sigma-credit'><Page title='Кредит для бизнеса. Под ваши задачи.' subtitle='Три вопроса — и мы покажем подходящие продукты с расчётом платежа'>
       <div className='sc-stack'>
         <Card title='1. На что нужны деньги?'>
           {purposes.isLoading && <Loading />}
@@ -111,7 +111,7 @@ export function CreditPage() {
 
         <Card title='2. Сколько и на какой срок?'>
           <div className='sc-grid sc-grid--2'>
-            <MoneyField label='Сумма' value={amount} onChange={setAmount} hint='Например: 1 500 000 или 1,5 млн' />
+            <MoneyField label='Сумма' value={amount} onChange={setAmount} hint='До 500 млн ₽. Например: 1 500 000 или 1,5 млн' />
             <Select
               label='Срок'
               block
@@ -120,6 +120,7 @@ export function CreditPage() {
               onChange={({ selected }) => selected && setTerm(Number(selected.key))}
             />
           </div>
+          {amount != null && amount > 500_000_000 && <p role='alert'>Максимальная сумма запроса — 500 млн ₽.</p>}
           <div className='sc-row'>
             <Button view='accent' disabled={!canSearch} loading={recommend.isPending} onClick={search}>
               Подобрать
@@ -197,6 +198,6 @@ export function CreditPage() {
           </Card>
         )}
       </div>
-    </Page>
+    </Page></div>
   );
 }

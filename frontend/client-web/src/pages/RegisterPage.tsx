@@ -9,6 +9,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import {
   ApiError,
+  API_AVAILABLE,
   Fact,
   formatDate,
   unwrap,
@@ -54,6 +55,7 @@ export function RegisterPage() {
   };
 
   const lookup = async () => {
+    if (!API_AVAILABLE) return;
     setBusy('lookup');
     setError(null);
     setCompany(null);
@@ -79,6 +81,7 @@ export function RegisterPage() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!API_AVAILABLE) return;
     if (form.password !== repeat) {
       setProblems((ps) => [...ps, { field: 'repeat', message: 'Пароли не совпадают' }]);
       return;
@@ -113,6 +116,7 @@ export function RegisterPage() {
         <span className='sc-brand__product'>Кредитный кабинет</span>
       </div>
       <form className='sc-card sc-register__form' onSubmit={submit} noValidate>
+        {!API_AVAILABLE && <Plate view='attention' title='Сервер кабинета не подключён'>Регистрация временно недоступна.</Plate>}
         <Typography.Title tag='h1' view='small' font='system' weight='bold'>
           Подключение компании к кредитному кабинету
         </Typography.Title>
@@ -139,11 +143,12 @@ export function RegisterPage() {
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
+    if (!API_AVAILABLE) return;
                   void lookup();
                 }
               }}
             />
-            <Button view='secondary' size={56} loading={busy === 'lookup'} disabled={form.inn.length < 10} onClick={() => void lookup()}>
+            <Button view='secondary' size={56} loading={busy === 'lookup'} disabled={!API_AVAILABLE || form.inn.length < 10} onClick={() => void lookup()}>
               Найти
             </Button>
           </div>

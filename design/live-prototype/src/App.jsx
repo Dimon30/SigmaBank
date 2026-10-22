@@ -1,0 +1,89 @@
+import React, {useEffect, useRef, useState} from 'react';
+import {flushSync} from 'react-dom';
+import {ArrowUpRight, ArrowRight, Plus, Sun, Moon, Stack, Buildings, ArrowLeft, Check, CaretDown, ShieldCheck, Receipt, SlidersHorizontal} from '@phosphor-icons/react';
+import './styles.css';
+import {normalizeConfig,normalizeApplications,nextApplicationId,readStored,writeStored} from './model.mjs';
+import {ApplicationFlow,stageNames} from './ApplicationFlow.jsx';
+
+const goals = ['Оборотные средства', 'Оборудование', 'Развитие бизнеса'];
+const steps = [
+ ['01','Расскажите о планах','Выберите цель, сумму и срок. Начать можно с примерных цифр — вы сможете изменить их позже.'],
+ ['02','Проверим данные компании','Сведения из ЕГРИП подтянем автоматически. Перед отправкой вы сможете проверить каждое поле.'],
+ ['03','Сравните решения','Покажем подходящие продукты, условия и список документов. Окончательное решение принимает банк.'],
+];
+const paths={credit:'/credit',applications:'/applications',company:'/company',review:'/credit/review',application:'/applications/SB-0001'};
+const configFromSession=()=>normalizeConfig(readStored('sigma-config',{}));
+const idFromPath=()=>location.pathname.match(/^\/applications\/(SB-\d+)\/?$/)?.[1]||null;
+const routeFromPath=()=>idFromPath()?'application':Object.keys(paths).find(k=>paths[k]===location.pathname.replace(/\/$/,''))||(location.pathname==='/'?'credit':'notfound');
+const titles={credit:'Подобрать кредит',applications:'Мои заявки',company:'Компания',review:'Проверка параметров',application:'Заявка',notfound:'Страница не найдена'};
+const money = n => new Intl.NumberFormat('ru-RU').format(n);
+function Tilt({children,className='',as:Tag='div',...props}){
+ const ref=useRef();
+ function move(e){if(e.target.closest('button,input,select,a'))return;if(matchMedia('(prefers-reduced-motion: reduce)').matches||e.pointerType==='touch')return;const r=e.currentTarget.getBoundingClientRect();const x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;ref.current.style.setProperty('--rx',`${-y*5}deg`);ref.current.style.setProperty('--ry',`${x*7}deg`);ref.current.style.setProperty('--mx',`${(x+.5)*100}%`);ref.current.style.setProperty('--my',`${(y+.5)*100}%`);}
+ function leave(){ref.current.style.setProperty('--rx','0deg');ref.current.style.setProperty('--ry','0deg');}
+ return <Tag ref={ref} onPointerMove={move} onPointerLeave={leave} className={`tilt ${className}`} {...props}>{children}</Tag>
+}
+export function App(){
+ const [theme,setTheme]=useState(()=>{try{return localStorage.getItem('sigma-prototype-theme')==='dark'?'dark':'light'}catch{return 'light'}});
+ const [goal,setGoal]=useState(()=>configFromSession().goal??0),[amount,setAmount]=useState(()=>configFromSession().amount??1200000),[term,setTerm]=useState(()=>configFromSession().term??12),[step,setStep]=useState(null),[route,setRoute]=useState(routeFromPath),[phase,setPhase]=useState('edit'),[applications,setApplications]=useState(()=>{const stored=readStored('sigma-applications',null);const legacy=readStored('sigma-application',null);return normalizeApplications(stored||(legacy?[legacy]:[]))}),[activeId,setActiveId]=useState(idFromPath);
+ const saved=route==='application'?applications.find(a=>a.id===idFromPath())||null:applications.at(-1)||null;
+ function setSaved(update){setApplications(previous=>previous.map(a=>a.id===idFromPath()?{...(typeof update==='function'?update(a):update),id:a.id}:a))}
+ function beginApplication(stage){const latest=applications.at(-1);const same=latest&&['draft','documents'].includes(latest.stage)&&latest.goal===goal&&latest.amount===amount&&latest.term===term;const id=same?latest.id:nextApplicationId(applications);const next={...(same?latest:{}),id,goal,amount,term,stage};setApplications(previous=>same?previous.map(a=>a.id===id?next:a):[...previous.filter(a=>a.id!==id),next]);setActiveId(id);if(stage==='draft'){setPhase('saved')}else changeRoute('application',true,id);}
+ const sheet=route==='credit'?null:route;
+ const transitionRef=useRef(null);
+ const scrollPositions=useRef({});
+ const pendingConfig=useRef(false);
+ const routeRef=useRef(route);
+ const activeIdRef=useRef(activeId);
+ function changeRoute(next,push=true,id=activeId){const destination=next||'credit';const currentKey=location.pathname;if(push)scrollPositions.current[currentKey]=window.scrollY;const nextPath=destination==='application'?'/applications/'+id:paths[destination];if(push&&nextPath&&location.pathname!==nextPath)history.pushState({},'',nextPath);if(destination===routeRef.current&&(destination!=='application'||id===activeIdRef.current)){if(destination==='credit'&&!pendingConfig.current)window.scrollTo({top:0,behavior:'smooth'});return;}
+ transitionRef.current?.skipTransition?.();
+ const commit=()=>{flushSync(()=>{setActiveId(destination==='application'?id:idFromPath());setRoute(destination);setPhase('edit')});routeRef.current=destination;activeIdRef.current=destination==='application'?id:null;const top=pendingConfig.current?(document.getElementById('config')?.getBoundingClientRect().top||0)+window.scrollY-48:push?0:scrollPositions.current[location.pathname]||0;window.scrollTo({top:Math.max(0,top||0),behavior:'instant'});if(pendingConfig.current){document.querySelector('.goal-button.selected')?.focus({preventScroll:true});pendingConfig.current=false}else document.querySelector('main h1')?.focus({preventScroll:true});};
+ commit();
+ }
+ function toggleTheme(){const next=theme==='light'?'dark':'light';transitionRef.current?.skipTransition?.();const commit=()=>{document.documentElement.dataset.theme=next;flushSync(()=>setTheme(next))};if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.remove('native-route-transition');document.documentElement.classList.add('theme-transition');const t=document.startViewTransition(commit);transitionRef.current=t;t.finished.catch(()=>{}).finally(()=>{if(transitionRef.current===t)document.documentElement.classList.remove('theme-transition')});}else commit();}
+ function setSheet(next){changeRoute(next)}
+ useEffect(()=>{history.scrollRestoration='manual';if(location.pathname==='/')history.replaceState({},'','/credit');function back(){changeRoute(routeFromPath(),false,idFromPath())}addEventListener('popstate',back);return()=>removeEventListener('popstate',back)},[]);
+ useEffect(()=>{document.title=(route==='application'?'Заявка '+activeId:titles[route])+' — SigmaBank';routeRef.current=route},[route,activeId]);
+ useEffect(()=>{writeStored('sigma-config',{goal,amount,term})},[goal,amount,term]);
+ useEffect(()=>{writeStored('sigma-applications',applications)},[applications]);
+ useEffect(()=>{const pending=applications.filter(a=>a.stage==='processing');if(!pending.length)return;const delay=Math.max(0,Math.min(...pending.map(a=>a.submittedAt+3200-Date.now())));const timer=setTimeout(()=>setApplications(previous=>previous.map(a=>a.stage==='processing'&&Date.now()>=a.submittedAt+3200?{...a,stage:'offer'}:a)),delay);return()=>clearTimeout(timer)},[applications]);
+ useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem('sigma-prototype-theme',theme)}catch{}},[theme]);
+ function open(type){setPhase('edit');setSheet(type)}
+ function focusConfig(){if(route!=='credit'){pendingConfig.current=true;changeRoute('credit');return;}document.getElementById('config')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'center'});document.querySelector('.goal-button.selected')?.focus({preventScroll:true});}
+ function handleLink(e,target){if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault();changeRoute(target)}
+ return <div className="app">
+  <header className="site-header">
+   <a href="/credit" className="brand" aria-label="SigmaBank — подбор кредита" onClick={e=>handleLink(e,'credit')}><b>Σ</b><span>Sigma<span className="brand-light">Bank</span><small>ДЛЯ БИЗНЕСА</small></span></a>
+   <nav className="top-nav" aria-label="Основная навигация">{[['credit','Подобрать кредит',SlidersHorizontal],['applications','Мои заявки',Stack],['company','Компания',Buildings]].map(([key,label,Icon])=><a key={key} href={paths[key]} className={'top-nav-link '+((route===key||(key==='credit'&&route==='review')||(key==='applications'&&route==='application'))?'active':'')} aria-current={(route===key||(key==='credit'&&route==='review')||(key==='applications'&&route==='application'))?'page':undefined} onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();changeRoute(key)}}><Icon size={18}/><span>{label}</span>{key==='applications'&&applications.length>0&&<em>{applications.length}</em>}</a>)}</nav>
+   <div className="top-actions"><button className="theme-switch" onClick={toggleTheme} aria-label={theme==='light'?'Включить тёмную тему':'Включить светлую тему'}>{theme==='light'?<Moon size={19}/>:<Sun size={19}/>}</button><button className="profile" aria-label="Анна Кофейникова — компания" onClick={()=>open('company')}><span className="avatar">АК</span><span>Анна Кофейникова<small>Кофейня «Зерно»</small></span><CaretDown size={13}/></button></div>
+  </header>
+  <main className="site-main">
+   <div className="page-location"><span className="breadcrumb">Кредитный кабинет <span>/</span> {route==='application'?'Заявка '+activeId:titles[route]}</span><span className="connection"><i/> Личный кабинет</span></div>
+   <div key={route==='application'?route+activeId:route} className={'route-page route-'+route}>
+   {!sheet?<>
+   <section className="hero">
+    <div className="hero-copy"><div className="eyebrow"><span/> ФИНАНСИРОВАНИЕ БИЗНЕСА</div><h1 tabIndex={-1}>Кредит для бизнеса.<br/><span>Под ваши<br/>задачи.</span></h1><p>Выберите цель, сумму и срок.<br/>Затем проверьте документы и условия кредита.</p><button className="hero-link" onClick={focusConfig}>Подобрать решение <ArrowUpRight size={20}/></button></div>
+    <div className="hero-scene" aria-hidden="true"><Tilt className="sculpture"><img src="/assets/loop.png" alt=""/><span className="object-caption"><span>Σ</span> SIGMABANK</span></Tilt></div>
+   </section>
+   <div className="workspace-grid">
+    <section className="config-wrap" id="config" aria-labelledby="config-title"><div className="layer layer-back"/><div className="layer layer-mid"/>
+     <Tilt className="config-panel"><div className="panel-top"><span className="eyebrow">ВАШ СЛЕДУЮЩИЙ ШАГ</span><span className="step-pill">01 <span>/ 03</span></span></div><h2 id="config-title">На что нужен кредит?</h2><div className="goal-tabs" role="group" aria-label="Цель кредита">{goals.map((g,i)=><button key={g} className={`goal-button ${goal===i?'selected':''}`} onClick={()=>setGoal(i)} aria-pressed={goal===i}>{g}{goal===i&&<Check size={15} weight="bold"/>}</button>)}</div>
+     <div className="amount-area"><div><label htmlFor="amount">Нужная сумма</label><div className="amount-value">{money(amount)} <span>₽</span></div></div><div className="term-control"><label htmlFor="term">На какой срок</label><select id="term" value={term} onChange={e=>setTerm(+e.target.value)}><option value={6}>6 месяцев</option><option value={12}>12 месяцев</option><option value={24}>24 месяца</option><option value={36}>36 месяцев</option></select></div></div>
+     <input id="amount" aria-label="Нужная сумма" type="range" min="100000" max="500000000" step="50000" value={amount} onChange={e=>setAmount(+e.target.value)} style={{'--progress':`${(amount-100000)/499900000*100}%`}}/><div className="range-labels"><span>100 тыс. ₽</span><span>500 млн ₽</span></div>
+     <div className="config-bottom"><span><ShieldCheck size={18}/> Данные компании уже под рукой</span><button className="primary-button" onClick={()=>open('review')}>Продолжить <ArrowRight size={20}/></button></div>
+     </Tilt>
+    </section>
+    <Tilt className="company-card"><div className="company-top"><span>ВАША КОМПАНИЯ</span><button className="round-button" onClick={()=>open('company')} aria-label="Открыть данные компании"><ArrowUpRight size={19}/></button></div><div className="company-mark"><Buildings size={34} weight="light"/></div><h2>Зерно<span>Кофейня</span></h2><div className="company-meta"><span>3 года 5 месяцев<small>В бизнесе</small></span><span className="verified"><Check size={14}/> ЕГРИП<small>Источник сведений</small></span></div><div className="company-footer"><span>Сведения о компании</span><span>Σ</span></div></Tilt>
+   </div>
+   <section className="journey"><div className="journey-title"><span className="eyebrow">ОФОРМЛЕНИЕ ЗАЯВКИ</span><h2>Как подать<br/><span>заявку.</span></h2><p>Три этапа от параметров<br/>до отправки заявки.</p></div><div className="steps">{steps.map(([num,title,desc],i)=><div key={num} className={`step ${step===i?'expanded':''}`}><button aria-expanded={step===i} aria-controls={'step-'+i} onClick={()=>setStep(step===i?null:i)}><span className="step-number">{num}</span><span>{title}</span><Plus size={19}/></button><div className="step-reveal" aria-hidden={step!==i} id={'step-'+i}><div><p>{desc}</p></div></div></div>)}</div></section>
+   </>:<section className={'fullpage-layout '+(sheet==='company'?'company-layout':'')}>
+    <aside className="page-context"><button className="text-button page-back" onClick={()=>changeRoute(sheet==='application'?'applications':'credit')}><ArrowLeft size={16}/> {sheet==='application'?'Все заявки':'К подбору кредита'}</button><span className="eyebrow">SIGMABANK / КАБИНЕТ</span><h1 tabIndex={-1}>{sheet==='company'?<>Данные<br/><span>компании.</span></>:sheet==='applications'?<>Мои<br/><span>заявки.</span></>:<>Оформление<br/><span>заявки.</span></>}</h1><p>{sheet==='company'?'Сведения о компании в одном месте. Используем их, чтобы не просить вас заполнять одно и то же.':sheet==='applications'?'Здесь сохраняется каждый шаг: от первого черновика до решения и выдачи.':'Понятный путь к финансированию. Параметры и прогресс сохраняются, пока вы двигаетесь между страницами.'}</p><div className="context-summary"><Buildings size={23}/><span>Кофейня «Зерно»<small>Индивидуальный предприниматель</small></span></div><div className="context-art" aria-hidden="true"><img src="/assets/loop.png" alt=""/></div></aside>
+    <div className="route-content sheet">
+   {sheet==='notfound'?<div className="empty-state"><h2>Такой страницы нет.</h2><p>Проверьте адрес или вернитесь к подбору кредита.</p><button className="primary-button" onClick={()=>changeRoute('credit')}>К подбору кредита</button></div>:sheet==='application'&&!saved?<div className="empty-state"><Receipt size={54} weight="thin"/><h2 id="sheet-title">Заявка не найдена.</h2><p>Такого номера нет в этой вкладке. Проверьте адрес или откройте список ваших заявок.</p><button className="primary-button" onClick={()=>changeRoute('applications')}>Мои заявки <ArrowRight size={18}/></button></div>:sheet==='application'&&saved?<ApplicationFlow application={saved} update={setSaved} onList={()=>setSheet('applications')}/>:sheet==='company'?<><h2 id="sheet-title">Кофейня «Зерно»<br/><span>Сведения о компании</span></h2><dl>{[['Название','Кофейня «Зерно»'],['Форма','Индивидуальный предприниматель'],['В бизнесе','3 года 5 месяцев'],['Деятельность','56.30 — Подача напитков'],['Источник','ЕГРИП · тестовые данные']].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl><button className="primary-button" onClick={()=>{focusConfig()}}>К подбору кредита <ArrowRight size={20}/></button></>:sheet==='applications'?<><h2 id="sheet-title">Мои заявки</h2>{applications.length?<div className="application-list">{[...applications].reverse().map(item=><div className="saved-application" key={item.id}><div className="application-row-meta"><span>{item.id}</span><span className="status">{stageNames[item.stage]}</span></div><h3>{goals[item.goal]}</h3><strong>{money(item.amount)} ₽</strong><p>{item.term} мес. · Прогресс сохранён в этой вкладке</p><button className="primary-button" onClick={()=>changeRoute('application',true,item.id)}>{item.stage==='processing'?'Следить за статусом':item.stage==='issued'?'Посмотреть итог':'Продолжить'} <ArrowRight size={20}/></button></div>)}</div>:<div className="empty-state"><Receipt size={64} weight="thin"/><h3>Заявок пока нет</h3><p>Выберите цель и сумму — первый шаг займёт меньше минуты.</p><button className="primary-button" onClick={()=>{focusConfig()}}>Подобрать кредит <ArrowRight size={20}/></button></div>}</>:phase==='saved'?<div className="success-state"><div className="success-icon"><Check size={40}/></div><h2 id="sheet-title">Черновик сохранён</h2><p>Черновик появился в «Моих заявках».<br/>Вернитесь к нему через «Мои заявки» — продолжите с того же этапа.</p><button className="primary-button" onClick={()=>setSheet('applications')}>Посмотреть черновик <ArrowRight size={20}/></button></div>:<><h2 id="sheet-title">Давайте сверимся<br/><span>с вашими планами.</span></h2><dl>{[['Цель',goals[goal]],['Сумма',money(amount)+' ₽'],['Срок',term+' мес.'],['Компания','Кофейня «Зерно»']].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl><p className="review-note">Проверьте параметры. Далее — документы, рассмотрение и предложение. Можно продолжить сейчас или сохранить черновик.</p><button className="primary-button" onClick={()=>{beginApplication('documents')}}>Перейти к документам <ArrowRight size={20}/></button><button className="text-button" onClick={()=>{beginApplication('draft')}}>Сохранить черновик <Check size={16}/></button><button className="text-button" onClick={()=>{focusConfig()}}><ArrowLeft size={16}/> Изменить параметры</button></>}
+    </div>
+   </section>}
+   </div>
+   <footer><span>SigmaBank <span>© 2026</span></span><span>Тестовая версия. Заявки в банк не отправляются.</span><a href="/applications" onClick={e=>handleLink(e,'applications')}>Мои заявки <ArrowUpRight size={15}/></a></footer>
+  </main>
+ </div>
+}

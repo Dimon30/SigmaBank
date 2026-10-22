@@ -6,6 +6,7 @@ import { Typography } from '@alfalab/core-components-typography';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
+import { API_AVAILABLE } from '../api/http';
 import { unwrap } from '../api/client';
 import { SystemStatus } from '../SystemStatus';
 import type { DemoAccount, Role } from '../api/types';
@@ -35,6 +36,7 @@ export function LoginScreen({
 
   const demo = useQuery({
     queryKey: ['demo-accounts'],
+    enabled: API_AVAILABLE,
     queryFn: () => unwrap(api.GET('/api/v1/auth/demo-accounts')),
   });
 
@@ -54,6 +56,7 @@ export function LoginScreen({
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (!API_AVAILABLE) return;
     void run('form', () => login(form.login.trim(), form.password));
   };
 
@@ -95,7 +98,7 @@ export function LoginScreen({
               {error}
             </Plate>
           )}
-          <Button type='submit' view='accent' block loading={busy === 'form'} disabled={!form.login || !form.password}>
+          <Button type='submit' view='accent' block loading={busy === 'form'} disabled={!API_AVAILABLE || !form.login || !form.password}>
             Войти
           </Button>
           {register}
