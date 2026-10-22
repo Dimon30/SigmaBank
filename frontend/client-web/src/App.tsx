@@ -1,6 +1,9 @@
 import { Typography } from '@alfalab/core-components-typography';
-import { Link, Navigate, Outlet, Route, Routes } from 'react-router';
-import { AppHeader, LoginScreen, RequireAuth, useAuth, useEventStream } from '@smartcredit/shared';
+import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { CabinetHeader } from './components/CabinetHeader';
+import { ThemeButton } from './components/Theme';
+import { LoginScreen, RequireAuth, useAuth, useEventStream } from '@smartcredit/shared';
 import { ApplicationPage } from './pages/ApplicationPage';
 import { ApplicationsPage } from './pages/ApplicationsPage';
 import { CompanyPage } from './pages/CompanyPage';
@@ -8,26 +11,38 @@ import { CreditPage } from './pages/CreditPage';
 import { HomePage } from './pages/HomePage';
 import { RegisterPage } from './pages/RegisterPage';
 
-const NAV = [
-  { to: '/', title: 'Главная' },
-  { to: '/credit', title: 'Получить кредит' },
-  { to: '/applications', title: 'Мои заявки' },
-  { to: '/company', title: 'Компания' },
-];
-
 function Shell() {
   const { token } = useAuth();
+  const location = useLocation();
+  const positions = useRef(new Map<string, number>());
+  useLayoutEffect(() => {
+    const key = location.key;
+    window.scrollTo({ top: positions.current.get(key) ?? 0, behavior: 'instant' });
+    const heading = document.querySelector<HTMLElement>('main h1');
+    if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
+    const save = () => positions.current.set(key, window.scrollY);
+    addEventListener('scroll', save, { passive: true });
+    return () => removeEventListener('scroll', save);
+  }, [location.key]);
   const live = useEventStream(token);
   return (
     <>
-      <AppHeader product='Кредитный кабинет' nav={NAV} live={live} />
-      <Outlet />
+      <CabinetHeader live={live} />
+      <div className='sigma-route' key={location.pathname}><Outlet /></div>
+      <footer className='sigma-footer'><Link to='/'>SigmaBank © 2026</Link><span>Кредитный кабинет для бизнеса</span><Link to='/applications'>Мои заявки ↗</Link></footer>
     </>
   );
 }
 
 export function App() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const title = pathname === '/login' ? 'Вход в кабинет' : pathname === '/register' ? 'Подключение компании' : pathname === '/credit' ? 'Подобрать кредит' : pathname === '/company' ? 'Компания' : pathname.startsWith('/applications/') ? 'Заявка' : pathname === '/applications' ? 'Мои заявки' : 'Кредитный кабинет';
+    document.title = title + ' — SigmaBank';
+  }, [pathname]);
   return (
+    <>
+    <div className='sigma-public-theme'><ThemeButton /></div>
     <Routes>
       <Route
         path='/login'
@@ -37,7 +52,7 @@ export function App() {
             title='Вход в кредитный кабинет'
             subtitle='Подберите кредит под задачу бизнеса, подайте заявку и следите за решением — всё в одном месте.'
             roles={['CLIENT']}
-            demoTitle='Демо-клиенты: по одному на каждый сценарий'
+            demoTitle='Выберите компанию для проверки'
             register={
               <Typography.Text view='primary-small' color='secondary' tag='p'>
                 Нет учётной записи? <Link to='/register'>Подключить компанию</Link>
@@ -62,5 +77,6 @@ export function App() {
       </Route>
       <Route path='*' element={<Navigate to='/' replace />} />
     </Routes>
+    </>
   );
 }

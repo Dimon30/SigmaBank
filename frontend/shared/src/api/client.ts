@@ -1,12 +1,12 @@
 import createClient, { type Middleware } from 'openapi-fetch';
-import { ApiError } from './http';
+import { ApiError, API_ORIGIN } from './http';
 import type { paths } from './schema';
 
 export type ApiClient = ReturnType<typeof createClient<paths>>;
 
 /** Типизированный клиент API по OpenAPI-контракту сервера; токен и реакция на 401 — от приложения. */
 export function createApiClient(getToken: () => string | null, onUnauthorized: () => void): ApiClient {
-  const client = createClient<paths>({ baseUrl: '' });
+  const client = createClient<paths>({ baseUrl: API_ORIGIN });
   const auth: Middleware = {
     onRequest({ request }) {
       const token = getToken();

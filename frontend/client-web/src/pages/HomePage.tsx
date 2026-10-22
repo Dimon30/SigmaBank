@@ -16,7 +16,10 @@ export function HomePage() {
   return (
     <Page title={`Здравствуйте${firstName ? `, ${firstName}` : ''}!`} subtitle={company.data?.displayName}>
       <div className='sc-grid sc-grid--2'>
-        <Card title='Нужны деньги для бизнеса?' className='sc-hero'>
+        <Card className='sc-hero'>
+          <div className='sigma-eyebrow'>ФИНАНСИРОВАНИЕ БИЗНЕСА</div>
+          <h2 className='sigma-hero-title'>Кредит для бизнеса.<br/><span>Под ваши задачи.</span></h2>
+          <img className='sigma-hero-art' src={`${import.meta.env.BASE_URL}assets/loop.png`} alt='' aria-hidden='true' />
           <Typography.Text view='primary-medium' tag='p'>
             Расскажите, на что нужны деньги — подберём подходящий кредит, посчитаем платёж и объясним условия
             простыми словами. Сведения о компании подтянем из реестров сами.

@@ -19,7 +19,9 @@ export function setTokenProvider(provider: TokenProvider): void {
   tokenProvider = provider;
 }
 
-export const API_BASE = '/api/v1';
+export const API_ORIGIN = (import.meta.env.VITE_API_ORIGIN || '').replace(/\/+$/, '');
+export const API_BASE = `${API_ORIGIN}/api/v1`;
+export const API_AVAILABLE = import.meta.env.VITE_PAGES !== 'true' || Boolean(API_ORIGIN);
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
