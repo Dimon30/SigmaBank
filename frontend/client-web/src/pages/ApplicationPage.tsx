@@ -8,7 +8,6 @@ import { Typography } from '@alfalab/core-components-typography';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
-  AiNote,
   ApiError,
   Card,
   COLLATERAL_TITLES,
@@ -27,12 +26,13 @@ import {
   type FieldProblem,
   type PurposeCode,
 } from '@smartcredit/shared';
-import { useApplication, useCancel, useExplanation, useCompany, useProducts, usePurposes, useSaveDraft, useSubmit, type DraftPatch } from '../api';
+import { useApplication, useCancel, useCompany, useProducts, usePurposes, useSaveDraft, useSubmit, type DraftPatch } from '../api';
 import { ContractCard, SignCard } from '../components/Contract';
 import { DocumentList, DocumentUpload } from '../components/Documents';
 import { InfoRequestCard, OfferCard, RejectionCard } from '../components/Decision';
 import { MoneyField } from '../components/MoneyField';
-import { ProgressTracker, Timeline } from '../components/Progress';
+import { Timeline } from '../components/Progress';
+import { ApplicationStage } from '../components/ApplicationStage';
 
 export function ApplicationPage() {
   const { id = '' } = useParams();
@@ -224,7 +224,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
           ))}
         </ol>
 
-        <div className='sc-stack'>
+        <div className='sc-stack' key={step}>
           {saveError && (
             <Plate view='negative' title='Черновик не сохранился'>
               {saveError}
@@ -511,22 +511,7 @@ function StatusView({ app }: { app: ApplicationView }) {
   return (
     <Page title={`Заявка ${app.number}`} subtitle={app.product?.name} actions={<StatusBadge status={app.status} title={app.stage.title} />}>
       <div className='sc-stack'>
-        <Card className={app.stage.actionRequired ? 'sc-stage sc-stage--action' : 'sc-stage'}>
-          <Typography.Title tag='h2' view='small' font='system' weight='bold'>
-            {app.stage.title}
-          </Typography.Title>
-          <Typography.Text view='primary-medium' tag='p'>
-            {app.stage.description}
-          </Typography.Text>
-          {app.stage.nextStep && (
-            <Typography.Text view='primary-medium' weight='medium' tag='p'>
-              Что дальше: {app.stage.nextStep}
-            </Typography.Text>
-          )}
-          <ProgressTracker steps={app.progress} />
-        </Card>
-
-        <ExplainCard app={app} />
+        <ApplicationStage app={app} />
         <InfoRequestCard app={app} />
         {app.status !== 'INFO_REQUESTED' && app.documents.length > 0 && (
           <Card title='Документы'>
@@ -570,33 +555,5 @@ function StatusView({ app }: { app: ApplicationView }) {
         </div>
       </div>
     </Page>
-  );
-}
-
-/** «Объясните простыми словами»: статус, решение и следующий шаг — ИИ или шаблон, всегда с пометкой. */
-function ExplainCard({ app }: { app: ApplicationView }) {
-  const explain = useExplanation(app.id);
-  // Объяснение устаревает при каждом изменении заявки
-  useEffect(() => explain.reset(), [app.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <Card className='sc-explain'>
-      <div className='sc-row'>
-        <Typography.Text view='primary-medium' weight='medium'>
-          Непонятно, что происходит?
-        </Typography.Text>
-        <Button view='secondary' size={32} loading={explain.isPending} onClick={() => explain.mutate()}>
-          {explain.data ? 'Объяснить заново' : 'Объяснить простыми словами'}
-        </Button>
-      </div>
-      {explain.data && (
-        <>
-          <Typography.Text view='primary-medium' tag='p'>
-            {explain.data.text}
-          </Typography.Text>
-          <AiNote source={explain.data.source} model={explain.data.model} role='client' />
-        </>
-      )}
-      {explain.error && <ErrorPlate error={explain.error} />}
-    </Card>
   );
 }

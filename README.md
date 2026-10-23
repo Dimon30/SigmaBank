@@ -117,7 +117,7 @@ LLM_BASE_URL=http://host.docker.internal:11434 LLM_MODEL=<модель из olla
 | `MOCKS_LATENCY_MS` | `400` | Искусственная задержка ответов симулятора |
 | `LLM_MODEL` | `qwen3:4b-instruct-2507-q4_K_M` | Модель Ollama для ИИ-помощника; в профиле `ai` скачивается при первом запуске |
 | `LLM_BASE_URL` | `http://llm:11434` | Адрес Ollama; для уже установленного на компьютере — `http://host.docker.internal:11434` |
-| `LOG_FORMAT` | `logstash` | Формат структурных логов: `logstash`, `ecs`, `gelf` |
+| `SC_LOG_FORMAT` | `logstash` | Формат структурных логов: `logstash`, `ecs`, `gelf` |
 
 ## Компоненты
 

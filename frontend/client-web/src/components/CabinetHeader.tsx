@@ -12,7 +12,7 @@ export function CabinetHeader({ live }: { live: boolean }) {
       {[['/credit', 'Подобрать кредит'], ['/applications', 'Мои заявки'], ['/company', 'Компания']].map(([to, title]) => <NavLink key={to} to={to} className={({ isActive }) => 'sigma-nav-link' + (isActive ? ' active' : '')}>{title}</NavLink>)}
     </nav>
     <div className='sigma-actions'><span className={'sc-live '+(live ? 'sc-live--on' : '')} title={live ? 'Обновления подключены' : 'Подключение обновлений'} aria-label={live ? 'Обновления подключены' : 'Подключение обновлений'} />
-      <ThemeButton /><Link to='/company' className='sigma-profile'><span className='sigma-avatar'>{user?.fullName.split(' ').slice(0, 2).map(s => s[0]).join('')}</span><span>{user?.fullName}<small>{user?.companyName}</small></span></Link>
+      <ThemeButton /><Link to='/' className='sigma-profile' aria-label={'Главная кабинета: ' + (user?.companyName ?? user?.fullName ?? '')}><span className='sigma-avatar'>{user?.fullName.split(' ').slice(0, 2).map(s => s[0]).join('')}</span><span>{user?.fullName}<small>{user?.companyName}</small></span></Link>
       <button type='button' className='sigma-logout' onClick={() => { logout(); queryClient.clear(); }}>Выйти</button>
     </div>
   </header>;

@@ -36,6 +36,10 @@ export function Feed() {
             className={`sc-feed__card sc-feed__card--${card.kind.toLowerCase()} ${card.read ? '' : 'sc-feed__card--unread'}`}
             onClick={() => open(card)}
             role={card.link ? 'link' : undefined}
+            tabIndex={card.link ? 0 : undefined}
+            onKeyDown={(event) => {
+              if (card.link && event.key === 'Enter') { event.preventDefault(); open(card); }
+            }}
           >
             <div className='sc-feed__meta'>
               <span className={`sc-feed__kind sc-feed__kind--${card.kind.toLowerCase()}`}>{KIND_TITLES[card.kind]}</span>

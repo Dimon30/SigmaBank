@@ -14,64 +14,69 @@ export function HomePage() {
   const active = (applications.data ?? []).filter((a) => !['DECLINED', 'CANCELLED'].includes(a.status)).slice(0, 3);
 
   return (
-    <Page title={`Здравствуйте${firstName ? `, ${firstName}` : ''}!`} subtitle={company.data?.displayName}>
-      <div className='sc-grid sc-grid--2'>
-        <Card className='sc-hero'>
-          <div className='sigma-eyebrow'>ФИНАНСИРОВАНИЕ БИЗНЕСА</div>
-          <h2 className='sigma-hero-title'>Кредит для бизнеса.<br/><span>Под ваши задачи.</span></h2>
-          <img className='sigma-hero-art' src={`${import.meta.env.BASE_URL}assets/loop.png`} alt='' aria-hidden='true' />
-          <Typography.Text view='primary-medium' tag='p'>
-            Расскажите, на что нужны деньги — подберём подходящий кредит, посчитаем платёж и объясним условия
-            простыми словами. Сведения о компании подтянем из реестров сами.
-          </Typography.Text>
-          <div className='sc-row'>
-            <Button view='accent' onClick={() => navigate('/credit')}>
-              Подобрать кредит
-            </Button>
-          </div>
-        </Card>
-
-        <Card title='Компания' aside={<Link to='/company'>Подробнее</Link>}>
-          {company.isLoading && <Loading />}
-          {company.error && <ErrorPlate error={company.error} />}
-          {company.data && (
-            <div className='sc-facts'>
-              <Fact label='ИНН'>{company.data.inn}</Fact>
-              <Fact label='В бизнесе'>{formatAge(company.data.businessAgeMonths)}</Fact>
-              <Fact label='Основной вид деятельности'>
-                {company.data.mainActivity ? `${company.data.mainActivity.code} — ${company.data.mainActivity.name}` : '—'}
-              </Fact>
-              <Fact label='Источник'>{company.data.source.register} (по формату ФНС)</Fact>
-            </div>
-          )}
-        </Card>
-      </div>
-
-      <div className='sc-home sc-section'>
-        <Feed />
-        <Card title='Мои заявки' aside={<Link to='/applications'>Все заявки</Link>}>
-          {applications.isLoading && <Loading />}
-          {applications.error && <ErrorPlate error={applications.error} />}
-          {applications.data && active.length === 0 && (
-            <Typography.Text view='primary-medium' color='secondary'>
-              Заявок пока нет. Подберите кредит — заявка сохранится как черновик, и к ней можно вернуться в любой момент.
-            </Typography.Text>
-          )}
-          {active.map((a) => (
-            <button key={a.id} className='sc-app-row' onClick={() => navigate(`/applications/${a.id}`)}>
-              <div className='sc-app-row__main'>
-                <span className='sc-app-row__title'>
-                  {a.productName ?? 'Продукт не выбран'} · {formatMoney(a.amount)}
-                </span>
-                <span className='sc-muted'>
-                  {a.number} · {a.stage.nextStep ?? a.stage.description}
-                </span>
+    <div className='sigma-home-page'>
+      <Page title={`Здравствуйте${firstName ? `, ${firstName}` : ''}!`} subtitle={company.data?.displayName}>
+        <div className='sigma-home-stack'>
+          <Card className='sc-hero sigma-home-hero'>
+            <div className='sigma-home-hero-copy'>
+              <div className='sigma-eyebrow'>ФИНАНСИРОВАНИЕ БИЗНЕСА</div>
+              <h2 className='sigma-hero-title'>Кредит для бизнеса.<br/><span>Под ваши задачи.</span></h2>
+              <Typography.Text view='primary-medium' tag='p'>
+                Расскажите, на что нужны деньги — подберём подходящий кредит, посчитаем платёж и объясним условия
+                простыми словами. Сведения о компании подтянем из реестров сами.
+              </Typography.Text>
+              <div className='sc-row'>
+                <Button view='accent' onClick={() => navigate('/credit')}>
+                  Подобрать кредит
+                </Button>
               </div>
-              <StatusBadge status={a.status} title={a.stage.title} />
-            </button>
-          ))}
-        </Card>
-      </div>
-    </Page>
+            </div>
+            <div className='sigma-home-hero-visual' aria-hidden='true'>
+              <img className='sigma-hero-art' src={`${import.meta.env.BASE_URL}assets/loop.png`} alt='' />
+            </div>
+          </Card>
+
+          <Card title='Мои заявки' aside={<Link to='/applications'>Все заявки</Link>}>
+            {applications.isLoading && <Loading />}
+            {applications.error && <ErrorPlate error={applications.error} />}
+            {applications.data && active.length === 0 && (
+              <Typography.Text view='primary-medium' color='secondary'>
+                Заявок пока нет. Подберите кредит — заявка сохранится как черновик, и к ней можно вернуться в любой момент.
+              </Typography.Text>
+            )}
+            {active.map((a) => (
+              <button key={a.id} className='sc-app-row' onClick={() => navigate(`/applications/${a.id}`)}>
+                <div className='sc-app-row__main'>
+                  <span className='sc-app-row__title'>
+                    {a.productName ?? 'Продукт не выбран'} · {formatMoney(a.amount)}
+                  </span>
+                  <span className='sc-muted'>
+                    {a.number} · {a.stage.nextStep ?? a.stage.description}
+                  </span>
+                </div>
+                <StatusBadge status={a.status} title={a.stage.title} />
+              </button>
+            ))}
+          </Card>
+
+          <Card title='Компания' className='sigma-home-company' aside={<Link to='/company'>Подробнее</Link>}>
+            {company.isLoading && <Loading />}
+            {company.error && <ErrorPlate error={company.error} />}
+            {company.data && (
+              <div className='sc-facts'>
+                <Fact label='ИНН'>{company.data.inn}</Fact>
+                <Fact label='В бизнесе'>{formatAge(company.data.businessAgeMonths)}</Fact>
+                <Fact label='Основной вид деятельности'>
+                  {company.data.mainActivity ? `${company.data.mainActivity.code} — ${company.data.mainActivity.name}` : '—'}
+                </Fact>
+                <Fact label='Источник'>{company.data.source.register} (по формату ФНС)</Fact>
+              </div>
+            )}
+          </Card>
+
+          <Feed />
+        </div>
+      </Page>
+    </div>
   );
 }

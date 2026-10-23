@@ -8,6 +8,8 @@ import './client.css';
 import { App } from './App';
 import { ThemeProvider } from './components/Theme';
 import './design.css';
+import './refinements.css';
+import './patterns.css';
 
 const Router = import.meta.env.VITE_PAGES === 'true' ? HashRouter : BrowserRouter;
 

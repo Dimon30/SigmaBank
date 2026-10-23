@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 # Один этап установки зависимостей на оба приложения (pnpm workspace, lock-файл обязателен).
 
-FROM node:24-alpine AS deps
+FROM node:24-bookworm-slim AS deps
 RUN corepack enable
 WORKDIR /repo
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml .npmrc tsconfig.base.json ./

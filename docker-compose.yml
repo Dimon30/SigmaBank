@@ -37,7 +37,7 @@ services:
     restart: unless-stopped
     environment:
       MOCKS_LATENCY_MS: ${MOCKS_LATENCY_MS:-400}
-      LOG_FORMAT: ${LOG_FORMAT:-logstash}
+      LOG_FORMAT: ${SC_LOG_FORMAT:-logstash}
     ports:
       - "${MOCKS_PORT:-8090}:8090"
     logging: *default-logging
@@ -62,7 +62,7 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-http://llm:11434}
       LLM_MODEL: ${LLM_MODEL:-qwen3:4b-instruct-2507-q4_K_M}
       DEMO_MODE: ${DEMO_MODE:-true}
-      LOG_FORMAT: ${LOG_FORMAT:-logstash}
+      LOG_FORMAT: ${SC_LOG_FORMAT:-logstash}
       DOCUMENTS_DIR: /data/documents
     # Доступ к Ollama на хост-машине (LLM_BASE_URL=http://host.docker.internal:11434), в том числе на Linux
     extra_hosts:

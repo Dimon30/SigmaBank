@@ -247,12 +247,15 @@
   box-shadow: inset 4px 0 0 var(--sc-accent);
 }
 .sc-progress {
+  --progress-dot-size: 32px;
+  --progress-column-gap: 8px;
+  --progress-line-gap: 6px;
   list-style: none;
   margin: 8px 0 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--progress-column-gap);
 }
 .sc-progress__step {
   display: flex;
@@ -267,17 +270,18 @@
 .sc-progress__step:not(:last-child)::after {
   content: '';
   position: absolute;
-  top: 14px;
-  left: calc(50% + 18px);
-  right: calc(-50% + 18px);
+  top: calc(var(--progress-dot-size) / 2 - 1px);
+  left: calc(50% + var(--progress-dot-size) / 2 + var(--progress-line-gap));
+  right: calc(-50% - var(--progress-column-gap) + var(--progress-dot-size) / 2 + var(--progress-line-gap));
   height: 2px;
   background: var(--sc-border);
 }
 .sc-progress__dot {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: var(--progress-dot-size);
+  height: var(--progress-dot-size);
+  flex-shrink: 0;
   border-radius: 50%;
   background: var(--sc-bg);
   font-weight: 600;
@@ -336,7 +340,7 @@
     overflow-x: auto;
   }
   .sc-progress {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .sc-progress__step::after {
     display: none;
