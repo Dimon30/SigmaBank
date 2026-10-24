@@ -10,6 +10,8 @@ const config: Config = {
   favicon: 'img/favicon.svg',
   url: process.env.DOCS_URL ?? 'http://localhost:3002',
   baseUrl: process.env.DOCS_BASE_URL ?? '/',
+  // .repo-static/ заполняет scripts/sync-docs.mjs: картинки и файлы, на которые README ссылается из HTML-тегов
+  staticDirectories: ['static', '.repo-static'],
 
   onBrokenLinks: 'throw',
   onBrokenAnchors: 'throw',

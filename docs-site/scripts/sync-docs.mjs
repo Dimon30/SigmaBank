@@ -1,6 +1,7 @@
 // Собирает содержимое сайта из репозитория: README.md, docs/ и THIRD_PARTY_NOTICES.md → content/.
 // Источник правды остаётся в репозитории; content/ генерируется перед каждым запуском и в git не хранится.
 // Ссылки переписываются: между документами — на страницы сайта, на остальные файлы — на GitHub.
+// Картинки и файлы из HTML-тегов копируются в .repo-static/ (статика сайта), блоки GitHub «> [!NOTE]» — в блоки Docusaurus.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,8 +9,11 @@ import { fileURLToPath } from 'node:url';
 const SITE = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const ROOT = path.dirname(SITE);
 const CONTENT = path.join(SITE, 'content');
+const STATIC = path.join(SITE, '.repo-static');
+const BASE_URL = process.env.DOCS_BASE_URL ?? '/';
 const GITHUB = 'https://github.com/Dimon30/SigmaBank';
 const BRANCH = 'dev';
+const ALERTS = { NOTE: 'note', TIP: 'tip', IMPORTANT: 'info', WARNING: 'warning', CAUTION: 'danger' };
 
 const LABELS = {
   'intro.md': 'О проекте',
@@ -54,17 +58,52 @@ function rewriteLink(target, source) {
   return `${GITHUB}/${isDir ? 'tree' : 'blob'}/${BRANCH}/${clean.split('/').map(encodeURIComponent).join('/')}${anchor}`;
 }
 
-/** Переписывает ссылки вне блоков кода. */
+/**
+ * Ссылка из HTML-тега: файлы из docs/ становятся статикой сайта, остальные файлы репозитория — ссылками на GitHub.
+ * В href статика идёт через pathname:// — иначе проверка ссылок Docusaurus ищет такой маршрут и не находит.
+ */
+function rewriteHtmlLink(attr, target, source) {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith('#')) return target;
+  const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(source), decodeURI(target)));
+  if (!fs.existsSync(path.join(ROOT, resolved))) throw new Error(`Ссылка на несуществующий файл: ${target} в ${source}`);
+  if (!resolved.startsWith('docs/') || resolved.endsWith('.md')) return rewriteLink(target, source);
+  const out = path.join(STATIC, 'files', resolved.slice('docs/'.length));
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, resolved), out);
+  const url = `${BASE_URL}files/${resolved.slice('docs/'.length)}`;
+  return attr === 'href' ? `pathname://${url}` : url;
+}
+
+/** Переписывает ссылки вне блоков кода и превращает блоки GitHub «> [!NOTE]» в блоки Docusaurus. */
 function rewriteLinks(text, source) {
   let fence = false;
-  return text
-    .split('\n')
-    .map((line) => {
-      if (/^\s*(```|~~~)/.test(line)) fence = !fence;
-      if (fence) return line;
-      return line.replace(/\]\(([^)\s]+)\)/g, (_, target) => `](${rewriteLink(target, source)})`);
-    })
-    .join('\n');
+  let alert = null;
+  const out = [];
+  for (const line of text.split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+    if (fence) {
+      out.push(line);
+      continue;
+    }
+    const start = /^>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$/.exec(line);
+    if (start) {
+      alert = ALERTS[start[1]];
+      out.push(`:::${alert}`, '');
+      continue;
+    }
+    if (alert && !line.startsWith('>')) {
+      out.push('', ':::');
+      alert = null;
+    }
+    const body = alert ? line.replace(/^>\s?/, '') : line;
+    out.push(
+      body
+        .replace(/\]\(([^)\s]+)\)/g, (_, target) => `](${rewriteLink(target, source)})`)
+        .replace(/\b(src|href)="([^"]+)"/g, (_, attr, target) => `${attr}="${rewriteHtmlLink(attr, target, source)}"`),
+    );
+  }
+  if (alert) out.push('', ':::');
+  return out.join('\n');
 }
 
 function frontMatter(fields) {
@@ -97,6 +136,8 @@ function walk(dir) {
 }
 
 fs.rmSync(CONTENT, { recursive: true, force: true });
+fs.rmSync(STATIC, { recursive: true, force: true });
+fs.mkdirSync(STATIC, { recursive: true });
 const sources = ['README.md', 'THIRD_PARTY_NOTICES.md', ...walk('docs')];
 for (const source of sources) {
   if (source.endsWith('.md')) writeDoc(source);

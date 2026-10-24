@@ -25,6 +25,7 @@ docs-site/node_modules/
 docs-site/build/
 docs-site/.docusaurus/
 docs-site/content/
+docs-site/.repo-static/
 
 # Тесты и отчёты
 **/test-results/
