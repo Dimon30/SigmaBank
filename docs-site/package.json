@@ -1,0 +1,32 @@
+{
+  "name": "sigmabank-docs",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Сайт документации SigmaBank на Docusaurus: README и docs/ репозитория",
+  "packageManager": "pnpm@10.34.7",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "sync": "node scripts/sync-docs.mjs",
+    "start": "node scripts/sync-docs.mjs && docusaurus start --port 3002 --no-open",
+    "build": "node scripts/sync-docs.mjs && docusaurus build",
+    "serve": "docusaurus serve --port 3002 --no-open",
+    "clear": "docusaurus clear"
+  },
+  "dependencies": {
+    "@docusaurus/core": "3.10.2",
+    "@docusaurus/preset-classic": "3.10.2",
+    "@docusaurus/theme-mermaid": "3.10.2",
+    "@mdx-js/react": "3.1.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@docusaurus/types": "3.10.2"
+  },
+  "browserslist": {
+    "production": [">0.5%", "not dead", "not op_mini all"],
+    "development": ["last 1 chrome version", "last 1 firefox version", "last 1 safari version"]
+  }
+}

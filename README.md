@@ -130,8 +130,9 @@ LLM_BASE_URL=http://host.docker.internal:11434 LLM_MODEL=<модель из olla
 | `backend/fns-common` | Kotlin | Форматы ФНС: реквизиты, ОКВЭД, выписки ЕГРЮЛ/ЕГРИП и официальные XSD |
 | `backend/integration-mocks` | Kotlin, Spring Boot 4.1 | Симулятор внешних систем по официальным форматам ([docs/sources.md](docs/sources.md)) |
 | `llm` (опционально) | Ollama + Qwen3-4B-Instruct-2507 (Apache-2.0) | ИИ-помощник клиента и саммари для аналитика |
+| `docs-site` | Docusaurus 3.10 (MIT), Mermaid | Сайт документации из README и `docs/` (`make docs`) |
 
-Версии зафиксированы: Gradle version catalog и lock-файлы (`backend/**/gradle.lockfile`), `frontend/pnpm-lock.yaml`, точные теги Docker-образов и модели. Сторонние компоненты и лицензии — [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Версии зафиксированы: Gradle version catalog и lock-файлы (`backend/**/gradle.lockfile`), `frontend/pnpm-lock.yaml`, `docs-site/pnpm-lock.yaml`, точные теги Docker-образов и модели. Сторонние компоненты и лицензии — [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Пошаговый сценарий проверки
 
@@ -172,6 +173,8 @@ LLM_BASE_URL=http://host.docker.internal:11434 LLM_MODEL=<модель из olla
 
 ## Документация
 
+Документацию удобно читать как сайт: `make docs` → http://localhost:3002 (нужен Node.js 20+). Сайт на [Docusaurus](https://docusaurus.io) собирается из этого README и папки `docs/`: навигация по разделам, схемы, светлая и тёмная тема. Править нужно сами файлы, сайт отдельно не редактируется. Статическая сборка — `make docs-build` (в `docs-site/build`).
+
 | Документ | Содержание |
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | Архитектурная схема, контейнеры, модули, конвейер, безопасность |
@@ -184,6 +187,7 @@ LLM_BASE_URL=http://host.docker.internal:11434 LLM_MODEL=<модель из olla
 | [docs/research.md](docs/research.md) | Исследование: JTBD, боли, приоритизация |
 | [docs/assumptions.md](docs/assumptions.md) | Допущения и упрощения |
 | [docs/roadmap.md](docs/roadmap.md) | Потенциал развития |
+| [docs/github-pages.md](docs/github-pages.md) | Публикация клиентского кабинета на GitHub Pages |
 | [docs/adr/](docs/adr/) | Архитектурные решения |
 
 ## Тесты
@@ -193,10 +197,11 @@ make test-backend    # тесты сервера (JUnit 6 + Testcontainers, ну
 make test-frontend   # проверка типов фронтенда
 make collection      # все запросы коллекции docs/api по запущенному стенду
 make e2e             # сквозной тест в браузере: заявка → решение аналитика → подпись и выдача
+make docs-build      # сборка сайта документации: битая ссылка или якорь — ошибка
 ```
 
 `make e2e` использует установленный Google Chrome (Playwright, `channel: 'chrome'`) — браузеры Playwright не скачиваются.
 
-CI (GitHub Actions) на каждый push: тесты сервера (с Tesseract для теста распознавания сканов), сборка и проверка типов фронтенда, проверка лицензий зависимостей сервера и фронтенда, сборка образов, smoke-проверка стенда, демо-сценарии через API, прогон коллекции запросов и сквозной тест в Chrome раннера.
+CI (GitHub Actions) на каждый push: тесты сервера (с Tesseract для теста распознавания сканов), сборка и проверка типов фронтенда, сборка сайта документации, проверка лицензий зависимостей сервера, фронтенда и сайта документации, сборка образов, smoke-проверка стенда, демо-сценарии через API, прогон коллекции запросов и сквозной тест в Chrome раннера.
 
 Пуши в `main` также публикуют клиентский кабинет на GitHub Pages. Настройка Pages и адреса внешнего API описана в [инструкции](docs/github-pages.md).

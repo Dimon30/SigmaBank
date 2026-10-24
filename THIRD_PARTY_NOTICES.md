@@ -84,6 +84,15 @@
 |---|---|---|---|
 | Playwright (`@playwright/test`) | 1.63.0 | Apache-2.0 | Сквозной тест в браузере (`e2e/`). Браузеры Playwright не скачиваются: тест управляет уже установленным Google Chrome (`channel: 'chrome'`), сам Chrome в решение не входит |
 
+## Сайт документации
+
+| Компонент | Версия | Лицензия | Как используется |
+|---|---|---|---|
+| Docusaurus (`@docusaurus/core`, `preset-classic`, `theme-mermaid`) | 3.10.2 | MIT | Сайт документации (`docs-site/`) из README и `docs/`. Поиск Algolia не подключён: он требует регистрации |
+| Mermaid | 12.2.0 | MIT | Схемы в документах (подключается через `@docusaurus/theme-mermaid`) |
+
+Сайт — инструмент для чтения документации, в стенд и образы он не входит. Полный список зависимостей и их лицензий: `cd docs-site && pnpm licenses list --prod --json`. CI проверяет его тем же скриптом `frontend/scripts/check-licenses.mjs` с дополнением `docs-site/license-policy.json`: в зависимостях Docusaurus и Mermaid встречаются и другие свободные лицензии — MIT-0, Python-2.0 (`argparse`), CC-BY-4.0 (данные `caniuse-lite`), EPL-2.0 (`elkjs`), BlueOak-1.0.0 (`sax`).
+
 ## Шрифты и изображения
 
 В интерфейсе сторонние шрифты и изображения не встраиваются: используется системный шрифтовой стек; фирменный шрифт Альфа-Банка не используется.

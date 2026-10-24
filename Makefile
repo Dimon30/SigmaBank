@@ -3,7 +3,7 @@ COMPOSE := docker compose
 # pnpm из PATH, иначе точная версия через npx (corepack не входит в Node ≥ 25)
 PNPM ?= $(shell command -v pnpm >/dev/null 2>&1 && echo pnpm || echo "npx -y pnpm@10.34.7")
 
-.PHONY: help up up-ai down reset logs ps stats test test-backend test-frontend lock-backend check e2e collection
+.PHONY: help up up-ai down reset logs ps stats test test-backend test-frontend lock-backend check e2e collection docs docs-build
 
 help: ## Список команд
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -45,6 +45,12 @@ e2e: ## Сквозной тест в браузере (установленны�
 
 collection: ## Все запросы коллекции docs/api по запущенному стенду
 	python3 scripts/check_collection.py
+
+docs: ## Сайт документации (Docusaurus) из README и docs/: http://localhost:3002
+	cd docs-site && $(PNPM) install --frozen-lockfile && $(PNPM) start
+
+docs-build: ## Собрать сайт документации в docs-site/build (битые ссылки — ошибка)
+	cd docs-site && $(PNPM) install --frozen-lockfile && $(PNPM) build
 
 check: ## Smoke-проверка стенда и сквозной прогон шести демо-сценариев через API
 	./scripts/smoke.sh

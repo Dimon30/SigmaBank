@@ -1,0 +1,97 @@
+/* Палитра кабинета SigmaBank (frontend/client-web/src/design.css): тёплый светлый фон, коралловый акцент. */
+:root {
+  --sigma-accent: #e85a43;
+  --sigma-surface: #fcfbf8;
+  --sigma-border: #deded6;
+  --ifm-color-primary: #b83f2b;
+  --ifm-color-primary-dark: #a63927;
+  --ifm-color-primary-darker: #9c3625;
+  --ifm-color-primary-darkest: #812c1e;
+  --ifm-color-primary-light: #ca452f;
+  --ifm-color-primary-lighter: #d14c35;
+  --ifm-color-primary-lightest: #db6a56;
+  --ifm-background-color: #f2f1ed;
+  --ifm-background-surface-color: var(--sigma-surface);
+  --ifm-font-color-base: #252923;
+  --ifm-color-content-secondary: #5f5e58;
+  --ifm-toc-border-color: var(--sigma-border);
+  --ifm-table-border-color: var(--sigma-border);
+  --ifm-table-stripe-background: transparent;
+  --ifm-hr-background-color: var(--sigma-border);
+  --ifm-font-family-base: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --ifm-heading-font-weight: 600;
+  --ifm-global-radius: 12px;
+  --ifm-code-font-size: 92%;
+  --ifm-navbar-shadow: none;
+  --ifm-menu-color-background-active: var(--sigma-surface);
+  --docusaurus-highlighted-code-line-bg: rgb(0 0 0 / 6%);
+}
+
+[data-theme='dark'] {
+  --sigma-surface: #252b25;
+  --sigma-border: #3c443a;
+  --ifm-color-primary: #f0816b;
+  --ifm-color-primary-dark: #ed6a51;
+  --ifm-color-primary-darker: #eb5e44;
+  --ifm-color-primary-darkest: #e2401f;
+  --ifm-color-primary-light: #f39885;
+  --ifm-color-primary-lighter: #f4a492;
+  --ifm-color-primary-lightest: #f8c5ba;
+  --ifm-background-color: #1a1e1a;
+  --ifm-font-color-base: #f1f1e9;
+  --ifm-color-content-secondary: #b0b6ac;
+  --docusaurus-highlighted-code-line-bg: rgb(255 255 255 / 8%);
+}
+
+.navbar {
+  border-bottom: 1px solid var(--sigma-border);
+}
+
+.navbar__logo {
+  height: 1.9rem;
+}
+
+.navbar__title {
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+
+.markdown h1 {
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.markdown h2 {
+  margin-top: 2.75rem;
+  letter-spacing: -0.02em;
+}
+
+.markdown blockquote {
+  padding: 1rem 1.25rem;
+  border-left: 3px solid var(--sigma-accent);
+  border-radius: 0 16px 16px 0;
+  background: var(--sigma-surface);
+  color: inherit;
+}
+
+.markdown table {
+  border-radius: 12px;
+}
+
+.markdown table thead tr {
+  background: var(--sigma-surface);
+}
+
+.docusaurus-mermaid-container {
+  padding: 1rem;
+  border: 1px solid var(--sigma-border);
+  border-radius: 16px;
+  background: var(--sigma-surface);
+}
+
+.footer {
+  border-top: 1px solid var(--sigma-border);
+  background: var(--sigma-surface);
+}

@@ -58,6 +58,24 @@ jobs:
       - name: Только бесплатные лицензии (ADR-0008)
         run: pnpm licenses list --prod --json | node scripts/check-licenses.mjs
 
+  docs:
+    name: Документация — сайт и лицензии
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs-site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Сборка сайта (битая ссылка или якорь — ошибка)
+        run: pnpm build
+      - name: Только бесплатные лицензии (ADR-0008)
+        run: pnpm licenses list --prod --json | node ../frontend/scripts/check-licenses.mjs --policy=license-policy.json
+
   stack:
     name: Стенд — сборка образов и smoke
     runs-on: ubuntu-latest

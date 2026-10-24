@@ -1,0 +1,18 @@
+{
+  "comment": "Дополнение к списку frontend/scripts/check-licenses.mjs для зависимостей Docusaurus и Mermaid: все лицензии свободные (ADR-0008). verified — пакеты без поля license в package.json, лицензия проверена по файлу LICENSE",
+  "allow": [
+    "MIT-0",
+    "Python-2.0",
+    "CC-BY-4.0",
+    "EPL-2.0",
+    "BlueOak-1.0.0",
+    "(WTFPL OR MIT)",
+    "(MPL-2.0 OR Apache-2.0)",
+    "(MIT OR CC0-1.0)",
+    "(BSD-2-Clause OR MIT OR Apache-2.0)"
+  ],
+  "verified": {
+    "khroma": "MIT",
+    "require-like": "MIT"
+  }
+}
