@@ -161,7 +161,7 @@ export function RejectionCard({ app }: { app: ApplicationView }) {
         Сейчас банк не может выдать кредит
       </Typography.Title>
       <Typography.Text view='primary-medium' tag='p'>
-        {app.decision.message}
+        {app.decision.message.replace('Причины и что можно сделать — ниже и в ленте.', 'Причины отказа указаны ниже.')}
       </Typography.Text>
       <ul className='sc-checklist'>
         {reasonsOf(app).map((r) => (
@@ -173,9 +173,6 @@ export function RejectionCard({ app }: { app: ApplicationView }) {
       <div className='sc-row'>
         <Button view='secondary' onClick={() => navigate('/credit')}>
           Подобрать другой продукт
-        </Button>
-        <Button view='text' onClick={() => navigate('/')}>
-          Что можно сделать — в ленте
         </Button>
       </div>
     </Card>

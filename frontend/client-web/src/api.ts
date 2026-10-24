@@ -13,7 +13,6 @@ import {
   type DocumentView,
   type Explanation,
   type ParsedTask,
-  type FeedResponse,
   type PurposeCode,
   type RecommendationResponse,
 } from '@smartcredit/shared';
@@ -195,20 +194,6 @@ export function useSign(id: string) {
         }),
       ) as Promise<ApplicationView>,
     onSuccess: (app) => qc.setQueryData(['application', id], app),
-  });
-}
-
-export function useFeed() {
-  const { api } = useAuth();
-  return useQuery({ queryKey: ['feed'], queryFn: () => unwrap(api.GET('/api/v1/client/feed')) as Promise<FeedResponse> });
-}
-
-export function useMarkRead() {
-  const { api } = useAuth();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (key: string) => unwrap(api.POST('/api/v1/client/feed/{key}/read', { params: { path: { key } } })),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['feed'] }),
   });
 }
 

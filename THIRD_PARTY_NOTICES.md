@@ -64,7 +64,7 @@
 | TypeScript (сборка) | 5.9.3 | Apache-2.0 |
 | openapi-typescript (генерация типов) | 7.13.0 | MIT |
 
-Итог проверки на момент Ф0: 140 production-пакетов фронтенда — MIT (132), Apache-2.0 (5), BSD-3-Clause (1), CC0-1.0 (1), 0BSD (1).
+Полный актуальный список production-зависимостей фронтенда и их лицензий: `cd frontend && pnpm licenses list --prod --json`. CI проверяет этот список скриптом `frontend/scripts/check-licenses.mjs`.
 
 ## Инфраструктура и образы
 
@@ -74,7 +74,7 @@
 | nginx (unprivileged) | `nginxinc/nginx-unprivileged:1.30-alpine` | BSD-2-Clause |
 | Eclipse Temurin JRE | `eclipse-temurin:21-jre-noble` | GPL-2.0 with Classpath Exception |
 | Gradle (образ сборки) | `gradle:9.5.1-jdk21` | Apache-2.0 |
-| Node.js (образ сборки) | `node:24-alpine` | MIT |
+| Node.js (образ сборки) | `node:24-bookworm-slim` | MIT |
 | Tesseract OCR и языковые модели `rus`, `eng` (tessdata) | пакеты Ubuntu `tesseract-ocr`, `tesseract-ocr-rus`, `tesseract-ocr-eng` | Apache-2.0 |
 | Ollama (профиль `ai`) | `ollama/ollama:0.40.6` | MIT |
 

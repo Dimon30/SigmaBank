@@ -89,7 +89,7 @@ object CreditPolicy {
         }
         if (stops.isNotEmpty()) {
             return PolicyDecision(Outcome.REJECTED, stops,
-                "К сожалению, сейчас банк не может выдать кредит. Причины и что можно сделать — ниже и в ленте.",
+                "К сожалению, сейчас банк не может выдать кредит. Причины отказа указаны ниже.",
                 null, null, null, metrics)
         }
 

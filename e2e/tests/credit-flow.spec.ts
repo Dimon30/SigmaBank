@@ -11,13 +11,19 @@ test('сквозной путь: заявка клиента → решение 
   const client = await (await browser.newContext()).newPage();
   await client.goto(`${CLIENT_URL}/login`);
   await client.getByRole('button', { name: /Профиль-М/ }).click();
-  await expect(client.getByRole('link', { name: 'Получить кредит' })).toBeVisible();
+  const creditLink = client.getByRole('navigation', { name: 'Основная навигация' })
+    .getByRole('link', { name: 'Подобрать кредит', exact: true });
+  await expect(creditLink).toBeVisible();
 
-  await client.getByRole('link', { name: 'Получить кредит' }).click();
+  await creditLink.click();
   await client.getByRole('button', { name: /Купить оборудование или транспорт/ }).click();
   await field(client, 'Сумма').fill('20000000');
+  await client.getByRole('combobox').click();
+  await client.getByRole('option', { name: '60 месяцев', exact: true }).click();
   await client.getByRole('button', { name: 'Подобрать' }).click();
-  await client.getByRole('button', { name: 'Оформить заявку' }).first().click();
+  await client.getByRole('article').filter({
+    has: client.getByRole('heading', { name: 'Инвестиционный кредит', exact: true }),
+  }).getByRole('button', { name: 'Оформить заявку', exact: true }).click();
 
   // Мастер: условия → финансы → обеспечение → проверка и отправка
   await expect(client.getByRole('heading', { name: /Заявка КЗ-/ })).toBeVisible();
@@ -39,7 +45,8 @@ test('сквозной путь: заявка клиента → решение 
   await client.getByRole('button', { name: 'Отправить заявку' }).click();
 
   // Конвейер: проверки, источники, скоринг — сумма выше авто-лимита, заявка уходит специалисту
-  await expect(client.getByText('Заявку рассматривает специалист').first()).toBeVisible({ timeout: 60_000 });
+  await expect(client.getByRole('heading', { name: 'Специалист банка рассматривает заявку', exact: true }))
+    .toBeVisible({ timeout: 60_000 });
 
   // ---- Рабочее место: аналитик берёт заявку и одобряет
   const bank = await (await browser.newContext()).newPage();
@@ -54,11 +61,12 @@ test('сквозной путь: заявка клиента → решение 
   await bank.getByRole('button', { name: 'Принять решение' }).click();
 
   // ---- Клиент видит решение без перезагрузки страницы (SSE), принимает и подписывает
-  await expect(client.getByText('Решение готово: одобрено').first()).toBeVisible();
+  await expect(client.getByRole('heading', { name: 'Кредит одобрен — проверьте условия', exact: true })).toBeVisible();
   await client.getByRole('button', { name: 'Принять предложение' }).click();
   await client.getByLabel('Пароль от кабинета').fill('demo1234');
   await client.getByRole('button', { name: 'Подписать договор' }).click();
-  await expect(client.getByText('Кредит выдан').first()).toBeVisible({ timeout: 60_000 });
+  await expect(client.getByRole('heading', { name: 'Деньги зачислены на расчётный счёт', exact: true }))
+    .toBeVisible({ timeout: 60_000 });
   await expect(client.getByText(/Кредитный договор КД-/)).toBeVisible();
 
   // ---- В досье аналитика без перезагрузки — договор и выдача

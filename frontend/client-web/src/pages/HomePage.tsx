@@ -3,7 +3,6 @@ import { Typography } from '@alfalab/core-components-typography';
 import { Link, useNavigate } from 'react-router';
 import { Card, ErrorPlate, Fact, formatAge, formatMoney, Loading, Page, StatusBadge, useAuth } from '@smartcredit/shared';
 import { useApplications, useCompany } from '../api';
-import { Feed } from '../components/Feed';
 
 export function HomePage() {
   const { user } = useAuth();
@@ -73,8 +72,6 @@ export function HomePage() {
               </div>
             )}
           </Card>
-
-          <Feed />
         </div>
       </Page>
     </div>
