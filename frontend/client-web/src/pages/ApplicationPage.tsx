@@ -7,6 +7,7 @@ import { Textarea } from '@alfalab/core-components-textarea';
 import { Typography } from '@alfalab/core-components-typography';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
+import { trackProductEvent } from '../analytics';
 import {
   ApiError,
   Card,
@@ -17,6 +18,7 @@ import {
   formatDateTime,
   formatMoney,
   formatMonths,
+  useAuth,
   Loading,
   Page,
   StatusBadge,
@@ -93,6 +95,7 @@ function mergeForm(a: ApplicationForm = {}, b: ApplicationForm = {}): Applicatio
 }
 
 function DraftWizard({ app }: { app: ApplicationView }) {
+  const { token } = useAuth();
   const navigate = useNavigate();
   const products = useProducts();
   const purposes = usePurposes();
@@ -102,6 +105,8 @@ function DraftWizard({ app }: { app: ApplicationView }) {
   const cancel = useCancel(app.id);
 
   const [step, setStep] = useState(0);
+  useEffect(() => { trackProductEvent(token, 'DRAFT_OPENED', app.id); }, [token, app.id]);
+  useEffect(() => { trackProductEvent(token, 'FORM_STEP_VIEWED', app.id, ['terms', 'finance', 'collateral', 'review'][step]); }, [token, app.id, step]);
   const [draft, setDraft] = useState<LocalDraft>(() => ({
     productCode: app.product?.code ?? null,
     amount: app.amount,
@@ -184,6 +189,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
       await submit.mutateAsync(crypto.randomUUID());
     } catch (e) {
       if (e instanceof ApiError && e.code === 'INCOMPLETE_APPLICATION' && Array.isArray(e.details)) {
+        trackProductEvent(token, 'FORM_VALIDATION_FAILED', app.id);
         const list = e.details as FieldProblem[];
         setProblems(list);
         setStep(Math.min(...list.map((p) => stepOf(p.field))));

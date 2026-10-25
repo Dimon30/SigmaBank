@@ -4,8 +4,9 @@ import { Textarea } from '@alfalab/core-components-textarea';
 import { Typography } from '@alfalab/core-components-typography';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Card, ErrorPlate, Fact, formatDate, formatMoney, formatMonths, type ApplicationView } from '@smartcredit/shared';
+import { Card, ErrorPlate, Fact, formatDate, formatMoney, formatMonths, useAuth, type ApplicationView } from '@smartcredit/shared';
 import { useAcceptOffer, useAnswerInfo, useDeclineOffer } from '../api';
+import { trackProductEvent } from '../analytics';
 import { DocumentList, DocumentUpload } from './Documents';
 
 /** Причины решения без повтора основного текста (у решения специалиста они совпадают). */
@@ -13,6 +14,9 @@ const reasonsOf = (app: ApplicationView) => app.decision?.reasons.filter((r) => 
 
 /** Предложение банка: условия, чем отличаются от запроса, почему так — и действия клиента. */
 export function OfferCard({ app }: { app: ApplicationView }) {
+  const { token } = useAuth();
+  const [showDecline, setShowDecline] = useState(false);
+  const [reason, setReason] = useState('');
   const accept = useAcceptOffer(app.id);
   const decline = useDeclineOffer(app.id);
   const offer = app.offer;
@@ -73,12 +77,30 @@ export function OfferCard({ app }: { app: ApplicationView }) {
             view='secondary'
             loading={decline.isPending}
             disabled={accept.isPending}
-            onClick={() => {
-              if (window.confirm('Отказаться от предложения? Заявка будет закрыта.')) decline.mutate();
-            }}
+            onClick={() => setShowDecline(true)}
           >
             Отказаться
           </Button>
+        </div>
+      )}
+      {active && showDecline && (
+        <div className='sc-stack'>
+          <Plate view='attention' title='Отказаться от предложения?'>Заявка будет закрыта. Причину можно не указывать.</Plate>
+          <label className='sc-muted' htmlFor={`decline-reason-${app.id}`}>Что не подошло?</label>
+          <select id={`decline-reason-${app.id}`} value={reason} onChange={(e) => setReason(e.target.value)}>
+            <option value=''>Не указывать</option>
+            <option value='amount'>Сумма</option>
+            <option value='rate'>Ставка</option>
+            <option value='term'>Срок</option>
+            <option value='no_need'>Деньги уже не нужны</option>
+            <option value='other'>Другое</option>
+          </select>
+          <div className='sc-row'>
+            <Button view='secondary' onClick={() => setShowDecline(false)}>Вернуться</Button>
+            <Button view='accent' loading={decline.isPending} onClick={() => decline.mutate(undefined, {
+              onSuccess: () => { if (reason) trackProductEvent(token, 'OFFER_DECLINE_REASON', app.id, reason); },
+            })}>Закрыть заявку</Button>
+          </div>
         </div>
       )}
       {accept.error && <ErrorPlate error={accept.error} />}

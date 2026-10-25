@@ -1437,6 +1437,8 @@ export interface components {
             issuedAmount: number;
             now: components["schemas"]["DashboardNow"];
             funnel: components["schemas"]["FunnelStep"][];
+            productFunnel: components["schemas"]["FunnelStep"][];
+            declineReasons: components["schemas"]["ReasonStat"][];
             products: components["schemas"]["ProductStat"][];
             sources: components["schemas"]["SourceStat"][];
             reasons: components["schemas"]["ReasonStat"][];

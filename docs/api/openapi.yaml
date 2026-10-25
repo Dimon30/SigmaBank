@@ -2743,6 +2743,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FunnelStep"
+        productFunnel:
+          type: array
+          items:
+            $ref: "#/components/schemas/FunnelStep"
+        declineReasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReasonStat"
         products:
           type: array
           items:

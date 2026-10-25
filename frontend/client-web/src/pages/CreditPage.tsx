@@ -3,7 +3,7 @@ import { Plate } from '@alfalab/core-components-plate';
 import { Select } from '@alfalab/core-components-select';
 import { Textarea } from '@alfalab/core-components-textarea';
 import { Typography } from '@alfalab/core-components-typography';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
   AiNote,
@@ -13,15 +13,18 @@ import {
   formatMonths,
   Loading,
   Page,
+  useAuth,
   type PurposeCode,
   type Recommendation,
 } from '@smartcredit/shared';
 import { useCreateDraft, useParseTask, usePurposes, useRecommendations } from '../api';
 import { MoneyField } from '../components/MoneyField';
+import { trackProductEvent } from '../analytics';
 
 const TERMS = [3, 6, 12, 18, 24, 36, 48, 60, 84];
 
 export function CreditPage() {
+  const { token } = useAuth();
   const navigate = useNavigate();
   const purposes = usePurposes();
   const recommend = useRecommendations();
@@ -31,6 +34,8 @@ export function CreditPage() {
   const [term, setTerm] = useState(24);
   const [description, setDescription] = useState('');
   const parse = useParseTask();
+  useEffect(() => { trackProductEvent(token, 'CREDIT_OPENED'); }, [token]);
+  useEffect(() => { if (recommend.data) trackProductEvent(token, 'RECOMMENDATIONS_VIEWED'); }, [token, recommend.data]);
 
   /** Описание своими словами → цель, сумма и срок; если хватает данных — сразу подбираем продукты. */
   const understand = () =>

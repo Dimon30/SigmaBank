@@ -18,7 +18,7 @@ export function DashboardPage() {
   return (
     <Page
       title='Дашборд кредитного конвейера'
-      subtitle={data ? `Заявки, отправленные за последние ${days} дн. · обновлено ${formatDateTime(data.generatedAt)}` : 'Воронка и SLA'}
+      subtitle={data ? `Активность за последние ${days} дн. · обновлено ${formatDateTime(data.generatedAt)}` : 'Воронка и SLA'}
       actions={
         <div className='sc-queue-tabs'>
           {PERIODS.map((p) => (
@@ -41,6 +41,33 @@ function Content({ d }: { d: DashboardData }) {
   const maxReason = Math.max(1, ...d.reasons.map((r) => r.count));
   return (
     <div className='sc-stack'>
+      <Card title='Путь заявки от черновика до выдачи'>
+        <Typography.Text view='primary-small' color='secondary' tag='p'>
+          Когорта — заявки, созданные за выбранный период. Каждый шаг считает уникальные заявки этой когорты; недавние заявки ещё могут не успеть получить решение или выдачу. Открытие проверки собирается с момента включения аналитики.
+        </Typography.Text>
+        <ul className='sc-funnel'>
+          {d.productFunnel.map((s) => (
+            <li key={s.title} className='sc-funnel__row'>
+              <span className='sc-funnel__title'>{s.title}</span>
+              <span className='sc-funnel__count'>{formatNumber(s.count)}</span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+      <Card title='Почему клиенты отказались от предложения'>
+        {d.declineReasons.length === 0 ? (
+          <Typography.Text view='primary-medium' color='secondary'>За период причин пока нет</Typography.Text>
+        ) : (
+          <ul className='sc-funnel'>
+            {d.declineReasons.map((r) => (
+              <li key={r.code} className='sc-funnel__row'>
+                <span className='sc-funnel__title'>{r.title}</span>
+                <span className='sc-funnel__count'>{formatNumber(r.count)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
       <div className='sc-kpis'>
         <Kpi title='Заявок отправлено' value={formatNumber(d.submitted)} note={`решение получили ${d.decided}`} />
         <Kpi
