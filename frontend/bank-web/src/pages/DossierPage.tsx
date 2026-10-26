@@ -4,7 +4,7 @@ import { Plate } from '@alfalab/core-components-plate';
 import { Textarea } from '@alfalab/core-components-textarea';
 import { Typography } from '@alfalab/core-components-typography';
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import {
   AiNote,
   Card,
@@ -35,6 +35,8 @@ const OUTCOME_TITLES: Record<string, string> = {
 const pct = (x: unknown) => (typeof x === 'number' ? `${(x * 100).toFixed(1).replace('.0', '')}%` : '—');
 
 export function DossierPage() {
+  const location = useLocation();
+  const queueSearch = typeof location.state?.queueSearch === 'string' && location.state.queueSearch.startsWith('?') ? location.state.queueSearch : '';
   const { id = '' } = useParams();
   const { data: d, isLoading, error } = useDossier(id);
   if (isLoading) return <Page title='Досье'><Loading /></Page>;
@@ -46,7 +48,7 @@ export function DossierPage() {
       title={`${a.number} · ${d.company.displayName}`}
       subtitle={
         <>
-          <Link to='/'>← Очередь</Link> · ИНН {d.company.inn} · {a.productName} · {formatMoney(a.amount)} на {a.termMonths} мес.
+          <Link to={`/${queueSearch}`}>← Очередь</Link> · ИНН {d.company.inn} · {a.productName} · {formatMoney(a.amount)} на {a.termMonths} мес.
         </>
       }
       actions={<StatusBadge status={a.status} title={a.statusTitle} />}
@@ -492,8 +494,8 @@ function ActionsCard({ d }: { d: Dossier }) {
               <Input label='Ставка, %' block value={rate} placeholder='по грейду' onChange={(_, { value }) => setRate(value)} />
             </div>
           )}
-          <Textarea label='Объяснение для клиента' block minRows={3} value={message} onChange={(_, { value }) => setMessage(value)} />
-          <Textarea label='Внутренний комментарий (аудит)' block minRows={2} value={comment} onChange={(_, { value }) => setComment(value)} />
+          <Textarea label='Объяснение для клиента' aria-label='Объяснение для клиента' block minRows={3} value={message} onChange={(_, { value }) => setMessage(value)} />
+          <Textarea label='Внутренний комментарий (аудит)' aria-label='Внутренний комментарий (аудит)' block minRows={2} value={comment} onChange={(_, { value }) => setComment(value)} />
           {actions.decisionLimit != null && (
             <Typography.Text view='primary-small' color='secondary'>
               Ваш лимит решения — {formatMoney(actions.decisionLimit)}; выше — решение руководителя.
@@ -508,7 +510,7 @@ function ActionsCard({ d }: { d: Dossier }) {
       {actions.canRequestInfo && (
         <details className='sc-details'>
           <summary>Запросить информацию у клиента</summary>
-          <Textarea label='Вопрос клиенту' block minRows={2} value={question} onChange={(_, { value }) => setQuestion(value)} />
+          <Textarea label='Вопрос клиенту' aria-label='Вопрос клиенту' block minRows={2} value={question} onChange={(_, { value }) => setQuestion(value)} />
           <Input label='Документы (через точку с запятой)' block value={docs} onChange={(_, { value }) => setDocs(value)} />
           <Button
             view='secondary'

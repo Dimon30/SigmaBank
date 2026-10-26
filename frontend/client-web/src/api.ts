@@ -96,6 +96,7 @@ export function useCreateDraft() {
 }
 
 export interface DraftPatch extends DraftParams {
+  clearAmount?: boolean;
   form?: ApplicationForm;
   bkiConsent?: boolean;
 }
@@ -108,11 +109,15 @@ export function useSaveDraft(id: string) {
     mutationFn: ({ version, patch }: { version: number; patch: DraftPatch }) =>
       unwrap(
         api.PATCH('/api/v1/client/applications/{id}', {
+          keepalive: true,
           params: { path: { id }, header: { 'If-Match': String(version) } },
           body: patch as never,
         }),
       ) as Promise<ApplicationView>,
-    onSuccess: (app) => qc.setQueryData(['application', id], app),
+    onSuccess: (app) => {
+      qc.setQueryData(['application', id], app);
+      void qc.invalidateQueries({ queryKey: ['applications'] });
+    },
   });
 }
 

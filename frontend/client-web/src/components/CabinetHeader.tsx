@@ -1,7 +1,6 @@
 import { Link, NavLink } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useAuth } from '@smartcredit/shared';
-import { ThemeButton } from './Theme';
+import { ThemeButton, useAuth } from '@smartcredit/shared';
 
 export function CabinetHeader({ live }: { live: boolean }) {
   const { user, logout } = useAuth();

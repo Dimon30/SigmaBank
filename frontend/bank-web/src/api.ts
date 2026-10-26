@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   downloadFile,
   unwrap,
@@ -15,6 +15,7 @@ export function useQueue(group: QueueGroup | null, mine: boolean, q: string) {
   const { api } = useAuth();
   return useQuery({
     queryKey: ['bank', 'queue', group, mine, q],
+    placeholderData: keepPreviousData,
     queryFn: () =>
       unwrap(
         api.GET('/api/v1/bank/applications', {

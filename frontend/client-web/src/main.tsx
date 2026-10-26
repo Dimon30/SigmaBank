@@ -2,14 +2,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, HashRouter } from 'react-router';
-import { AuthProvider } from '@smartcredit/shared';
+import { AuthProvider, ThemeProvider } from '@smartcredit/shared';
 import '@smartcredit/shared/styles.css';
 import './client.css';
 import { App } from './App';
-import { ThemeProvider } from './components/Theme';
-import './design.css';
-import './refinements.css';
-import './patterns.css';
+import '@smartcredit/shared/design.css';
 
 const Router = import.meta.env.VITE_PAGES === 'true' ? HashRouter : BrowserRouter;
 

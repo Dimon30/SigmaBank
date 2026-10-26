@@ -1,7 +1,7 @@
 import type { Config } from '@docusaurus/types';
 
 // Сайт собирается из README.md и docs/ репозитория: scripts/sync-docs.mjs копирует их в content/.
-// Адрес и базовый путь задаются при публикации, например DOCS_BASE_URL=/SigmaBank/docs/.
+// По умолчанию документация доступна локально на порте 3002.
 const REPO = 'https://github.com/Dimon30/SigmaBank';
 
 const config: Config = {
@@ -10,6 +10,7 @@ const config: Config = {
   favicon: 'img/favicon.svg',
   url: process.env.DOCS_URL ?? 'http://localhost:3002',
   baseUrl: process.env.DOCS_BASE_URL ?? '/',
+  trailingSlash: true,
   // .repo-static/ заполняет scripts/sync-docs.mjs: картинки и файлы, на которые README ссылается из HTML-тегов
   staticDirectories: ['static', '.repo-static'],
 
@@ -50,7 +51,7 @@ const config: Config = {
       title: 'SigmaBank',
       logo: { alt: 'SigmaBank', src: 'img/logo.svg' },
       items: [
-        { to: '/', label: 'О проекте', position: 'left', activeBaseRegex: '^/$' },
+        { type: 'doc', docId: 'intro', label: 'О проекте', position: 'left' },
         { to: '/architecture', label: 'Архитектура', position: 'left' },
         { to: '/api', label: 'API', position: 'left' },
         { to: '/test-scenarios', label: 'Сценарии проверки', position: 'left' },

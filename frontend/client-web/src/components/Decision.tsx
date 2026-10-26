@@ -143,6 +143,7 @@ export function InfoRequestCard({ app }: { app: ApplicationView }) {
           <DocumentList app={app} />
           <Textarea
             label={attached.length > 0 ? 'Комментарий (необязательно)' : 'Ваш ответ'}
+            aria-label={attached.length > 0 ? 'Комментарий (необязательно)' : 'Ваш ответ'}
             block
             minRows={3}
             maxLength={2000}

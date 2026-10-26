@@ -52,19 +52,21 @@ export function CreditPage() {
     });
 
   const canSearch = purpose != null && amount != null && amount > 0 && amount <= 500_000_000;
+  const recommendationsCurrent = !recommend.isPending && recommend.variables?.purpose === purpose
+    && recommend.variables?.amount === amount && recommend.variables?.termMonths === term;
 
   const search = () => {
     if (purpose && amount && amount <= 500_000_000) recommend.mutate({ purpose, amount, termMonths: term });
   };
 
   const apply = (r: Recommendation) => {
-    if (!purpose) return;
+    if (!recommendationsCurrent || !recommend.variables || !r.available || createDraft.isPending) return;
     createDraft.mutate(
       {
         productCode: r.product.code,
         amount: r.amount,
         termMonths: r.termMonths,
-        purpose,
+        purpose: recommend.variables.purpose,
         purposeDescription: description.trim() || undefined,
       },
       { onSuccess: (app) => navigate(`/applications/${app.id}`) },
@@ -92,6 +94,7 @@ export function CreditPage() {
           </div>
           <Textarea
             label='Опишите задачу своими словами (необязательно)'
+            aria-label='Опишите задачу своими словами (необязательно)'
             block
             minRows={2}
             maxLength={2000}
@@ -137,7 +140,10 @@ export function CreditPage() {
         {recommend.error && <ErrorPlate error={recommend.error} />}
         {createDraft.error && <ErrorPlate error={createDraft.error} title='Не удалось создать заявку' />}
 
-        {recommend.data && (
+        {recommend.data && !recommendationsCurrent && !recommend.isPending && (
+          <Plate view='attention' title='Условия изменились'>Подберите продукты заново, чтобы получить актуальный расчёт.</Plate>
+        )}
+        {recommend.data && recommendationsCurrent && (
           <Card title='3. Подходящие продукты'>
             {recommend.data.items.length === 0 && (
               <Plate view='attention' title='Подходящих продуктов нет'>

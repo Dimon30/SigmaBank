@@ -12,7 +12,7 @@ const CONTENT = path.join(SITE, 'content');
 const STATIC = path.join(SITE, '.repo-static');
 const BASE_URL = process.env.DOCS_BASE_URL ?? '/';
 const GITHUB = 'https://github.com/Dimon30/SigmaBank';
-const BRANCH = 'dev';
+const BRANCH = process.env.DOCS_SOURCE_BRANCH ?? 'dev';
 const ALERTS = { NOTE: 'note', TIP: 'tip', IMPORTANT: 'info', WARNING: 'warning', CAUTION: 'danger' };
 
 const LABELS = {
@@ -40,6 +40,14 @@ function destOf(repoPath) {
   return null;
 }
 
+function copyStatic(repoPath) {
+  const relative = repoPath.slice('docs/'.length);
+  const out = path.join(STATIC, 'files', relative);
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, repoPath), out);
+  return `${BASE_URL}files/${relative}`;
+}
+
 function rewriteLink(target, source) {
   if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith('#')) return target;
   const hash = target.indexOf('#');
@@ -51,10 +59,11 @@ function rewriteLink(target, source) {
   const isDir = fs.statSync(abs).isDirectory();
   if (clean === 'docs/adr') return `/adr${anchor}`;
   const dest = !isDir && destOf(clean);
-  if (dest) {
+  if (dest?.endsWith('.md')) {
     const rel = path.posix.relative(path.posix.dirname(destOf(source)), dest);
     return `${rel.startsWith('.') ? rel : `./${rel}`}${anchor}`;
   }
+  if (!isDir && clean.startsWith('docs/')) return `pathname://${copyStatic(clean)}${anchor}`;
   return `${GITHUB}/${isDir ? 'tree' : 'blob'}/${BRANCH}/${clean.split('/').map(encodeURIComponent).join('/')}${anchor}`;
 }
 
@@ -67,10 +76,7 @@ function rewriteHtmlLink(attr, target, source) {
   const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(source), decodeURI(target)));
   if (!fs.existsSync(path.join(ROOT, resolved))) throw new Error(`Ссылка на несуществующий файл: ${target} в ${source}`);
   if (!resolved.startsWith('docs/') || resolved.endsWith('.md')) return rewriteLink(target, source);
-  const out = path.join(STATIC, 'files', resolved.slice('docs/'.length));
-  fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.copyFileSync(path.join(ROOT, resolved), out);
-  const url = `${BASE_URL}files/${resolved.slice('docs/'.length)}`;
+  const url = copyStatic(resolved);
   return attr === 'href' ? `pathname://${url}` : url;
 }
 
@@ -115,7 +121,11 @@ function writeDoc(source) {
   const dest = destOf(source);
   const text = fs.readFileSync(path.join(ROOT, source), 'utf8');
   const fields = { custom_edit_url: `${GITHUB}/edit/${BRANCH}/${source}` };
-  if (dest === 'intro.md') fields.slug = '/';
+  if (dest === 'intro.md') {
+    fields.slug = '/';
+    fields.title = 'SigmaBank — кредитный кабинет для бизнеса';
+    fields.hide_title = true;
+  }
   const adr = /^adr\/(\d{4})-/.exec(dest);
   if (adr) {
     const title = /^#\s+(.+)$/m.exec(text)?.[1] ?? dest;

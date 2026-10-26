@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react';
 // В dev-режиме /api проксируется на локальный api (:8080); в контейнере это делает nginx.
 export default defineConfig({
   plugins: [react()],
+  publicDir: '../shared/public',
   server: {
     port: 5174,
     proxy: {

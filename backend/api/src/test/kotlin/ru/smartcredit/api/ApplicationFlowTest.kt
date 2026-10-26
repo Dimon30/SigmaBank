@@ -102,6 +102,41 @@ class ApplicationFlowTest : ApiTest() {
     }
 
     @Test
+    fun `очищенная сумма сохраняется и блокирует отправку, остальные правки её не восстанавливают`() {
+        val token = tokenFor("demo-coffee")
+        val (id, version) = createDraft(token)
+        mvc.patch("/api/v1/client/applications/$id") {
+            header("Authorization", "Bearer $token")
+            header("If-Match", version.toString())
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"clearAmount":true}"""
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.amount") { doesNotExist() }
+            jsonPath("$.estimate") { doesNotExist() }
+        }
+        mvc.patch("/api/v1/client/applications/$id") {
+            header("Authorization", "Bearer $token")
+            header("If-Match", (version + 1).toString())
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"purposeDescription":"Покупка сырья"}"""
+        }.andExpect { status { isOk() }; jsonPath("$.amount") { doesNotExist() } }
+        mvc.post("/api/v1/client/applications/$id/submit") {
+            header("Authorization", "Bearer $token")
+            header("Idempotency-Key", UUID.randomUUID().toString())
+        }.andExpect {
+            status { isUnprocessableContent() }
+            jsonPath("$.details[?(@.field == 'amount')]") { exists() }
+        }
+        mvc.patch("/api/v1/client/applications/$id") {
+            header("Authorization", "Bearer $token")
+            header("If-Match", (version + 2).toString())
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"amount":2000000}"""
+        }.andExpect { status { isOk() }; jsonPath("$.amount") { value(2000000) } }
+    }
+
+    @Test
     fun `клиент не видит заявки чужой компании`() {
         val (id, _) = createDraft(tokenFor("demo-metal"))
         mvc.get("/api/v1/client/applications/$id") { header("Authorization", "Bearer ${tokenFor("demo-trans")}") }

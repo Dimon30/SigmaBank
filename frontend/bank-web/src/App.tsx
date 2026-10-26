@@ -1,5 +1,6 @@
-import { Navigate, Outlet, Route, Routes } from 'react-router';
-import { AppHeader, LoginScreen, RequireAuth, useAuth, useEventStream } from '@smartcredit/shared';
+import { useEffect, useLayoutEffect } from 'react';
+import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
+import { AppHeader, LoginScreen, RequireAuth, ThemeButton, useAuth, useEventStream } from '@smartcredit/shared';
 import { DashboardPage } from './pages/DashboardPage';
 import { DossierPage } from './pages/DossierPage';
 import { QueuePage } from './pages/QueuePage';
@@ -12,41 +13,56 @@ const NAV = [
 function Shell() {
   const { token } = useAuth();
   const live = useEventStream(token);
+  const { pathname } = useLocation();
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    const heading = document.querySelector<HTMLElement>('main h1');
+    if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
+  }, [pathname]);
   return (
     <>
-      <AppHeader product='Рабочее место кредитного аналитика' nav={NAV} live={live} />
-      <Outlet />
+      <AppHeader product='РАБОЧЕЕ МЕСТО' nav={NAV} live={live} />
+      <div className='sigma-route' key={pathname}><Outlet /></div>
+      <footer className='sigma-footer'><Link to='/'>SigmaBank © 2026</Link><span>Рабочее место кредитного аналитика</span><Link to='/dashboard'>Дашборд ↗</Link></footer>
     </>
   );
 }
 
 export function App() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const title = pathname === '/login' ? 'Вход для сотрудников' : pathname === '/dashboard' ? 'Дашборд' : pathname.startsWith('/applications/') ? 'Досье заявки' : 'Очередь заявок';
+    document.title = `${title} — SigmaBank`;
+  }, [pathname]);
   return (
-    <Routes>
-      <Route
-        path='/login'
-        element={
-          <LoginScreen
-            product='Рабочее место'
-            title='Вход для сотрудников банка'
-            subtitle='Очередь заявок, досье клиента, решения по нестандартным случаям.'
-            roles={['UNDERWRITER', 'HEAD']}
-            demoTitle='Демо-сотрудники'
-          />
-        }
-      />
-      <Route
-        element={
-          <RequireAuth>
-            <Shell />
-          </RequireAuth>
-        }
-      >
-        <Route index element={<QueuePage />} />
-        <Route path='applications/:id' element={<DossierPage />} />
-        <Route path='dashboard' element={<DashboardPage />} />
-      </Route>
-      <Route path='*' element={<Navigate to='/' replace />} />
-    </Routes>
+    <>
+      <div className='sigma-public-theme'><ThemeButton /></div>
+      <Routes>
+        <Route
+          path='/login'
+          element={
+            <LoginScreen
+              product='Рабочее место'
+              title='Вход для сотрудников банка'
+              subtitle='Очередь заявок, досье клиента, решения по нестандартным случаям.'
+              roles={['UNDERWRITER', 'HEAD']}
+              demoTitle='Демо-сотрудники'
+            />
+          }
+        />
+        <Route
+          element={
+            <RequireAuth>
+              <Shell />
+            </RequireAuth>
+          }
+        >
+          <Route index element={<QueuePage />} />
+          <Route path='applications/:id' element={<DossierPage />} />
+          <Route path='dashboard' element={<DashboardPage />} />
+        </Route>
+        <Route path='*' element={<Navigate to='/' replace />} />
+      </Routes>
+    </>
   );
 }

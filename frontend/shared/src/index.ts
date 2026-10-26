@@ -5,6 +5,7 @@ export * from './format';
 export * from './auth/AuthProvider';
 export * from './events/useEventStream';
 export * from './ui/AppHeader';
+export * from './ui/Theme';
 export * from './ui/LoginScreen';
 export * from './ui/common';
 export * from './ui/Documents';

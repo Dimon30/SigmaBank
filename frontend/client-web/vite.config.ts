@@ -14,6 +14,7 @@ export default defineConfig(({ mode }) => {
   }
   return {
     base: env.VITE_BASE_PATH || '/',
+    publicDir: '../shared/public',
     plugins: [react()],
     server: {
       port: 5173,

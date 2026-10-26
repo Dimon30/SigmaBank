@@ -41,33 +41,6 @@ function Content({ d }: { d: DashboardData }) {
   const maxReason = Math.max(1, ...d.reasons.map((r) => r.count));
   return (
     <div className='sc-stack'>
-      <Card title='Путь заявки от черновика до выдачи'>
-        <Typography.Text view='primary-small' color='secondary' tag='p'>
-          Когорта — заявки, созданные за выбранный период. Каждый шаг считает уникальные заявки этой когорты; недавние заявки ещё могут не успеть получить решение или выдачу. Открытие проверки собирается с момента включения аналитики.
-        </Typography.Text>
-        <ul className='sc-funnel'>
-          {d.productFunnel.map((s) => (
-            <li key={s.title} className='sc-funnel__row'>
-              <span className='sc-funnel__title'>{s.title}</span>
-              <span className='sc-funnel__count'>{formatNumber(s.count)}</span>
-            </li>
-          ))}
-        </ul>
-      </Card>
-      <Card title='Почему клиенты отказались от предложения'>
-        {d.declineReasons.length === 0 ? (
-          <Typography.Text view='primary-medium' color='secondary'>За период причин пока нет</Typography.Text>
-        ) : (
-          <ul className='sc-funnel'>
-            {d.declineReasons.map((r) => (
-              <li key={r.code} className='sc-funnel__row'>
-                <span className='sc-funnel__title'>{r.title}</span>
-                <span className='sc-funnel__count'>{formatNumber(r.count)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
       <div className='sc-kpis'>
         <Kpi title='Заявок отправлено' value={formatNumber(d.submitted)} note={`решение получили ${d.decided}`} />
         <Kpi
@@ -88,8 +61,36 @@ function Content({ d }: { d: DashboardData }) {
           tone={d.now.overdue > 0 ? 'warn' : 'ok'}
         />
         <Kpi title='В конвейере сейчас' value={formatNumber(d.now.inConveyor)} note={`ждут ответа клиента — ${d.now.waitingClient}`} />
-        <Kpi title='Выдано' value={formatMoney(d.issuedAmount)} note={`кредитов: ${d.issuedCount}`} />
+        <Kpi title='Выдано' value={formatMoney(d.issuedAmount)} note={`кредитов: ${d.issuedCount}`} money />
       </div>
+      <Card title='Путь заявки от черновика до выдачи'>
+        <Typography.Text view='primary-small' color='secondary' tag='p'>
+          Когорта — заявки, созданные за выбранный период. Каждый шаг считает уникальные заявки этой когорты; недавние заявки ещё могут не успеть получить решение или выдачу. Открытие проверки собирается с момента включения аналитики.
+        </Typography.Text>
+        <ul className='sc-funnel sc-funnel--counts'>
+          {d.productFunnel.map((s) => (
+            <li key={s.title} className='sc-funnel__row'>
+              <span className='sc-funnel__title'>{s.title}</span>
+              <span className='sc-funnel__count'>{formatNumber(s.count)}</span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+      <Card title='Почему клиенты отказались от предложения'>
+        {d.declineReasons.length === 0 ? (
+          <Typography.Text view='primary-medium' color='secondary'>За период причин пока нет</Typography.Text>
+        ) : (
+          <ul className='sc-funnel sc-funnel--counts'>
+            {d.declineReasons.map((r) => (
+              <li key={r.code} className='sc-funnel__row'>
+                <span className='sc-funnel__title'>{r.title}</span>
+                <span className='sc-funnel__count'>{formatNumber(r.count)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
 
       <Card title='Воронка'>
         <ul className='sc-funnel'>
@@ -184,11 +185,11 @@ function Content({ d }: { d: DashboardData }) {
   );
 }
 
-function Kpi({ title, value, note, tone }: { title: string; value: string; note?: string; tone?: 'ok' | 'warn' }) {
+function Kpi({ title, value, note, tone, money }: { title: string; value: string; note?: string; tone?: 'ok' | 'warn'; money?: boolean }) {
   return (
     <div className={`sc-kpi ${tone ? `sc-kpi--${tone}` : ''}`}>
       <span className='sc-kpi__title'>{title}</span>
-      <span className='sc-kpi__value'>{value}</span>
+      <span className={`sc-kpi__value${money ? ' sc-kpi__value--money' : ''}`}>{value}</span>
       {note && <span className='sc-kpi__note'>{note}</span>}
     </div>
   );

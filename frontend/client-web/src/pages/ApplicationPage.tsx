@@ -123,17 +123,19 @@ function DraftWizard({ app }: { app: ApplicationView }) {
   const version = useRef(app.version);
   const pending = useRef<DraftPatch>({});
   const timer = useRef<number | undefined>(undefined);
-  const inflight = useRef<Promise<void> | null>(null);
+  const inflight = useRef<Promise<boolean> | null>(null);
 
   const product = useMemo(() => products.data?.find((p) => p.code === draft.productCode), [products.data, draft.productCode]);
   const problemFor = (field: string) => problems.find((p) => p.field === field)?.message;
 
   /** Отправка накопленных изменений: строго по одной, с версией из последнего ответа сервера. */
-  const flush = async () => {
+  const flush = async (): Promise<boolean> => {
     window.clearTimeout(timer.current);
-    if (inflight.current) await inflight.current;
+    while (inflight.current) {
+      if (!await inflight.current) return false;
+    }
     const patch = pending.current;
-    if (Object.keys(patch).length === 0) return;
+    if (Object.keys(patch).length === 0) return true;
     pending.current = {};
     setSaveState('saving');
     const run = save
@@ -142,17 +144,36 @@ function DraftWizard({ app }: { app: ApplicationView }) {
         version.current = res.version;
         setSaveState('saved');
         setSaveError(null);
+        return true;
       })
       .catch((e: unknown) => {
+        pending.current = {
+          ...patch,
+          ...pending.current,
+          ...(patch.form || pending.current.form ? { form: mergeForm(patch.form, pending.current.form) } : {}),
+        };
         setSaveState('error');
         setSaveError(e instanceof ApiError ? e.message : 'Не удалось сохранить');
+        return false;
       })
       .finally(() => {
         inflight.current = null;
       });
     inflight.current = run;
-    await run;
+    return await run && await flush();
   };
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+
+  useEffect(() => {
+    if (app.version <= version.current || inflight.current || Object.keys(pending.current).length) return;
+    version.current = app.version;
+    setDraft({
+      productCode: app.product?.code ?? null, amount: app.amount, termMonths: app.termMonths,
+      purpose: app.purpose?.code ?? null, purposeDescription: app.purposeDescription ?? '',
+      form: app.form ?? {}, bkiConsent: app.bkiConsent,
+    });
+  }, [app]);
 
   const change = (local: Partial<LocalDraft>, patch: DraftPatch) => {
     setDraft((d) => ({ ...d, ...local, form: local.form ? mergeForm(d.form, local.form) : d.form }));
@@ -181,10 +202,17 @@ function DraftWizard({ app }: { app: ApplicationView }) {
     if (doc.usedAsEvidence && draft.form.finance?.annualRevenue == null) applyDocument(doc);
   };
 
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(() => {
+    const persist = () => { void flushRef.current(); };
+    window.addEventListener('pagehide', persist);
+    return () => {
+      window.removeEventListener('pagehide', persist);
+      persist();
+    };
+  }, []);
 
   const send = async () => {
-    await flush();
+    if (!await flush()) return;
     try {
       await submit.mutateAsync(crypto.randomUUID());
     } catch (e) {
@@ -263,7 +291,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
                   value={draft.amount}
                   error={problemFor('amount')}
                   hint={product ? `От ${formatMoney(product.minAmount)} до ${formatMoney(product.maxAmount)}` : undefined}
-                  onChange={(v) => v != null && change({ amount: v }, { amount: v })}
+                  onChange={(v) => change({ amount: v }, v == null ? { clearAmount: true } : { amount: v, clearAmount: false })}
                 />
                 <Select
                   label='Срок'
@@ -281,6 +309,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
               </div>
               <Textarea
                 label='Задача своими словами (необязательно)'
+                aria-label='Задача своими словами (необязательно)'
                 block
                 minRows={2}
                 maxLength={2000}
@@ -386,6 +415,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
                   </div>
                   <Textarea
                     label='Описание (марка, модель, адрес)'
+                    aria-label='Описание (марка, модель, адрес)'
                     block
                     minRows={2}
                     value={f.collateral?.description ?? ''}
@@ -485,11 +515,11 @@ function DraftWizard({ app }: { app: ApplicationView }) {
               </Button>
             )}
             {step < STEPS.length - 1 ? (
-              <Button view='accent' onClick={() => { void flush(); setStep(step + 1); }}>
+              <Button view='accent' loading={saveState === 'saving'} onClick={async () => { if (await flush()) setStep(step + 1); }}>
                 Далее
               </Button>
             ) : (
-              <Button view='accent' loading={submit.isPending} onClick={() => void send()}>
+              <Button view='accent' loading={submit.isPending || saveState === 'saving'} onClick={() => void send()}>
                 Отправить заявку
               </Button>
             )}
@@ -498,7 +528,11 @@ function DraftWizard({ app }: { app: ApplicationView }) {
               view='text'
               loading={cancel.isPending}
               onClick={() => {
-                if (window.confirm('Удалить черновик заявки?')) cancel.mutate(undefined, { onSuccess: () => navigate('/applications') });
+                if (window.confirm('Удалить черновик заявки?')) cancel.mutate(undefined, { onSuccess: () => {
+                  window.clearTimeout(timer.current);
+                  pending.current = {};
+                  navigate('/applications');
+                } });
               }}
             >
               Удалить черновик

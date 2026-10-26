@@ -373,3 +373,37 @@ body::after {
   background: #353535;
   color: var(--sigma-text);
 }
+
+/* Тема приложения имеет приоритет над стандартными токенами компонентов. */
+:root[data-theme=light], :root[data-theme=dark] {
+  --color-light-text-primary: var(--sigma-text);
+  --color-light-text-secondary: var(--sc-text-secondary);
+  --color-light-bg-primary: var(--sc-surface);
+  --color-light-bg-secondary: var(--sc-bg);
+  --color-light-base-bg-primary: var(--sc-surface);
+  --color-light-base-bg-secondary: var(--sc-bg);
+  --color-light-border-primary: var(--sc-border);
+  --color-light-accent-primary: var(--sc-accent);
+  --button-accent-base-bg-color: var(--sigma-cta);
+  --button-accent-color: var(--sigma-cta-text);
+}
+:root[data-theme=dark] {
+  --button-secondary-base-bg-color: #373737;
+  --color-light-status-muted-attention: #3b3026;
+  --color-light-status-attention: #e3b07d;
+  --color-light-status-muted-negative: #402a28;
+  --color-light-status-negative: #f0a091;
+  --button-secondary-hover-bg-color: #434343;
+  --button-secondary-active-bg-color: #303030;
+  --button-secondary-color: var(--sigma-text);
+  --button-tertiary-color: var(--sigma-text);
+  --button-disabled-bg-color: #2d2d2d;
+  --button-disabled-color: #969696;
+  --button-secondary-disabled-color: #969696;
+  --color-light-decorative-muted-alt-indigo: #3d3349;
+  --color-light-decorative-text-indigo: #ddc9ee;
+  --color-light-decorative-muted-alt-orange: #483629;
+  --color-light-decorative-text-orange: #f3c698;
+  --color-light-decorative-muted-alt-red: #472f2e;
+  --color-light-decorative-text-red: #ffb4a5;
+}

@@ -48,6 +48,7 @@ data class CreateDraftRequest(
 data class UpdateDraftRequest(
     val productCode: String? = null,
     val amount: BigDecimal? = null,
+    val clearAmount: Boolean = false,
     val termMonths: Int? = null,
     val purpose: Purpose? = null,
     val purposeDescription: String? = null,
@@ -211,7 +212,7 @@ class ApplicationService(
         val form = (json.tree(app.form) as ObjectNode).let { current -> r.form?.let { json.merge(current, it) } ?: current }
         val changes = DraftChanges(
             productId = productId,
-            amount = r.amount?.also(::requirePositive) ?: app.amount,
+            amount = if (r.clearAmount) null else r.amount?.also(::requirePositive) ?: app.amount,
             termMonths = r.termMonths?.also(::requirePositiveTerm) ?: app.termMonths,
             purpose = r.purpose ?: app.purpose,
             purposeDescription = r.purposeDescription?.take(MAX_TEXT) ?: app.purposeDescription,

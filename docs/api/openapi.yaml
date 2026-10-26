@@ -2511,6 +2511,10 @@ components:
           type:
           - number
           - "null"
+        clearAmount:
+          type: boolean
+          default: false
+          description: Очистить сумму в черновике. Если false, отсутствие amount сохраняет прежнюю сумму.
         termMonths:
           type:
           - integer

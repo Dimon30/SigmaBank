@@ -2,8 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
-import { AuthProvider } from '@smartcredit/shared';
+import { AuthProvider, ThemeProvider } from '@smartcredit/shared';
 import '@smartcredit/shared/styles.css';
+import '@smartcredit/shared/design.css';
 import './bank.css';
 import { App } from './App';
 
@@ -20,7 +21,7 @@ createRoot(document.getElementById('root')!).render(
           roles={['UNDERWRITER', 'HEAD']}
           wrongAppMessage='Это рабочее место сотрудника банка. Клиенты входят в кредитный кабинет — http://localhost:3000'
         >
-          <App />
+          <ThemeProvider><App /></ThemeProvider>
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>

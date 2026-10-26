@@ -1339,6 +1339,11 @@ export interface components {
         UpdateDraftRequest: {
             productCode: string | null;
             amount: number | null;
+            /**
+             * @description Очистить сумму в черновике. Если false, отсутствие amount сохраняет прежнюю сумму.
+             * @default false
+             */
+            clearAmount: boolean;
             /** Format: int32 */
             termMonths: number | null;
             /** @enum {string|null} */
