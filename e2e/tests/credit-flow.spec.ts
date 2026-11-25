@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { beginMetrics, finishAllMetrics } from '../browser-metrics';
+
+test.afterEach(finishAllMetrics);
 
 const CLIENT_URL = process.env.CLIENT_URL ?? 'http://localhost:3000';
 const BANK_URL = process.env.BANK_URL ?? 'http://localhost:3001';
@@ -9,6 +12,7 @@ const field = (page: Page, label: string) => page.getByRole('textbox', { name: l
 test('сквозной путь: заявка клиента → решение аналитика → подпись и выдача, без перезагрузок', async ({ browser }) => {
   // ---- Кабинет клиента: ООО «Профиль-М», инвестиционный кредит на 20 млн — выше лимита автоматического решения
   const client = await (await browser.newContext()).newPage();
+  await beginMetrics(client, 'client-web');
   await client.goto(`${CLIENT_URL}/login`);
   await client.getByRole('button', { name: /Профиль-М/ }).click();
   const creditLink = client.getByRole('navigation', { name: 'Основная навигация' })
@@ -50,6 +54,7 @@ test('сквозной путь: заявка клиента → решение 
 
   // ---- Рабочее место: аналитик берёт заявку и одобряет
   const bank = await (await browser.newContext()).newPage();
+  await beginMetrics(bank, 'bank-web');
   await bank.goto(`${BANK_URL}/login`);
   await bank.getByRole('button', { name: /Аналитикова Мария Викторовна/ }).click();
   await expect(bank.getByRole('heading', { name: 'Очередь заявок' })).toBeVisible();

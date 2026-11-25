@@ -6,6 +6,8 @@ import jakarta.servlet.DispatcherType
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.core.annotation.Order
+import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
@@ -31,6 +33,16 @@ import javax.crypto.spec.SecretKeySpec
  */
 @Configuration
 class SecurityConfig(private val props: AppProperties) {
+
+    /** Scrape разрешён только на внутреннем management-порту, не на публичном API. */
+    @Bean
+    @Order(0)
+    fun metricsSecurity(http: HttpSecurity): SecurityFilterChain = http
+        .securityMatcher(EndpointRequest.to("prometheus"))
+        .authorizeHttpRequests { it.anyRequest().access { _, context ->
+            org.springframework.security.authorization.AuthorizationDecision(context.request.localPort == 9091)
+        } }
+        .build()
 
     private val key: SecretKey by lazy {
         val bytes = props.jwt.secret.toByteArray()
@@ -67,6 +79,7 @@ class SecurityConfig(private val props: AppProperties) {
                     "/api/v1/system/**",
                 ).permitAll()
                 it.requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/demo-login", "/api/v1/auth/register").permitAll()
+                it.requestMatchers(HttpMethod.POST, "/api/v1/telemetry/vitals").permitAll()
                 it.requestMatchers(HttpMethod.GET, "/api/v1/auth/demo-accounts", "/api/v1/auth/registration/company").permitAll()
                 it.requestMatchers(HttpMethod.GET, "/api/v1/products", "/api/v1/products/**").permitAll()
                 it.requestMatchers(HttpMethod.POST, "/api/v1/products/recommendations", "/api/v1/products/*/calculation").permitAll()

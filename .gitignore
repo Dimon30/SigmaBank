@@ -30,3 +30,6 @@ docs-site/.repo-static/
 # Тесты и отчёты
 **/test-results/
 **/playwright-report/
+.metrics/
+e2e/node_modules/
+__pycache__/

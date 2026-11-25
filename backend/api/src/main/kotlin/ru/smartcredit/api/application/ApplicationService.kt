@@ -35,6 +35,8 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.OffsetDateTime
 import java.util.UUID
+import java.time.Duration
+import ru.smartcredit.api.observability.RuntimeMetrics
 
 data class CreateDraftRequest(
     val productCode: String? = null,
@@ -177,6 +179,7 @@ class ApplicationService(
     private val contracts: ContractRepository,
     private val documents: DocumentService,
     private val documentRepository: DocumentRepository,
+    private val metrics: RuntimeMetrics,
 ) {
     @Transactional
     fun createDraft(user: CurrentUser, request: CreateDraftRequest): ApplicationView {
@@ -383,6 +386,15 @@ class ApplicationService(
             throw ConflictException("VERSION_CONFLICT", "Заявку уже изменили — обновите страницу")
         }
         events.append(app, eventType, actor, user?.id, user?.name, app.status, to, payload)
+        val now = OffsetDateTime.now()
+        metrics.committed {
+            metrics.duration("conveyor.status.residence", app.status.name, Duration.between(app.updatedAt, now))
+            if (actor == ActorType.SYSTEM && to in setOf(ApplicationStatus.APPROVED, ApplicationStatus.COUNTER_OFFER,
+                    ApplicationStatus.REJECTED, ApplicationStatus.INFO_REQUESTED, ApplicationStatus.MANUAL_REVIEW)) {
+                app.submittedAt?.let { metrics.duration("conveyor.application.total", to.name, Duration.between(it, now)) }
+                metrics.automaticCycle(app.id, to.name, now)
+            }
+        }
     }
 
     /** Проверка полноты перед отправкой: список полей с понятными сообщениями. */

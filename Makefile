@@ -1,18 +1,20 @@
 SHELL := /bin/bash
 COMPOSE := docker compose
-# pnpm из PATH, иначе точная версия через npx (corepack не входит в Node ≥ 25)
-PNPM ?= $(shell command -v pnpm >/dev/null 2>&1 && echo pnpm || echo "npx -y pnpm@10.34.7")
+# Одна версия с packageManager/CI, независимо от глобального pnpm.
+PNPM ?= npx -y pnpm@10.34.7
 
-.PHONY: help up up-ai down reset logs ps stats test test-backend test-frontend lock-backend check e2e collection docs docs-build
+.PHONY: help up up-ai down reset logs ps stats test test-backend test-frontend lock-backend check e2e collection docs docs-build metrics-up metrics-down metrics-code metrics-benchmark metrics-credentials metrics-import metrics-sync
 
 help: ## Список команд
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
 up: ## Собрать и запустить все компоненты
-	$(COMPOSE) up -d --build
+	APP_COMMIT=$$(python3 scripts/metrics/manage.py version) $(COMPOSE) up -d --build
+	python3 scripts/metrics/manage.py deployment
 
 up-ai: ## То же + локальная LLM (профиль ai)
-	$(COMPOSE) --profile ai up -d --build
+	APP_COMMIT=$$(python3 scripts/metrics/manage.py version) $(COMPOSE) --profile ai up -d --build
+	python3 scripts/metrics/manage.py deployment
 
 down: ## Остановить
 	$(COMPOSE) --profile ai down
@@ -55,3 +57,27 @@ docs-build: ## Собрать сайт документации в docs-site/bui
 check: ## Smoke-проверка стенда и сквозной прогон шести демо-сценариев через API
 	./scripts/smoke.sh
 	python3 scripts/demo_scenarios.py
+
+metrics-up: ## Панель метрик: http://localhost:3030 (создаёт локальные пароли)
+	python3 scripts/metrics/manage.py up
+
+metrics-down: ## Остановить мониторинг, сохранив всю историю
+	python3 scripts/metrics/manage.py down
+
+metrics-credentials: ## Показать локальный логин и пароль Grafana
+	python3 scripts/metrics/manage.py credentials
+
+metrics-code: ## Измерить код, тестовое покрытие и размеры сборок; сохранить в историю
+	cd backend && LOG_FORMAT=logstash ./gradlew test codeMetrics --console=plain
+	cd frontend && $(PNPM) install --frozen-lockfile && $(PNPM) build && node scripts/code-metrics.mjs
+	python3 scripts/metrics/manage.py package
+
+metrics-benchmark: ## Изолированный стенд: 3 повтора с чистой БД и прогревом, затем браузеры
+	cd e2e && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 $(PNPM) install --frozen-lockfile
+	python3 scripts/metrics/manage.py benchmark
+
+metrics-import: ## Импорт CI-артефакта или каталога: make metrics-import FILE=путь
+	python3 scripts/metrics/manage.py import "$(FILE)"
+
+metrics-sync: ## Забрать измерения последних 30 запусков CI через авторизованный GitHub CLI
+	python3 scripts/metrics/manage.py sync

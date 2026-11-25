@@ -2,9 +2,30 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 
 plugins {
+    java
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.spring) apply false
     alias(libs.plugins.spring.boot) apply false
+}
+
+val metricsTools by configurations.creating
+dependencies {
+    metricsTools("org.ow2.asm:asm:9.8")
+    metricsTools("org.jetbrains.kotlin:kotlin-compiler-embeddable:2.3.21")
+}
+tasks.register<JavaExec>("codeMetrics") {
+    dependsOn(":api:classes", ":fns-common:classes", ":integration-mocks:classes")
+    classpath = metricsTools
+    mainClass.set(rootDir.resolve("../scripts/metrics/BackendMetrics.java").absolutePath)
+    args(rootDir.absolutePath, rootDir.resolve("../.metrics/backend-code.json").absolutePath)
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) })
+    outputs.upToDateWhen { false }
+}
+tasks.register<JavaExec>("metricsSelfTest") {
+    classpath = metricsTools
+    mainClass.set(rootDir.resolve("../scripts/metrics/BackendMetrics.java").absolutePath)
+    args("--self-test")
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) })
 }
 
 subprojects {

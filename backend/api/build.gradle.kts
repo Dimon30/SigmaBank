@@ -1,4 +1,5 @@
 plugins {
+    jacoco
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.spring)
     alias(libs.plugins.spring.boot)
@@ -11,6 +12,7 @@ dependencies {
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.boot.starter.actuator)
+    implementation("io.micrometer:micrometer-registry-prometheus")
     implementation(libs.spring.boot.starter.security)
     implementation(libs.spring.boot.starter.oauth2.resource.server)
     implementation(libs.spring.boot.starter.jdbc)
@@ -32,6 +34,12 @@ dependencies {
     testImplementation(libs.testcontainers.junit)
     testImplementation(libs.mockk)
     testRuntimeOnly(libs.junit.platform.launcher)
+}
+
+jacoco { toolVersion = "0.8.14" }
+tasks.test { finalizedBy(tasks.jacocoTestReport) }
+tasks.jacocoTestReport {
+    reports { xml.required.set(true); html.required.set(true) }
 }
 
 tasks.bootJar {

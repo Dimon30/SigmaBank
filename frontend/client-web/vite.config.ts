@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react';
 // В dev-режиме /api проксируется на локальный api (:8080); в контейнере это делает nginx.
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'VITE_');
+  const metricsEnv = loadEnv(mode, '.', 'METRICS_');
   const origin = env.VITE_API_ORIGIN;
   if (origin) {
     const url = new URL(origin);
@@ -23,7 +24,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
-      sourcemap: false,
+      sourcemap: metricsEnv.METRICS_SOURCEMAP === 'true',
       chunkSizeWarningLimit: 1500,
     },
   };

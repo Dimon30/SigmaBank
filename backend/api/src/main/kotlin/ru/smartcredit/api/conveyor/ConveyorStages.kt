@@ -41,6 +41,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.Period
 import java.time.ZoneId
+import ru.smartcredit.api.observability.RuntimeMetrics
 
 /**
  * Этапы кредитного конвейера. Каждый этап идемпотентен: если заявка уже не в ожидаемом статусе,
@@ -62,6 +63,7 @@ class ConveyorStages(
     private val json: Jsonb,
     private val contracts: ContractService,
     private val documents: DocumentService,
+    private val metrics: RuntimeMetrics,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -122,6 +124,11 @@ class ConveyorStages(
             val started = System.nanoTime()
             val result = call()
             val latency = (System.nanoTime() - started) / 1_000_000
+            metrics.elapsed("integration.source", source.name, when (result) {
+                is SourceResult.Ok -> "ok"
+                is SourceResult.NotFound -> "not_found"
+                is SourceResult.Unavailable -> "unavailable"
+            }, started)
             when (result) {
                 is SourceResult.Ok -> assessments.saveSource(app.id, source, "OK", result.data, latency, null)
                 is SourceResult.NotFound -> assessments.saveSource(app.id, source, "NOT_FOUND", null, latency, result.message)

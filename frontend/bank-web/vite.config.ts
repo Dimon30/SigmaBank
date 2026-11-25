@@ -1,8 +1,8 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
 // В dev-режиме /api проксируется на локальный api (:8080); в контейнере это делает nginx.
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
   publicDir: '../shared/public',
   server: {
@@ -12,7 +12,7 @@ export default defineConfig({
     },
   },
   build: {
-    sourcemap: false,
+    sourcemap: loadEnv(mode, '.', 'METRICS_').METRICS_SOURCEMAP === 'true',
     chunkSizeWarningLimit: 1500,
   },
-});
+}));

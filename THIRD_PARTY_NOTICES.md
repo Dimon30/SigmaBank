@@ -24,6 +24,22 @@
 | Qwen3-4B-Instruct-2507 (Alibaba Cloud, Qwen Team), квантизация Q4_K_M, тег Ollama `qwen3:4b-instruct-2507-q4_K_M` | Apache-2.0 | Опционально (профиль `ai`): помощник клиента и саммари досье. Скачивается из реестра Ollama при первом запуске профиля, в репозиторий не входит |
 | Любая модель из уже установленного Ollama (`LLM_BASE_URL`, `LLM_MODEL`); проверено с `qwen3.5:9b-mlx` | Apache-2.0 (проверено командой `ollama show --license`) | Альтернатива профилю `ai`: модель не скачивается и в решение не входит. Модели с некоммерческими лицензиями (например, Qwen Research License) не используем |
 
+## Мониторинг и измерения
+
+| Компонент | Версия | Лицензия | Назначение |
+|---|---|---|---|
+| Prometheus | 3.5.0 | Apache-2.0 | Отдельный сервис временных рядов |
+| Grafana OSS | 12.2.0 | AGPL-3.0-only | Отдельный неизменённый сервис панели разработчиков |
+| k6 | 1.3.0 | AGPL-3.0-only | Отдельный инструмент нагрузочных прогонов |
+| psycopg / psycopg-binary | 3.2.6 | LGPL-3.0-or-later | Драйвер отдельного приёмника истории; binary включает libpq и зависимости по их лицензиям |
+| ASM | 9.8 | BSD-3-Clause | Анализ JVM-классов при сборке |
+| Kotlin compiler embeddable | 2.3.21 | Apache-2.0 | PSI-анализ исходного Kotlin при сборке |
+| JaCoCo | 0.8.14 | EPL-2.0 | Покрытие backend-тестов |
+| web-vitals | 5.1.0 | Apache-2.0 | LCP, INP и CLS обоих фронтендов |
+| v8-to-istanbul | 9.3.0 | ISC | Покрытие исходного TypeScript по браузерным сценариям |
+
+Сервисы запускаются локально из открытых образов, без регистрации и платных API. Grafana/k6 не встраиваются в приложение и не модифицируются. Конфигурация панели хранится в `monitoring/`.
+
 ## Наборы данных
 
 Сторонние наборы данных не используются. Все демо-данные (компании, сотрудники, заявки, документы, финансовые показатели, тексты ленты) синтетические и созданы командой.
@@ -103,7 +119,7 @@
 
 <!-- backend-licenses:start -->
 
-Сформировано скриптом `scripts/backend_licenses.py` из lock-файлов Gradle (runtimeClasspath модулей api, integration-mocks, fns-common) и POM-файлов: 111 библиотек. Сводка: Apache-2.0 — 100, MIT — 4, EPL-2.0 / LGPL-2.1 — 2, BSD-3-Clause — 2, EPL-2.0 / GPL-2.0-with-classpath-exception — 1, BSD-2-Clause / CC0-1.0 — 1, BSD-2-Clause — 1.
+Сформировано скриптом `scripts/backend_licenses.py` из lock-файлов Gradle (runtimeClasspath модулей api, integration-mocks, fns-common) и POM-файлов: 118 библиотек. Сводка: Apache-2.0 — 107, MIT — 4, EPL-2.0 / LGPL-2.1 — 2, BSD-3-Clause — 2, EPL-2.0 / GPL-2.0-with-classpath-exception — 1, BSD-2-Clause / CC0-1.0 — 1, BSD-2-Clause — 1.
 
 | Группа | Артефакт | Версия | Лицензия |
 |---|---|---|---|
@@ -125,6 +141,13 @@
 | io.micrometer | micrometer-core | 1.17.1 | Apache-2.0 |
 | io.micrometer | micrometer-jakarta9 | 1.17.1 | Apache-2.0 |
 | io.micrometer | micrometer-observation | 1.17.1 | Apache-2.0 |
+| io.micrometer | micrometer-registry-prometheus | 1.17.1 | Apache-2.0 |
+| io.prometheus | prometheus-metrics-config | 1.7.0 | Apache-2.0 |
+| io.prometheus | prometheus-metrics-core | 1.7.0 | Apache-2.0 |
+| io.prometheus | prometheus-metrics-exposition-formats | 1.7.0 | Apache-2.0 |
+| io.prometheus | prometheus-metrics-exposition-textformats | 1.7.0 | Apache-2.0 |
+| io.prometheus | prometheus-metrics-model | 1.7.0 | Apache-2.0 |
+| io.prometheus | prometheus-metrics-tracer-common | 1.7.0 | Apache-2.0 |
 | io.swagger.core.v3 | swagger-annotations-jakarta | 2.2.55 | Apache-2.0 |
 | io.swagger.core.v3 | swagger-core-jakarta | 2.2.55 | Apache-2.0 |
 | io.swagger.core.v3 | swagger-models-jakarta | 2.2.55 | Apache-2.0 |
