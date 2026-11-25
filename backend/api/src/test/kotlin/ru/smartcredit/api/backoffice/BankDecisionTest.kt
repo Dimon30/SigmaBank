@@ -70,6 +70,25 @@ class BankDecisionTest : ApiTest() {
     }
 
     @Test
+    fun `при отказе условия предложения не проверяются и предложение не создаётся`() {
+        val id = applicationInReview()
+        val analyst = tokenFor("analyst")
+        mvc.post("/api/v1/bank/applications/$id/decision") {
+            header("Authorization", "Bearer $analyst")
+            header("Idempotency-Key", UUID.randomUUID().toString())
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"outcome":"REJECTED","amount":999999999,"termMonths":0,"rate":0,"clientMessage":"Отказ по результатам проверки"}"""
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.application.status") { value("REJECTED") }
+            jsonPath("$.offer") { doesNotExist() }
+        }
+        assertThat(decisionCount(id)).isEqualTo(1)
+        assertThat(jdbc.sql("select count(*) from offers where application_id = :id")
+            .param("id", id).query(Long::class.java).single()).isZero()
+    }
+
+    @Test
     fun `запрос информации сохраняет очищенные данные и возвращает новое состояние досье`() {
         val id = applicationInReview()
         val analyst = tokenFor("analyst")

@@ -168,7 +168,7 @@ class BankQueryService(
                 canAssign = app.status == ApplicationStatus.MANUAL_REVIEW && app.assigneeId != user.id,
                 canDecide = app.status == ApplicationStatus.MANUAL_REVIEW,
                 canRequestInfo = Transitions.allowed(app.status, ApplicationStatus.INFO_REQUESTED, ActorType.EMPLOYEE),
-                decisionLimit = if (user.role == Role.HEAD) null else BankDecisionService.ANALYST_LIMIT,
+                decisionLimit = if (user.role == Role.HEAD) null else EmployeeDecisionPolicy.ANALYST_LIMIT,
             ),
         )
     }

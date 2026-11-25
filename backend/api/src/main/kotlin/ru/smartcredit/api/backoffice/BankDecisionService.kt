@@ -1,6 +1,5 @@
 package ru.smartcredit.api.backoffice
 
-import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import ru.smartcredit.api.application.ActorType
@@ -12,7 +11,6 @@ import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.application.Transitions
 import ru.smartcredit.api.assessment.AssessmentRepository
-import ru.smartcredit.api.assessment.CreditPolicy
 import ru.smartcredit.api.assessment.Grade
 import ru.smartcredit.api.assessment.InfoRequestDraft
 import ru.smartcredit.api.assessment.OfferTerms
@@ -20,17 +18,12 @@ import ru.smartcredit.api.assessment.Outcome
 import ru.smartcredit.api.assessment.PolicyDecision
 import ru.smartcredit.api.assessment.Reason
 import ru.smartcredit.api.auth.CurrentUser
-import ru.smartcredit.api.auth.Role
-import ru.smartcredit.api.common.ApiException
 import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.common.ConflictException
 import ru.smartcredit.api.common.Idempotency
 import ru.smartcredit.api.common.NotFoundException
-import ru.smartcredit.api.common.UnprocessableException
-import ru.smartcredit.api.product.LoanMath
 import ru.smartcredit.api.product.ProductRepository
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.util.UUID
 
 /** Команды сотрудника банка. Фасад дополняет результат актуальным досье в той же транзакции. */
@@ -66,20 +59,8 @@ class BankDecisionService(
 
         val offer: OfferTerms? = if (target == ApplicationStatus.REJECTED) null else {
             val grade = assessments.latestScoring(app.id)?.grade?.let(Grade::valueOf)
-            val amount = r.amount ?: app.amount!!
-            val term = r.termMonths ?: app.termMonths!!
-            val rate = r.rate ?: product.baseRate.add(grade?.ratePremium ?: BigDecimal.ZERO)
-            val problems = buildList {
-                if (amount < product.minAmount || amount > product.maxAmount) add("Сумма вне лимитов продукта: ${CreditPolicy.rub(product.minAmount)} — ${CreditPolicy.rub(product.maxAmount)}")
-                if (term < product.minTermMonths || term > product.maxTermMonths) add("Срок вне лимитов продукта: ${product.minTermMonths}–${product.maxTermMonths} мес.")
-                if (rate < product.baseRate) add("Ставка не может быть ниже базовой ставки продукта ${product.baseRate}%")
-            }
-            if (problems.isNotEmpty()) throw UnprocessableException("BAD_TERMS", problems.joinToString("; "))
-            if (user.role != Role.HEAD && amount > ANALYST_LIMIT) {
-                throw ApiException(HttpStatus.FORBIDDEN, "ABOVE_ANALYST_LIMIT",
-                    "Сумма выше лимита аналитика ${CreditPolicy.rub(ANALYST_LIMIT)} — нужно решение руководителя")
-            }
-            OfferTerms(product.code, amount, term, rate.setScale(2, RoundingMode.HALF_UP), LoanMath.annuityPayment(amount, rate, term))
+            EmployeeDecisionPolicy.offer(product, r.amount ?: app.amount!!, r.termMonths ?: app.termMonths!!,
+                r.rate, grade, user.role)
         }
 
         val decision = PolicyDecision(
@@ -109,6 +90,6 @@ class BankDecisionService(
 
     companion object {
         /** Лимит решения кредитного аналитика; выше — только руководитель. */
-        val ANALYST_LIMIT: BigDecimal = BigDecimal(30_000_000)
+        val ANALYST_LIMIT: BigDecimal = EmployeeDecisionPolicy.ANALYST_LIMIT
     }
 }
