@@ -1,12 +1,12 @@
 package ru.smartcredit.api.assessment
 
+import ru.smartcredit.api.common.MoneyFormat
 import ru.smartcredit.api.product.LoanMath
 import ru.smartcredit.api.product.Product
 import ru.smartcredit.fns.EntityStatus
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
-import java.util.Locale
 
 enum class Outcome { APPROVED, COUNTER_OFFER, REJECTED, INFO_REQUESTED, MANUAL_REVIEW }
 
@@ -224,5 +224,5 @@ object CreditPolicy {
 
     private fun pct(x: BigDecimal) = "${x.multiply(BigDecimal(100)).setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()}%"
 
-    fun rub(x: BigDecimal) = String.format(Locale.US, "%,d ₽", x.setScale(0, RoundingMode.HALF_UP).toLong()).replace(',', ' ')
+    fun rub(x: BigDecimal) = MoneyFormat.rub(x)
 }

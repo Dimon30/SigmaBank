@@ -13,7 +13,6 @@ import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.assessment.AssessmentRepository
-import ru.smartcredit.api.assessment.CreditPolicy
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.common.ApiException
 import ru.smartcredit.api.common.BadRequestException
@@ -21,7 +20,6 @@ import ru.smartcredit.api.common.ConflictException
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.common.NotFoundException
 import ru.smartcredit.api.common.UnprocessableException
-import ru.smartcredit.api.company.Company
 import ru.smartcredit.api.company.CompanyRepository
 import ru.smartcredit.api.config.AppProperties
 import ru.smartcredit.api.integration.IntegrationHttp
@@ -29,19 +27,12 @@ import ru.smartcredit.api.integration.SourceCode
 import ru.smartcredit.api.integration.StatementsData
 import ru.smartcredit.fns.reports.IncomeStatementLines
 import ru.smartcredit.fns.reports.ReportKind
-import ru.smartcredit.fns.reports.UsnLines
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.OffsetDateTime
-import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 import java.util.HexFormat
 import java.util.UUID
-
-/** Результат сверки документа: ok = true — совпало, false — расхождение, null — справочная строка. */
-data class DocumentCheck(val ok: Boolean?, val text: String)
 
 data class DocumentView(
     val id: UUID,
@@ -69,21 +60,6 @@ data class DocumentView(
     val canDelete: Boolean,
 )
 
-/** Выручка, подтверждённая документом клиента. */
-data class DocumentRevenue(
-    val documentId: UUID,
-    /** В годовом выражении — ею пользуется кредитная политика. */
-    val amount: BigDecimal,
-    /** Как указано в документе. */
-    val reported: BigDecimal,
-    val year: Int,
-    /** Дней деятельности в отчётном году, если бизнес зарегистрирован в этом году. */
-    val activeDays: Int?,
-    val source: String,
-)
-
-data class DocumentEvidence(val revenue: DocumentRevenue?, val innMismatch: Boolean)
-
 class DocumentFile(val fileName: String, val contentType: String, val bytes: ByteArray)
 
 data class DemoDocument(val form: String, val title: String, val year: Int, val formats: List<String>)
@@ -93,6 +69,7 @@ class DocumentService(
     private val documents: DocumentRepository,
     private val storage: DocumentStorage,
     private val recognition: ReportRecognitionService,
+    private val evidencePolicy: DocumentEvidencePolicy,
     private val applications: ApplicationRepository,
     private val companies: CompanyRepository,
     private val events: EventRepository,
@@ -173,11 +150,12 @@ class DocumentService(
         val girbo = assessments.sources(app.id).lastOrNull { it.source == SourceCode.GIRBO && it.status == "OK" }
             ?.payload?.let { json.read(it, StatementsData::class.java) }
         val declared = declaredRevenue(app)
-        val evidence = select(docs, company)
+        val year = latestYear()
+        val evidence = evidencePolicy.evidence(docs, company.inn, company.registeredAt, year).revenue
         val canDelete = viewer != null && !viewer.isEmployee && app.status in UPLOAD_STATUSES
         return docs.map { d ->
-            val revenue = d.revenue()
-            val annual = annualize(d, company)
+            val revenue = evidencePolicy.revenue(d)
+            val annual = evidencePolicy.annualize(d, company.registeredAt)
             DocumentView(
                 id = d.id, fileName = d.fileName, contentType = d.contentType, sizeBytes = d.sizeBytes, uploadedAt = d.createdAt,
                 status = d.status, statusTitle = STATUS_TITLES.getValue(d.status), method = d.method?.title,
@@ -185,7 +163,7 @@ class DocumentService(
                 revenueLine = d.kind?.let(::revenueLine), netProfit = d.lines[IncomeStatementLines.NET_PROFIT],
                 annualizedRevenue = annual?.takeIf { it.activeDays != null }?.amount,
                 usedAsEvidence = evidence?.documentId == d.id,
-                checks = checks(d, company, declared, girbo?.revenue, annual),
+                checks = evidencePolicy.checks(d, company.inn, company.registeredAt, year, declared, girbo?.revenue),
                 recognitionMs = d.recognitionMs, canDelete = canDelete,
             )
         }
@@ -193,81 +171,9 @@ class DocumentService(
 
     /** Что документы дают оценке заявки: подтверждённая выручка и признак «чужого» документа. */
     fun evidence(app: Application): DocumentEvidence {
-        val docs = documents.listByApplication(app.id).filter { it.status == DocumentStatus.RECOGNIZED }
+        val docs = documents.listByApplication(app.id)
         val company = companies.findById(app.companyId)!!
-        return DocumentEvidence(select(docs, company), docs.any { it.docInn != null && it.docInn != company.inn })
-    }
-
-    /** Свежий документ с ИНН компании и выручкой; при нескольких — за последний год, затем последний загруженный. */
-    private fun select(docs: List<StoredDocument>, company: Company): DocumentRevenue? =
-        docs.filter { it.status == DocumentStatus.RECOGNIZED && it.docInn == company.inn && (it.docYear ?: 0) >= latestYear() }
-            .sortedWith(compareByDescending<StoredDocument> { it.docYear }.thenByDescending { it.createdAt })
-            .firstNotNullOfOrNull { annualize(it, company) }
-
-    /**
-     * Выручка в годовом выражении. Если бизнес зарегистрирован в отчётном году, доход за неполный год
-     * пересчитывается на 365 дней по дате регистрации из ЕГРЮЛ/ЕГРИП; меньше 60 дней — не подтверждение.
-     */
-    private fun annualize(d: StoredDocument, company: Company): DocumentRevenue? {
-        val reported = d.revenue() ?: return null
-        val year = d.docYear ?: return null
-        val registered = company.registeredAt
-        val activeDays = if (registered != null && registered.year == year) {
-            ChronoUnit.DAYS.between(registered, LocalDate.of(year, 12, 31)).toInt() + 1
-        } else null
-        if (activeDays != null && activeDays < MIN_ACTIVE_DAYS) return null
-        val daysInYear = LocalDate.of(year, 1, 1).lengthOfYear()
-        val amount = if (activeDays == null) reported
-        else reported.multiply(BigDecimal(daysInYear)).divide(BigDecimal(activeDays), 0, RoundingMode.HALF_UP)
-        val source = "${GENITIVE.getValue(d.kind!!)} за $year г., стр. ${revenueLine(d.kind)}" +
-            (if (activeDays != null) " (в годовом выражении)" else "")
-        return DocumentRevenue(d.id, amount, reported, year, activeDays, source)
-    }
-
-    private fun checks(
-        d: StoredDocument, company: Company, declared: BigDecimal?, girbo: BigDecimal?, annual: DocumentRevenue?,
-    ): List<DocumentCheck> = buildList {
-        when (d.status) {
-            DocumentStatus.FAILED -> {
-                add(DocumentCheck(false, "Файл не удалось прочитать: ${d.error ?: "неизвестная ошибка"}"))
-                return@buildList
-            }
-            DocumentStatus.UNRECOGNIZED -> {
-                add(DocumentCheck(false, "Не нашли в документе выручку и реквизиты. Подойдут отчёт о финансовых результатах " +
-                    "(ОКУД 0710002) или декларация по УСН (КНД 1152017)"))
-                return@buildList
-            }
-            DocumentStatus.RECOGNIZED -> Unit
-        }
-        when (d.docInn) {
-            null -> add(DocumentCheck(false, "ИНН в документе не найден"))
-            company.inn -> add(DocumentCheck(true, "ИНН ${d.docInn} совпадает с ИНН компании"))
-            else -> add(DocumentCheck(false, "ИНН в документе (${d.docInn}) не совпадает с ИНН компании ${company.inn}"))
-        }
-        val latest = latestYear()
-        when {
-            d.docYear == null -> add(DocumentCheck(false, "Отчётный год не найден"))
-            d.docYear >= latest -> add(DocumentCheck(true, "Отчётный период — ${d.docYear} год"))
-            else -> add(DocumentCheck(false, "Документ за ${d.docYear} год устарел — нужен за $latest год"))
-        }
-        val revenue = d.revenue() ?: return@buildList
-        add(DocumentCheck(null, "${if (d.kind == ReportKind.USN_DECLARATION) "Доходы" else "Выручка"} по документу: " +
-            "${CreditPolicy.rub(revenue)} (стр. ${revenueLine(d.kind!!)})"))
-        if (annual?.activeDays != null) {
-            add(DocumentCheck(null, "Бизнес зарегистрирован ${company.registeredAt!!.format(DATE)}: ${CreditPolicy.rub(annual.reported)} " +
-                "за ${annual.activeDays} дн. — это ${CreditPolicy.rub(annual.amount)} в годовом выражении"))
-        }
-        val yearly = annual?.amount ?: revenue
-        declared?.let { add(compare(yearly, it, "с выручкой, указанной в заявке")) }
-        girbo?.let { add(compare(yearly, it, "с отчётностью в ГИР БО (стр. 2110)")) }
-    }
-
-    private fun compare(document: BigDecimal, other: BigDecimal, what: String): DocumentCheck {
-        if (other.signum() == 0) return DocumentCheck(null, "Сравнение $what невозможно: там указан ноль")
-        val diff = document.subtract(other).abs().divide(other, 4, RoundingMode.HALF_UP)
-        val pct = diff.multiply(BigDecimal(100)).setScale(0, RoundingMode.HALF_UP).toPlainString()
-        return if (diff <= TOLERANCE) DocumentCheck(true, "Совпадает $what (расхождение $pct%)")
-        else DocumentCheck(false, "Расходится $what на $pct%")
+        return evidencePolicy.evidence(docs, company.inn, company.registeredAt, latestYear())
     }
 
     private fun loadForClient(user: CurrentUser, applicationId: UUID): Application {
@@ -279,8 +185,6 @@ class DocumentService(
     private fun declaredRevenue(app: Application): BigDecimal? =
         json.tree(app.form).at("/finance/annualRevenue").takeIf { it.isNumber }?.decimalValue()?.takeIf { it.signum() > 0 }
 
-    private fun StoredDocument.revenue(): BigDecimal? = kind?.let { lines[revenueLine(it)] }
-
     private fun safeName(original: String?, type: FileType): String {
         val base = original?.substringAfterLast('/')?.substringAfterLast('\\')
             ?.filter { it >= ' ' && it !in "<>:\"|?*" }?.trim()?.take(120)
@@ -289,23 +193,12 @@ class DocumentService(
 
     companion object {
         private val UPLOAD_STATUSES = setOf(ApplicationStatus.DRAFT, ApplicationStatus.INFO_REQUESTED)
-        private const val MIN_ACTIVE_DAYS = 60
-        private val TOLERANCE = BigDecimal("0.15")
-        private val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
         private val STATUS_TITLES = mapOf(
             DocumentStatus.RECOGNIZED to "Распознан",
             DocumentStatus.UNRECOGNIZED to "Не распознан",
             DocumentStatus.FAILED to "Не удалось прочитать",
         )
-        private val GENITIVE = mapOf(
-            ReportKind.INCOME_STATEMENT to "отчёт о финансовых результатах",
-            ReportKind.USN_DECLARATION to "декларация по УСН",
-        )
-
-        fun revenueLine(kind: ReportKind): String = when (kind) {
-            ReportKind.INCOME_STATEMENT -> IncomeStatementLines.REVENUE
-            ReportKind.USN_DECLARATION -> UsnLines.INCOME_YEAR
-        }
+        fun revenueLine(kind: ReportKind): String = DocumentEvidencePolicy.revenueLine(kind)
 
         /** Последний завершённый год: в 2026 году это отчётность за 2025-й. */
         fun latestYear(): Int = LocalDate.now().year - 1
