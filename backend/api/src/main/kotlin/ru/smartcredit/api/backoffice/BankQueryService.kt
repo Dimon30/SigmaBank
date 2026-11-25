@@ -11,6 +11,7 @@ import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.application.query.ClientTimeline
 import ru.smartcredit.api.application.Transitions
 import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.query.AssessmentSourceQueryService
 import ru.smartcredit.api.assessment.Factor
 import ru.smartcredit.api.assessment.Grade
 import ru.smartcredit.api.assessment.OfferTerms
@@ -24,11 +25,6 @@ import ru.smartcredit.api.common.NotFoundException
 import ru.smartcredit.api.company.CompanyService
 import ru.smartcredit.api.contract.ContractRepository
 import ru.smartcredit.api.document.DocumentQueryService
-import ru.smartcredit.api.integration.BkiReportData
-import ru.smartcredit.api.integration.SourceCode
-import ru.smartcredit.api.integration.StatementsData
-import ru.smartcredit.api.integration.TaxpayerData
-import ru.smartcredit.api.integration.TurnoverData
 import ru.smartcredit.api.product.ProductRepository
 import ru.smartcredit.api.product.ScheduleRow
 import java.time.OffsetDateTime
@@ -40,6 +36,7 @@ class BankQueryService(
     private val applications: ApplicationRepository,
     private val events: EventRepository,
     private val assessments: AssessmentRepository,
+    private val sources: AssessmentSourceQueryService,
     private val companyService: CompanyService,
     private val products: ProductRepository,
     private val contracts: ContractRepository,
@@ -115,9 +112,7 @@ class BankQueryService(
     fun dossier(user: CurrentUser, id: UUID): Dossier {
         val app = applications.findById(id)?.takeIf { it.status != ApplicationStatus.DRAFT } ?: throw NotFoundException("Заявка не найдена")
         val product = app.productId?.let(products::findById)
-        val stored = assessments.sources(app.id)
-        fun <T> ok(source: SourceCode, type: Class<T>): T? =
-            stored.firstOrNull { it.source == source && it.status == "OK" }?.payload?.let { json.read(it, type) }
+        val sourceData = sources.read(app.id)
         val decisions = assessments.decisions(app.id)
         val latestSystem = decisions.lastOrNull { it.decidedBy == "SYSTEM" }
         val recommended = latestSystem?.let { json.tree(it.metrics).get("offer") }?.takeIf { it.isObject }?.let {
@@ -138,11 +133,11 @@ class BankQueryService(
                 app.submittedAt, assignee?.fullName, app.assigneeId, app.version,
             ),
             company = companyService.view(app.companyId),
-            taxpayer = ok(SourceCode.PB, TaxpayerData::class.java),
-            statements = ok(SourceCode.GIRBO, StatementsData::class.java),
-            creditReport = ok(SourceCode.BKI, BkiReportData::class.java),
-            turnover = ok(SourceCode.ABS, TurnoverData::class.java),
-            sources = stored.map {
+            taxpayer = sourceData.taxpayer,
+            statements = sourceData.statements,
+            creditReport = sourceData.creditReport,
+            turnover = sourceData.turnover,
+            sources = sourceData.states.map {
                 SourceView(it.source, it.source.title, it.status, SOURCE_STATUS[it.status] ?: it.status, it.latencyMs, it.error, it.createdAt)
             },
             scoring = scoring?.let {

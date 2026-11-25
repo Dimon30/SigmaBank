@@ -18,14 +18,13 @@ import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.application.query.ClientTimeline
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.query.AssessmentSourceQueryService
 import ru.smartcredit.api.assessment.CreditPolicy
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.company.Company
 import ru.smartcredit.api.company.CompanyRepository
 import ru.smartcredit.api.integration.SourceClients
-import ru.smartcredit.api.integration.SourceCode
 import ru.smartcredit.api.integration.SourceResult
 import ru.smartcredit.api.integration.TaxpayerData
 import ru.smartcredit.api.integration.TurnoverData
@@ -101,7 +100,7 @@ class FeedService(
     private val companies: CompanyRepository,
     private val applications: ApplicationRepository,
     private val events: EventRepository,
-    private val assessments: AssessmentRepository,
+    private val sources: AssessmentSourceQueryService,
     private val insights: CompanyInsights,
 ) {
     fun feed(user: CurrentUser): FeedResponse {
@@ -142,9 +141,8 @@ class FeedService(
 
     private fun context(company: Company, apps: List<Application>): Context {
         val latest = apps.firstOrNull { it.status != ApplicationStatus.DRAFT }
-        val sources = latest?.let { assessments.sources(it.id).associateBy { s -> s.source } }.orEmpty()
-        val fromApps = sources[SourceCode.PB]?.takeIf { it.status == "OK" }?.payload?.let { json.read(it, TaxpayerData::class.java) } to
-            sources[SourceCode.ABS]?.takeIf { it.status == "OK" }?.payload?.let { json.read(it, TurnoverData::class.java) }
+        val sourceData = latest?.let { sources.read(it.id) }
+        val fromApps = sourceData?.taxpayer to sourceData?.turnover
         val (taxpayer, turnover) = if (fromApps.first != null || fromApps.second != null) fromApps else insights.of(company.inn)
         val section = company.okvedMain?.let(Okved::sectionOf)
         val stages = if (apps.isEmpty()) setOf("NONE") else apps.map { stageOf(it.status) }.toSet()
