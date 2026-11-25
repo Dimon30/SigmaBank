@@ -5,7 +5,7 @@ import { Plate } from '@alfalab/core-components-plate';
 import { Select } from '@alfalab/core-components-select';
 import { Textarea } from '@alfalab/core-components-textarea';
 import { Typography } from '@alfalab/core-components-typography';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { trackProductEvent } from '../analytics';
 import {
@@ -28,7 +28,8 @@ import {
   type FieldProblem,
   type PurposeCode,
 } from '@smartcredit/shared';
-import { useApplication, useCancel, useCompany, useProducts, usePurposes, useSaveDraft, useSubmit, type DraftPatch } from '../api';
+import { useApplication, useCancel, useCompany, useProducts, usePurposes, useSubmit } from '../api';
+import { useDraftAutosave } from '../hooks/useDraftAutosave';
 import { ContractCard, SignCard } from '../components/Contract';
 import { DocumentList, DocumentUpload } from '../components/Documents';
 import { InfoRequestCard, OfferCard, RejectionCard } from '../components/Decision';
@@ -50,48 +51,11 @@ const STEPS = ['Условия', 'Финансы', 'Обеспечение', 'П
 const TERMS = [3, 6, 12, 18, 24, 36, 48, 60, 72, 84];
 const COLLATERAL_TYPES = Object.entries(COLLATERAL_TITLES).map(([key, content]) => ({ key, content }));
 
-interface LocalDraft {
-  productCode: string | null;
-  amount: number | null;
-  termMonths: number | null;
-  purpose: PurposeCode | null;
-  purposeDescription: string;
-  form: ApplicationForm;
-  bkiConsent: boolean;
-}
-
 function stepOf(field: string): number {
   if (field.startsWith('form.finance')) return 1;
   if (field.startsWith('form.collateral') || field.startsWith('form.guarantee')) return 2;
   if (field === 'bkiConsent' || field.startsWith('form.confirmations')) return 3;
   return 0;
-}
-
-/** Пути изменённых полей (form.finance.annualRevenue и т. п.) — чтобы снимать ошибки только с них. */
-function changedFields(patch: DraftPatch): string[] {
-  const out: string[] = [];
-  const walk = (prefix: string, value: unknown) => {
-    if (value && typeof value === 'object' && !Array.isArray(value)) {
-      for (const [k, v] of Object.entries(value)) walk(`${prefix}.${k}`, v);
-    } else {
-      out.push(prefix);
-    }
-  };
-  for (const [k, v] of Object.entries(patch)) {
-    if (k === 'form') walk('form', v);
-    else out.push(k);
-  }
-  return out;
-}
-
-/** Глубокое слияние частичных изменений формы для очереди автосохранения. */
-function mergeForm(a: ApplicationForm = {}, b: ApplicationForm = {}): ApplicationForm {
-  const out: Record<string, unknown> = { ...a };
-  for (const [k, v] of Object.entries(b)) {
-    const prev = out[k];
-    out[k] = v && typeof v === 'object' && prev && typeof prev === 'object' ? { ...prev, ...v } : v;
-  }
-  return out as ApplicationForm;
 }
 
 function DraftWizard({ app }: { app: ApplicationView }) {
@@ -100,96 +64,19 @@ function DraftWizard({ app }: { app: ApplicationView }) {
   const products = useProducts();
   const purposes = usePurposes();
   const company = useCompany();
-  const save = useSaveDraft(app.id);
   const submit = useSubmit(app.id);
   const cancel = useCancel(app.id);
 
   const [step, setStep] = useState(0);
   useEffect(() => { trackProductEvent(token, 'DRAFT_OPENED', app.id); }, [token, app.id]);
   useEffect(() => { trackProductEvent(token, 'FORM_STEP_VIEWED', app.id, ['terms', 'finance', 'collateral', 'review'][step]); }, [token, app.id, step]);
-  const [draft, setDraft] = useState<LocalDraft>(() => ({
-    productCode: app.product?.code ?? null,
-    amount: app.amount,
-    termMonths: app.termMonths,
-    purpose: app.purpose?.code ?? null,
-    purposeDescription: app.purposeDescription ?? '',
-    form: app.form ?? {},
-    bkiConsent: app.bkiConsent,
-  }));
-  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
-  const [saveError, setSaveError] = useState<string | null>(null);
   const [problems, setProblems] = useState<FieldProblem[]>([]);
-
-  const version = useRef(app.version);
-  const pending = useRef<DraftPatch>({});
-  const timer = useRef<number | undefined>(undefined);
-  const inflight = useRef<Promise<boolean> | null>(null);
+  const { draft, saveState, saveError, change, setForm, flush, discardPending } = useDraftAutosave(app, (touched) => {
+    setProblems((ps) => ps.filter((p) => !touched.some((f) => p.field === f || p.field.startsWith(`${f}.`))));
+  });
 
   const product = useMemo(() => products.data?.find((p) => p.code === draft.productCode), [products.data, draft.productCode]);
   const problemFor = (field: string) => problems.find((p) => p.field === field)?.message;
-
-  /** Отправка накопленных изменений: строго по одной, с версией из последнего ответа сервера. */
-  const flush = async (): Promise<boolean> => {
-    window.clearTimeout(timer.current);
-    while (inflight.current) {
-      if (!await inflight.current) return false;
-    }
-    const patch = pending.current;
-    if (Object.keys(patch).length === 0) return true;
-    pending.current = {};
-    setSaveState('saving');
-    const run = save
-      .mutateAsync({ version: version.current, patch })
-      .then((res) => {
-        version.current = res.version;
-        setSaveState('saved');
-        setSaveError(null);
-        return true;
-      })
-      .catch((e: unknown) => {
-        pending.current = {
-          ...patch,
-          ...pending.current,
-          ...(patch.form || pending.current.form ? { form: mergeForm(patch.form, pending.current.form) } : {}),
-        };
-        setSaveState('error');
-        setSaveError(e instanceof ApiError ? e.message : 'Не удалось сохранить');
-        return false;
-      })
-      .finally(() => {
-        inflight.current = null;
-      });
-    inflight.current = run;
-    return await run && await flush();
-  };
-  const flushRef = useRef(flush);
-  flushRef.current = flush;
-
-  useEffect(() => {
-    if (app.version <= version.current || inflight.current || Object.keys(pending.current).length) return;
-    version.current = app.version;
-    setDraft({
-      productCode: app.product?.code ?? null, amount: app.amount, termMonths: app.termMonths,
-      purpose: app.purpose?.code ?? null, purposeDescription: app.purposeDescription ?? '',
-      form: app.form ?? {}, bkiConsent: app.bkiConsent,
-    });
-  }, [app]);
-
-  const change = (local: Partial<LocalDraft>, patch: DraftPatch) => {
-    setDraft((d) => ({ ...d, ...local, form: local.form ? mergeForm(d.form, local.form) : d.form }));
-    pending.current = {
-      ...pending.current,
-      ...patch,
-      form: patch.form ? mergeForm(pending.current.form, patch.form) : pending.current.form,
-    };
-    if (!pending.current.form) delete pending.current.form;
-    const touched = changedFields(patch);
-    setProblems((ps) => ps.filter((p) => !touched.some((f) => p.field === f || p.field.startsWith(`${f}.`))));
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => void flush(), 700);
-  };
-
-  const setForm = (form: ApplicationForm) => change({ form }, { form });
 
   /** Цифры из распознанного документа — в поля «Финансы». */
   const applyDocument = (doc: DocumentView) => {
@@ -201,15 +88,6 @@ function DraftWizard({ app }: { app: ApplicationView }) {
   const autofill = (doc: DocumentView) => {
     if (doc.usedAsEvidence && draft.form.finance?.annualRevenue == null) applyDocument(doc);
   };
-
-  useEffect(() => {
-    const persist = () => { void flushRef.current(); };
-    window.addEventListener('pagehide', persist);
-    return () => {
-      window.removeEventListener('pagehide', persist);
-      persist();
-    };
-  }, []);
 
   const send = async () => {
     if (!await flush()) return;
@@ -529,8 +407,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
               loading={cancel.isPending}
               onClick={() => {
                 if (window.confirm('Удалить черновик заявки?')) cancel.mutate(undefined, { onSuccess: () => {
-                  window.clearTimeout(timer.current);
-                  pending.current = {};
+                  discardPending();
                   navigate('/applications');
                 } });
               }}
