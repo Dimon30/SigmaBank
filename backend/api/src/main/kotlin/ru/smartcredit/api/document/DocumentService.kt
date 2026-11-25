@@ -29,7 +29,6 @@ import ru.smartcredit.api.integration.SourceCode
 import ru.smartcredit.api.integration.StatementsData
 import ru.smartcredit.fns.reports.IncomeStatementLines
 import ru.smartcredit.fns.reports.ReportKind
-import ru.smartcredit.fns.reports.ReportText
 import ru.smartcredit.fns.reports.UsnLines
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -93,7 +92,7 @@ data class DemoDocument(val form: String, val title: String, val year: Int, val 
 class DocumentService(
     private val documents: DocumentRepository,
     private val storage: DocumentStorage,
-    private val recognizer: DocumentRecognizer,
+    private val recognition: ReportRecognitionService,
     private val applications: ApplicationRepository,
     private val companies: CompanyRepository,
     private val events: EventRepository,
@@ -123,7 +122,7 @@ class DocumentService(
 
         val id = UUID.randomUUID()
         val fileName = safeName(originalName, type)
-        val stored = recognize(bytes, type).let { r ->
+        val stored = recognition.recognize(bytes, type).let { r ->
             StoredDocument(
                 id = id, applicationId = app.id, companyId = app.companyId, uploadedBy = user.id, fileName = fileName,
                 contentType = type.contentType, sizeBytes = bytes.size.toLong(), sha256 = sha,
@@ -269,23 +268,6 @@ class DocumentService(
         val pct = diff.multiply(BigDecimal(100)).setScale(0, RoundingMode.HALF_UP).toPlainString()
         return if (diff <= TOLERANCE) DocumentCheck(true, "Совпадает $what (расхождение $pct%)")
         else DocumentCheck(false, "Расходится $what на $pct%")
-    }
-
-    private data class RecognitionOutcome(
-        val status: DocumentStatus, val method: RecognitionMethod?, val parsed: ru.smartcredit.fns.reports.ParsedReport?,
-        val millis: Int?, val error: String?,
-    )
-
-    private fun recognize(bytes: ByteArray, type: FileType): RecognitionOutcome = try {
-        val r = recognizer.recognize(bytes, type)
-        val parsed = ReportText.parse(r.text)
-        val status = if (parsed.kind != null && parsed.revenue != null) DocumentStatus.RECOGNIZED else DocumentStatus.UNRECOGNIZED
-        RecognitionOutcome(status, r.method, parsed, r.millis, null)
-    } catch (e: RecognitionException) {
-        RecognitionOutcome(DocumentStatus.FAILED, null, null, null, e.message)
-    } catch (e: java.io.IOException) {
-        // Повреждённый или зашифрованный PDF
-        RecognitionOutcome(DocumentStatus.FAILED, null, null, null, "файл повреждён или защищён паролем")
     }
 
     private fun loadForClient(user: CurrentUser, applicationId: UUID): Application {
