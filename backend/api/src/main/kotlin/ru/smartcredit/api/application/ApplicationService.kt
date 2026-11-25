@@ -19,9 +19,9 @@ import ru.smartcredit.api.common.ConflictException
 import ru.smartcredit.api.common.FieldProblem
 import ru.smartcredit.api.common.Idempotency
 import ru.smartcredit.api.common.Jsonb
+import ru.smartcredit.api.common.MoneyFormat
 import ru.smartcredit.api.common.NotFoundException
 import ru.smartcredit.api.common.UnprocessableException
-import ru.smartcredit.api.product.Collateral
 import ru.smartcredit.api.product.LoanMath
 import ru.smartcredit.api.product.Product
 import ru.smartcredit.api.product.ProductRepository
@@ -180,6 +180,7 @@ class ApplicationService(
     private val documents: DocumentService,
     private val documentRepository: DocumentRepository,
     private val metrics: RuntimeMetrics,
+    private val submissionPolicy: ApplicationSubmissionPolicy,
 ) {
     @Transactional
     fun createDraft(user: CurrentUser, request: CreateDraftRequest): ApplicationView {
@@ -399,62 +400,9 @@ class ApplicationService(
 
     /** Проверка полноты перед отправкой: список полей с понятными сообщениями. */
     fun validateForSubmit(app: Application): List<FieldProblem> {
-        val problems = mutableListOf<FieldProblem>()
         val product = app.productId?.let(products::findById)
-        if (product == null) {
-            problems += FieldProblem("productCode", "Выберите кредитный продукт")
-        } else {
-            checkTerms(product, app, problems)
-        }
         val form = json.tree(app.form)
-        val revenue = form.at("/finance/annualRevenue")
-        if (!revenue.isNumber || revenue.decimalValue() <= BigDecimal.ZERO) {
-            problems += FieldProblem("form.finance.annualRevenue", "Укажите выручку за последний год")
-        }
-        val payments = form.at("/finance/monthlyLoanPayments")
-        if (!payments.isNumber || payments.decimalValue() < BigDecimal.ZERO) {
-            problems += FieldProblem("form.finance.monthlyLoanPayments", "Укажите платежи по текущим кредитам (0, если их нет)")
-        }
-        if (product?.collateral == Collateral.REQUIRED) {
-            if (form.at("/collateral/type").asString("").isBlank()) {
-                problems += FieldProblem("form.collateral.type", "Выберите, что будет в залоге")
-            }
-            val value = form.at("/collateral/value")
-            if (!value.isNumber || value.decimalValue() <= BigDecimal.ZERO) {
-                problems += FieldProblem("form.collateral.value", "Укажите примерную стоимость залога")
-            }
-        }
-        if (product?.guaranteeRequired == true && !form.at("/guarantee/ownerGuarantee").asBoolean(false)) {
-            problems += FieldProblem("form.guarantee.ownerGuarantee", "Для этого продукта нужно поручительство собственника")
-        }
-        if (app.bkiConsentAt == null) {
-            problems += FieldProblem("bkiConsent", "Нужно согласие на запрос в бюро кредитных историй")
-        }
-        if (!form.at("/confirmations/dataAccurate").asBoolean(false)) {
-            problems += FieldProblem("form.confirmations.dataAccurate", "Подтвердите достоверность сведений")
-        }
-        return problems
-    }
-
-    private fun checkTerms(product: Product, app: Application, problems: MutableList<FieldProblem>) {
-        val amount = app.amount
-        if (amount == null) {
-            problems += FieldProblem("amount", "Укажите сумму кредита")
-        } else if (amount < product.minAmount || amount > product.maxAmount) {
-            problems += FieldProblem("amount", "Сумма по продукту «${product.name}» — от ${rub(product.minAmount)} до ${rub(product.maxAmount)}")
-        }
-        val term = app.termMonths
-        if (term == null) {
-            problems += FieldProblem("termMonths", "Укажите срок кредита")
-        } else if (term < product.minTermMonths || term > product.maxTermMonths) {
-            problems += FieldProblem("termMonths", "Срок по продукту — от ${product.minTermMonths} до ${product.maxTermMonths} мес.")
-        }
-        val purpose = app.purpose
-        if (purpose == null) {
-            problems += FieldProblem("purpose", "Укажите, на что нужны деньги")
-        } else if (purpose !in product.purposes) {
-            problems += FieldProblem("purpose", "Продукт «${product.name}» не подходит для цели «${purpose.title}»")
-        }
+        return submissionPolicy.validate(app, product, form)
     }
 
     private fun estimate(product: Product?, app: Application): Estimate? {
@@ -480,7 +428,7 @@ class ApplicationService(
         if (term !in 1..120) throw BadRequestException("BAD_TERM", "Срок — от 1 до 120 месяцев")
     }
 
-    private fun rub(value: BigDecimal) = "%,d ₽".format(java.util.Locale.US, value.setScale(0, RoundingMode.HALF_UP).toLong()).replace(',', ' ')
+    private fun rub(value: BigDecimal) = MoneyFormat.rub(value)
 
     companion object {
         private const val MAX_TEXT = 2000
