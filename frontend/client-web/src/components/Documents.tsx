@@ -1,47 +1,42 @@
 import { Button } from '@alfalab/core-components-button';
-import { useRef, useState, type DragEvent } from 'react';
+import { useState, type DragEvent } from 'react';
 import { DocumentItem, ErrorPlate, formatMoney, type ApplicationView, type DocumentView } from '@smartcredit/shared';
-import { useAccountingDocuments, useAttachFromAccounting, useDeleteDocument, useDownloadDocument, useUploadDocument } from '../api';
+import { useAccountingDocuments, useDeleteDocument, useDownloadDocument } from '../api';
+import { useDocumentUpload } from '../hooks/useDocumentUpload';
 
 const ACCEPT = '.pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg';
 
 /** Загрузка документов: перетаскиванием, выбором файла или из бухгалтерии клиента. */
 export function DocumentUpload({ appId, onUploaded }: { appId: string; onUploaded?: (doc: DocumentView) => void }) {
-  const upload = useUploadDocument(appId);
   const accounting = useAccountingDocuments();
-  const attach = useAttachFromAccounting(appId);
-  const input = useRef<HTMLInputElement>(null);
+  const { busy, error, uploadFiles, attachDocument } = useDocumentUpload(appId, onUploaded);
   const [over, setOver] = useState(false);
-  const busy = upload.isPending || attach.isPending;
-
-  const send = (files: FileList | null) => {
-    Array.from(files ?? []).forEach((file) => upload.mutate(file, { onSuccess: onUploaded }));
-  };
   const drop = (e: DragEvent) => {
     e.preventDefault();
     setOver(false);
-    send(e.dataTransfer.files);
+    if (!busy) void uploadFiles(e.dataTransfer.files);
   };
 
   return (
-    <div className='sc-upload'>
+    <div className='sc-upload' aria-busy={busy}>
       <label
         className={`sc-dropzone ${over ? 'sc-dropzone--over' : ''} ${busy ? 'sc-dropzone--busy' : ''}`}
         onDragOver={(e) => {
           e.preventDefault();
-          setOver(true);
+          if (!busy) setOver(true);
         }}
         onDragLeave={() => setOver(false)}
         onDrop={drop}
       >
         <input
-          ref={input}
           type='file'
+          aria-label='Загрузить документы'
           accept={ACCEPT}
           multiple
           hidden
+          disabled={busy}
           onChange={(e) => {
-            send(e.target.files);
+            void uploadFiles(e.target.files);
             e.target.value = '';
           }}
         />
@@ -59,18 +54,18 @@ export function DocumentUpload({ appId, onUploaded }: { appId: string; onUploade
                 view='secondary'
                 size={32}
                 disabled={busy}
-                onClick={() => attach.mutate({ form: d.form, format: 'pdf' }, { onSuccess: onUploaded })}
+                onClick={() => void attachDocument({ form: d.form, format: 'pdf' })}
               >
                 {d.title}
               </Button>
-              <Button view='text' size={32} disabled={busy} onClick={() => attach.mutate({ form: d.form, format: 'png' }, { onSuccess: onUploaded })}>
+              <Button view='text' size={32} disabled={busy} onClick={() => void attachDocument({ form: d.form, format: 'png' })}>
                 скан
               </Button>
             </span>
           ))}
         </div>
       )}
-      {(upload.error || attach.error) && <ErrorPlate error={upload.error ?? attach.error} title='Документ не загружен' />}
+      {error && <ErrorPlate error={error} title='Документ не загружен' />}
     </div>
   );
 }
