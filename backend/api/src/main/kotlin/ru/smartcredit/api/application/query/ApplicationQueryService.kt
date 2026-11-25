@@ -1,5 +1,13 @@
-package ru.smartcredit.api.application
+package ru.smartcredit.api.application.query
 
+import ru.smartcredit.api.application.ActorType
+import ru.smartcredit.api.application.Application
+import ru.smartcredit.api.application.ApplicationAccess
+import ru.smartcredit.api.application.ApplicationRepository
+import ru.smartcredit.api.application.ApplicationStatus
+import ru.smartcredit.api.application.ClientStages
+import ru.smartcredit.api.application.EventRepository
+import ru.smartcredit.api.application.Transitions
 import org.springframework.stereotype.Service
 import ru.smartcredit.api.assessment.AssessmentRepository
 import ru.smartcredit.api.assessment.Reason
@@ -74,7 +82,7 @@ class ApplicationQueryService(
                     it.disbursedAt, it.loanAccount, it.settlementAccount, json.readList(it.schedule, ScheduleRow::class.java))
             },
             documents = documents.views(app, user),
-            timeline = events.listByApplication(app.id).mapNotNull(EventTypes::clientTimelineItem),
+            timeline = events.listByApplication(app.id).mapNotNull(ClientTimeline::clientTimelineItem),
         )
     }
 

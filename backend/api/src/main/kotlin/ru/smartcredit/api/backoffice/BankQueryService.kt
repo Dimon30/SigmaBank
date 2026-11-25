@@ -8,6 +8,7 @@ import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
+import ru.smartcredit.api.application.query.ClientTimeline
 import ru.smartcredit.api.application.Transitions
 import ru.smartcredit.api.assessment.AssessmentRepository
 import ru.smartcredit.api.assessment.Factor
@@ -204,7 +205,7 @@ class BankQueryService(
                 "${it.get("title").asString()}: ${SOURCE_STATUS[it.get("status").asString()]}"
             }
             EventTypes.SOURCE_RETRY -> "${payload.get("sources")?.joinToString { it.asString() }} — попытка ${payload.get("attempt")?.asInt()} из ${payload.get("maxAttempts")?.asInt()}"
-            EventTypes.DOCUMENT_UPLOADED -> EventTypes.documentNote(payload)
+            EventTypes.DOCUMENT_UPLOADED -> ClientTimeline.documentNote(payload)
             else -> text("message")
         }
         val actor = when (e.actorType) {

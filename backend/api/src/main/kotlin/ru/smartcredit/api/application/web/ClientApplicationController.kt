@@ -1,5 +1,12 @@
-package ru.smartcredit.api.application
+package ru.smartcredit.api.application.web
 
+import ru.smartcredit.api.application.CreateDraftRequest
+import ru.smartcredit.api.application.InfoResponseRequest
+import ru.smartcredit.api.application.SignRequest
+import ru.smartcredit.api.application.UpdateDraftRequest
+import ru.smartcredit.api.application.query.ApplicationQueryService
+import ru.smartcredit.api.application.query.ApplicationView
+import ru.smartcredit.api.application.usecase.ApplicationService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag

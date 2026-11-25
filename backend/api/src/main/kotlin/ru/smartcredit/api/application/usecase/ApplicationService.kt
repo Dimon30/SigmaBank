@@ -1,5 +1,22 @@
-package ru.smartcredit.api.application
+package ru.smartcredit.api.application.usecase
 
+import ru.smartcredit.api.application.ActorType
+import ru.smartcredit.api.application.Application
+import ru.smartcredit.api.application.ApplicationAccess
+import ru.smartcredit.api.application.ApplicationProcessQueue
+import ru.smartcredit.api.application.ApplicationRepository
+import ru.smartcredit.api.application.ApplicationStatus
+import ru.smartcredit.api.application.ApplicationSubmissionValidator
+import ru.smartcredit.api.application.ApplicationTransitions
+import ru.smartcredit.api.application.CreateDraftRequest
+import ru.smartcredit.api.application.DraftChanges
+import ru.smartcredit.api.application.EventRepository
+import ru.smartcredit.api.application.EventTypes
+import ru.smartcredit.api.application.Transitions
+import ru.smartcredit.api.application.UpdateDraftRequest
+import ru.smartcredit.api.application.query.ApplicationQueryService
+import ru.smartcredit.api.application.query.ApplicationSummary
+import ru.smartcredit.api.application.query.ApplicationView
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import ru.smartcredit.api.assessment.AssessmentRepository
@@ -12,36 +29,10 @@ import ru.smartcredit.api.common.Idempotency
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.common.UnprocessableException
 import ru.smartcredit.api.product.ProductService
-import ru.smartcredit.api.product.Purpose
-import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.ObjectNode
 import java.math.BigDecimal
 import java.time.OffsetDateTime
 import java.util.UUID
-
-data class CreateDraftRequest(
-    val productCode: String? = null,
-    val amount: BigDecimal? = null,
-    val termMonths: Int? = null,
-    val purpose: Purpose? = null,
-    val purposeDescription: String? = null,
-)
-
-/** Автосохранение: передаются только изменённые поля; form сливается с сохранённой. */
-data class UpdateDraftRequest(
-    val productCode: String? = null,
-    val amount: BigDecimal? = null,
-    val clearAmount: Boolean = false,
-    val termMonths: Int? = null,
-    val purpose: Purpose? = null,
-    val purposeDescription: String? = null,
-    val form: JsonNode? = null,
-    val bkiConsent: Boolean? = null,
-)
-
-data class InfoResponseRequest(val answer: String)
-
-data class SignRequest(val password: String)
 
 @Service
 class ApplicationService(
@@ -209,82 +200,3 @@ class ApplicationService(
     }
 }
 
-/** Типы событий и как они выглядят в таймлайне клиента. */
-object EventTypes {
-    const val DRAFT_CREATED = "DRAFT_CREATED"
-    const val SUBMITTED = "SUBMITTED"
-    const val CANCELLED = "CANCELLED"
-    const val STATUS_CHANGED = "STATUS_CHANGED"
-    const val SOURCES_COLLECTED = "SOURCES_COLLECTED"
-    const val SOURCE_RETRY = "SOURCE_RETRY"
-    const val SCORING_COMPLETED = "SCORING_COMPLETED"
-    const val INFO_PROVIDED = "INFO_PROVIDED"
-    const val OFFER_ACCEPTED = "OFFER_ACCEPTED"
-    const val OFFER_DECLINED = "OFFER_DECLINED"
-    const val CONTRACT_SIGNED = "CONTRACT_SIGNED"
-    const val ASSIGNED = "ASSIGNED"
-    const val DOCUMENT_UPLOADED = "DOCUMENT_UPLOADED"
-    const val DOCUMENT_REMOVED = "DOCUMENT_REMOVED"
-
-    private val STATUS_TITLES = mapOf(
-        ApplicationStatus.CHECKING to "Проверяем данные заявки",
-        ApplicationStatus.ENRICHMENT to "Запрашиваем сведения из реестров и бюро кредитных историй",
-        ApplicationStatus.SCORING to "Оцениваем заявку",
-        ApplicationStatus.MANUAL_REVIEW to "Заявку рассматривает специалист",
-        ApplicationStatus.INFO_REQUESTED to "Банку нужны данные",
-        ApplicationStatus.APPROVED to "Решение: кредит одобрен",
-        ApplicationStatus.COUNTER_OFFER to "Решение: банк предлагает другие условия",
-        ApplicationStatus.REJECTED to "Решение: отказ",
-        ApplicationStatus.SIGNED to "Договор подписан",
-        ApplicationStatus.ISSUED to "Кредит выдан",
-    )
-
-    private val MAPPER = tools.jackson.databind.json.JsonMapper.builder().build()
-
-    private val SOURCE_STATUS = mapOf("OK" to "получены", "NOT_FOUND" to "нет данных", "UNAVAILABLE" to "недоступен")
-
-    fun clientTimelineItem(e: ApplicationEvent): TimelineItem? {
-        val payload = runCatching { MAPPER.readTree(e.payload) }.getOrNull()
-        fun text(field: String) = payload?.get(field)?.takeIf { it.isString }?.asString()
-        val (title, description) = when (e.type) {
-            DRAFT_CREATED -> "Черновик заявки создан" to null
-            SUBMITTED -> "Заявка отправлена в банк" to "Начинаем проверку данных"
-            CANCELLED -> "Заявка отозвана" to null
-            STATUS_CHANGED -> (STATUS_TITLES[e.toStatus] ?: return null) to text("message")
-            SOURCES_COLLECTED -> "Сведения получены" to payload?.get("sources")?.joinToString(", ") {
-                "${it.get("title").asString()} — ${SOURCE_STATUS[it.get("status").asString()] ?: it.get("status").asString()}"
-            }
-            SOURCE_RETRY -> "Источник отвечает с задержкой — повторяем запрос" to payload?.let {
-                "${it.get("sources").joinToString { s -> s.asString() }}: повтор через ${it.get("nextInSeconds").asInt()} с " +
-                    "(попытка ${it.get("attempt").asInt()} из ${it.get("maxAttempts").asInt()})"
-            }
-            INFO_PROVIDED -> "Вы ответили на запрос банка" to "Заявка снова на проверке"
-            OFFER_ACCEPTED -> "Вы приняли предложение" to "Осталось подписать договор"
-            OFFER_DECLINED -> "Вы отказались от предложения" to null
-            CONTRACT_SIGNED -> "Вы подписали договор ${text("contractNumber").orEmpty()}" to "Простая электронная подпись, идентификатор ${text("signatureId").orEmpty()}"
-            ASSIGNED -> "Заявку взял в работу специалист банка" to null
-            DOCUMENT_UPLOADED -> "Вы приложили документ ${text("fileName").orEmpty()}" to documentNote(payload)
-            DOCUMENT_REMOVED -> "Вы удалили документ ${text("fileName").orEmpty()}" to null
-            else -> return null
-        }
-        val actor = when (e.actorType) {
-            ActorType.CLIENT -> "Вы"
-            ActorType.EMPLOYEE -> "Специалист банка"
-            ActorType.SYSTEM -> "Кредитный конвейер"
-        }
-        return TimelineItem(e.id, e.type, title, description, e.createdAt, actor)
-    }
-
-    /** «Декларация по УСН за 2025 г. — распознан» по полезной нагрузке события загрузки. */
-    fun documentNote(payload: JsonNode?): String? {
-        val kind = payload?.get("kindTitle")?.takeIf { it.isString }?.asString()
-        val year = payload?.get("year")?.takeIf { it.isNumber }?.asInt()
-        val status = when (payload?.get("status")?.takeIf { it.isString }?.asString()) {
-            "RECOGNIZED" -> "распознан"
-            "UNRECOGNIZED" -> "показатели не найдены"
-            "FAILED" -> "файл не удалось прочитать"
-            else -> null
-        }
-        return listOfNotNull(kind?.let { k -> year?.let { "$k за $it г." } ?: k }, status).joinToString(" — ").ifEmpty { null }
-    }
-}

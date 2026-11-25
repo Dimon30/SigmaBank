@@ -10,8 +10,8 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
-import ru.smartcredit.api.application.ApplicationQueryService
-import ru.smartcredit.api.application.ApplicationView
+import ru.smartcredit.api.application.query.ApplicationQueryService
+import ru.smartcredit.api.application.query.ApplicationView
 import ru.smartcredit.api.assessment.CreditPolicy
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.backoffice.BankQueryService

@@ -1,5 +1,8 @@
-package ru.smartcredit.api.application
+package ru.smartcredit.api.application.query
 
+import ru.smartcredit.api.application.ApplicationStatus
+import ru.smartcredit.api.application.ClientStage
+import ru.smartcredit.api.application.ProgressStep
 import ru.smartcredit.api.assessment.Outcome
 import ru.smartcredit.api.document.DocumentView
 import ru.smartcredit.api.product.PurposeView

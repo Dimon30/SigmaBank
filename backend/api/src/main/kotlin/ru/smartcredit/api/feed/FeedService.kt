@@ -17,6 +17,7 @@ import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
+import ru.smartcredit.api.application.query.ClientTimeline
 import ru.smartcredit.api.assessment.AssessmentRepository
 import ru.smartcredit.api.assessment.CreditPolicy
 import ru.smartcredit.api.auth.CurrentUser
@@ -220,7 +221,7 @@ class FeedService(
         val numbers = apps.associate { it.id to it.number }
         return apps.flatMap { events.listByApplication(it.id) }
             .filter { it.isMilestone() }
-            .mapNotNull { e -> EventTypes.clientTimelineItem(e)?.let { e to it } }
+            .mapNotNull { e -> ClientTimeline.clientTimelineItem(e)?.let { e to it } }
             .sortedByDescending { it.first.id }
             .take(5)
             .map { (e, item) ->
