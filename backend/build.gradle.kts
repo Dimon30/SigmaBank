@@ -28,6 +28,12 @@ tasks.register<JavaExec>("metricsSelfTest") {
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) })
 }
 
+tasks.register<Exec>("checkArchitecture") {
+    dependsOn("codeMetrics")
+    commandLine("python3", rootDir.resolve("../scripts/check_architecture.py").absolutePath)
+}
+tasks.named("check") { dependsOn("checkArchitecture") }
+
 subprojects {
     group = "ru.smartcredit"
     version = "0.1.0"
