@@ -1,6 +1,7 @@
 package ru.smartcredit.api.document
 
 import org.springframework.stereotype.Component
+import ru.smartcredit.api.assessment.model.DocumentRevenue
 import ru.smartcredit.api.common.MoneyFormat
 import ru.smartcredit.fns.reports.IncomeStatementLines
 import ru.smartcredit.fns.reports.ReportKind
@@ -10,23 +11,9 @@ import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.UUID
 
 /** Результат сверки документа: ok = true — совпало, false — расхождение, null — справочная строка. */
 data class DocumentCheck(val ok: Boolean?, val text: String)
-
-/** Выручка, подтверждённая документом клиента. */
-data class DocumentRevenue(
-    val documentId: UUID,
-    /** В годовом выражении — ею пользуется кредитная политика. */
-    val amount: BigDecimal,
-    /** Как указано в документе. */
-    val reported: BigDecimal,
-    val year: Int,
-    /** Дней деятельности в отчётном году, если бизнес зарегистрирован в этом году. */
-    val activeDays: Int?,
-    val source: String,
-)
 
 data class DocumentEvidence(val revenue: DocumentRevenue?, val innMismatch: Boolean)
 

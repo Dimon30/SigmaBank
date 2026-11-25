@@ -17,7 +17,7 @@ import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.company.Company
 import ru.smartcredit.api.company.CompanyRepository
 import ru.smartcredit.api.document.DocumentEvidence
-import ru.smartcredit.api.document.DocumentRevenue
+import ru.smartcredit.api.assessment.model.DocumentRevenue
 import ru.smartcredit.api.document.DocumentService
 import ru.smartcredit.api.integration.BkiReportData
 import ru.smartcredit.api.integration.BkiSummaryData

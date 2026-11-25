@@ -7,7 +7,7 @@ import ru.smartcredit.api.assessment.CreditPolicy
 import ru.smartcredit.api.assessment.Grade
 import ru.smartcredit.api.assessment.Outcome
 import ru.smartcredit.api.assessment.Scorecard
-import ru.smartcredit.api.document.DocumentRevenue
+import ru.smartcredit.api.assessment.model.DocumentRevenue
 import ru.smartcredit.api.integration.BkiObligationData
 import ru.smartcredit.api.integration.BkiReportData
 import ru.smartcredit.api.integration.BkiSummaryData
