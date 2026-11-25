@@ -33,10 +33,20 @@ function Shell() {
   );
 }
 
+const PAGE_TITLES: Record<string, string> = {
+  '/login': 'Вход в кабинет', '/register': 'Подключение компании', '/credit': 'Подобрать кредит',
+  '/company': 'Компания', '/applications': 'Мои заявки',
+};
+
+function pageTitle(pathname: string): string {
+  if (pathname.startsWith('/applications/')) return 'Заявка';
+  return PAGE_TITLES[pathname] ?? 'Кредитный кабинет';
+}
+
 export function App() {
   const { pathname } = useLocation();
   useEffect(() => {
-    const title = pathname === '/login' ? 'Вход в кабинет' : pathname === '/register' ? 'Подключение компании' : pathname === '/credit' ? 'Подобрать кредит' : pathname === '/company' ? 'Компания' : pathname.startsWith('/applications/') ? 'Заявка' : pathname === '/applications' ? 'Мои заявки' : 'Кредитный кабинет';
+    const title = pageTitle(pathname);
     document.title = title + ' — SigmaBank';
   }, [pathname]);
   return (

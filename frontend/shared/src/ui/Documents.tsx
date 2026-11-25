@@ -4,7 +4,6 @@ import { formatMoney, formatSize } from '../format';
 
 /** Документ клиента: что это, как распознан и что показала сверка. Действия задаёт приложение. */
 export function DocumentItem({ doc, onDownload, actions }: { doc: DocumentView; onDownload: () => void; actions?: ReactNode }) {
-  const what = doc.kindTitle ? (doc.year ? `${doc.kindTitle} за ${doc.year} г.` : doc.kindTitle) : null;
   const status = doc.usedAsEvidence ? 'Подтверждает выручку' : doc.statusTitle;
   const tone = doc.usedAsEvidence ? 'ok' : doc.status === 'RECOGNIZED' ? 'info' : 'warn';
   return (
@@ -17,10 +16,38 @@ export function DocumentItem({ doc, onDownload, actions }: { doc: DocumentView; 
           <button type='button' className='sc-doc__name' onClick={onDownload} title='Скачать'>
             {doc.fileName}
           </button>
-          <span className='sc-doc__meta'>{[what, doc.method, formatSize(doc.sizeBytes)].filter(Boolean).join(' · ')}</span>
+          <span className='sc-doc__meta'>{[documentDescription(doc), doc.method, formatSize(doc.sizeBytes)].filter(Boolean).join(' · ')}</span>
         </div>
         <span className={`sc-doc__status sc-doc__status--${tone}`}>{status}</span>
       </div>
+      <DocumentFigures doc={doc} />
+      <ul className='sc-doc__checks'>
+        {doc.checks
+          .filter((c) => !c.text.startsWith('Доходы по документу') && !c.text.startsWith('Выручка по документу'))
+          .map((c) => (
+            <li key={c.text} className={checkClass(c.ok)}>
+              {c.text}
+            </li>
+          ))}
+      </ul>
+      {actions && <div className='sc-doc__actions'>{actions}</div>}
+    </li>
+  );
+}
+
+function documentDescription(doc: DocumentView): string | null {
+  if (!doc.kindTitle) return null;
+  return doc.year ? `${doc.kindTitle} за ${doc.year} г.` : doc.kindTitle;
+}
+
+function checkClass(ok: boolean | null): string {
+  if (ok === true) return 'sc-doc__check--ok';
+  if (ok === false) return 'sc-doc__check--warn';
+  return 'sc-doc__check--info';
+}
+
+function DocumentFigures({ doc }: { doc: DocumentView }) {
+  return (<>
       {doc.revenue != null && (
         <div className='sc-doc__figures'>
           <span>
@@ -38,16 +65,5 @@ export function DocumentItem({ doc, onDownload, actions }: { doc: DocumentView; 
           )}
         </div>
       )}
-      <ul className='sc-doc__checks'>
-        {doc.checks
-          .filter((c) => !c.text.startsWith('Доходы по документу') && !c.text.startsWith('Выручка по документу'))
-          .map((c) => (
-            <li key={c.text} className={c.ok === true ? 'sc-doc__check--ok' : c.ok === false ? 'sc-doc__check--warn' : 'sc-doc__check--info'}>
-              {c.text}
-            </li>
-          ))}
-      </ul>
-      {actions && <div className='sc-doc__actions'>{actions}</div>}
-    </li>
-  );
+  </>);
 }
