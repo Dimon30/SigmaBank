@@ -1,25 +1,21 @@
 package ru.smartcredit.api.config
 
 import jakarta.servlet.DispatcherType
-import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
-import org.springframework.http.MediaType
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter
-import org.springframework.security.web.AuthenticationEntryPoint
 import org.springframework.security.web.SecurityFilterChain
-import org.springframework.security.web.access.AccessDeniedHandler
 
 /**
  * Stateless API: короткоживущий JWT (HS256), роль — в claim `role`.
  * Клиент работает только с разделом client API, сотрудники банка — с разделом bank.
  */
 @Configuration
-class SecurityConfig {
+class SecurityConfig(private val errors: ApiSecurityErrors) {
 
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
@@ -52,28 +48,14 @@ class SecurityConfig {
             }
             .oauth2ResourceServer {
                 it.jwt { jwt -> jwt.jwtAuthenticationConverter(converter) }
-                it.authenticationEntryPoint(unauthorized())
-                it.accessDeniedHandler(forbidden())
+                it.authenticationEntryPoint(errors)
+                it.accessDeniedHandler(errors)
             }
             .exceptionHandling {
-                it.authenticationEntryPoint(unauthorized())
-                it.accessDeniedHandler(forbidden())
+                it.authenticationEntryPoint(errors)
+                it.accessDeniedHandler(errors)
             }
             .build()
     }
 
-    private fun unauthorized() = AuthenticationEntryPoint { _, response, _ ->
-        response.writeError(HttpServletResponse.SC_UNAUTHORIZED, "UNAUTHORIZED", "Требуется вход в систему")
-    }
-
-    private fun forbidden() = AccessDeniedHandler { _, response, _ ->
-        response.writeError(HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN", "Недостаточно прав для этого действия")
-    }
-
-    private fun HttpServletResponse.writeError(status: Int, code: String, message: String) {
-        this.status = status
-        contentType = MediaType.APPLICATION_JSON_VALUE
-        characterEncoding = "UTF-8"
-        writer.write("""{"code":"$code","message":"$message"}""")
-    }
 }
