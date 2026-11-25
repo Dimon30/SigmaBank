@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import ru.smartcredit.api.assessment.AssessmentRepository
 import ru.smartcredit.api.auth.CurrentUser
-import ru.smartcredit.api.document.DocumentRepository
+import ru.smartcredit.api.document.DocumentQueryService
 import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.common.ConflictException
 import ru.smartcredit.api.common.FieldProblem
@@ -43,7 +43,7 @@ class ApplicationService(
     private val json: Jsonb,
     private val assessments: AssessmentRepository,
     private val processQueue: ApplicationProcessQueue,
-    private val documentRepository: DocumentRepository,
+    private val documents: DocumentQueryService,
     private val transitions: ApplicationTransitions,
     private val submissionValidator: ApplicationSubmissionValidator,
     private val queries: ApplicationQueryService,
@@ -149,10 +149,10 @@ class ApplicationService(
         val request = assessments.latestInfoRequest(app.id)?.takeIf { it.state == "OPEN" }
             ?: throw ConflictException("NO_OPEN_REQUEST", "Нет открытого запроса информации")
         // Ответ — текст, приложенные после запроса документы или и то и другое
-        val attached = documentRepository.listByApplication(app.id).filter { !it.createdAt.isBefore(request.createdAt) }
+        val attached = documents.uploadedFileNamesSince(app.id, request.createdAt)
         val text = listOfNotNull(
             answer.trim().takeIf { it.length >= 2 },
-            attached.takeIf { it.isNotEmpty() }?.joinToString(prefix = "Приложены документы: ") { it.fileName },
+            attached.takeIf { it.isNotEmpty() }?.joinToString(prefix = "Приложены документы: "),
         ).joinToString("\n")
         if (text.isEmpty()) throw BadRequestException("EMPTY_ANSWER", "Напишите ответ или приложите документы")
         assessments.answerInfoRequest(request.id, text.take(MAX_TEXT))

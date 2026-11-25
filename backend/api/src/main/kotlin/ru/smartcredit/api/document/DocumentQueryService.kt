@@ -11,6 +11,7 @@ import ru.smartcredit.api.integration.SourceCode
 import ru.smartcredit.api.integration.StatementsData
 import ru.smartcredit.fns.reports.IncomeStatementLines
 import java.math.BigDecimal
+import java.time.OffsetDateTime
 import java.util.UUID
 
 /** Чтение файлов, сверка документов и подтверждение выручки без команд загрузки и удаления. */
@@ -26,6 +27,10 @@ class DocumentQueryService(
 ) {
     fun list(user: CurrentUser, applicationId: UUID): List<DocumentView> =
         views(access.loadForClient(user, applicationId), user)
+
+    /** Имена документов, приложенных после запроса банка, включая точный момент запроса. */
+    fun uploadedFileNamesSince(applicationId: UUID, since: OffsetDateTime): List<String> =
+        documents.fileNamesSince(applicationId, since)
 
     /** Файл документа: клиенту — только своей компании, сотруднику банка — любой. */
     fun file(user: CurrentUser, applicationId: UUID, documentId: UUID): DocumentFile {

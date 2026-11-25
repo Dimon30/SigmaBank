@@ -12,6 +12,7 @@ import ru.smartcredit.api.ApiTest
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.InfoRequestDraft
 import ru.smartcredit.api.company.CompanyRepository
 import ru.smartcredit.api.integration.SourceCode
 import ru.smartcredit.api.integration.StatementsData
@@ -102,6 +103,33 @@ class DocumentQueryTest : ApiTest() {
         assertThat(evidence.innMismatch).isFalse()
     }
 
+    @Test
+    fun `ответ банку включает документы от момента запроса и не включает старые и чужие`() {
+        val owner = tokenFor("demo-market")
+        val app = draft(owner)
+        val another = draft(owner)
+        assessments.saveInfoRequest(app.id, "EMPLOYEE", null,
+            InfoRequestDraft("DOCUMENTS_REQUIRED", "Пришлите отчётность", emptyList()))
+        val since = assessments.latestInfoRequest(app.id)!!.createdAt
+        document(app, "old.pdf", since.minusNanos(1000))
+        document(app, "at-request.pdf", since)
+        document(app, "after-request.pdf", since.plusNanos(1000))
+        document(another, "another-application.pdf", since)
+        jdbc.sql("update applications set status = 'INFO_REQUESTED' where id = :id").param("id", app.id).update()
+
+        assertThat(queries.uploadedFileNamesSince(app.id, since)).containsExactly("at-request.pdf", "after-request.pdf")
+        mvc.post("/api/v1/client/applications/${app.id}/info-response") {
+            header("Authorization", "Bearer $owner")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"answer":""}"""
+        }.andExpect { status { isOk() } }
+
+        val answered = assessments.latestInfoRequest(app.id)!!
+        assertThat(answered.state).isEqualTo("ANSWERED")
+        assertThat(answered.answer).isEqualTo("Приложены документы: at-request.pdf, after-request.pdf")
+        assertThat(applications.findById(app.id)!!.status.name).isEqualTo("CHECKING")
+    }
+
     private fun draft(token: String): Application {
         val response = mvc.post("/api/v1/client/applications") {
             header("Authorization", "Bearer $token")
@@ -111,14 +139,18 @@ class DocumentQueryTest : ApiTest() {
         return applications.findById(UUID.fromString(mapper.readTree(response.contentAsString).get("id").asString()))!!
     }
 
-    private fun document(app: Application): StoredDocument {
+    private fun document(
+        app: Application,
+        name: String = "declaration.pdf",
+        createdAt: OffsetDateTime = OffsetDateTime.now(),
+    ): StoredDocument {
         val id = UUID.randomUUID()
         val bytes = "PDF fixture for document reading $id".toByteArray()
-        val doc = StoredDocument(id, app.id, app.companyId, app.applicantId, "declaration.pdf", "application/pdf",
+        val doc = StoredDocument(id, app.id, app.companyId, app.applicantId, name, "application/pdf",
             bytes.size.toLong(), id.toString().replace("-", "").repeat(2), "${app.id}/$id.pdf", DocumentStatus.RECOGNIZED,
             RecognitionMethod.PDF_TEXT, ReportKind.USN_DECLARATION, companies.findById(app.companyId)!!.inn,
             DocumentEvidencePolicy.latestYear(), ReportUnit.RUB, mapOf(UsnLines.INCOME_YEAR to BigDecimal("14000000")),
-            1, null, OffsetDateTime.now())
+            1, null, createdAt)
         storage.put(doc.storageKey, bytes)
         documents.insert(doc)
         return doc

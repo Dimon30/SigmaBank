@@ -75,6 +75,11 @@ class DocumentRepository(private val jdbc: JdbcClient, private val json: Jsonb) 
         jdbc.sql("select count(*) from documents where application_id = :app and created_at >= :since")
             .param("app", applicationId).param("since", since).query(Long::class.java).single()
 
+    fun fileNamesSince(applicationId: UUID, since: OffsetDateTime): List<String> =
+        jdbc.sql("select file_name from documents where application_id = :app and created_at >= :since order by created_at")
+            .param("app", applicationId).param("since", since)
+            .query { rs, _ -> requireNotNull(rs.getString("file_name")) }.list()
+
     fun delete(id: UUID) {
         jdbc.sql("delete from documents where id = :id").param("id", id).update()
     }
