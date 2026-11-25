@@ -1,63 +1,25 @@
 package ru.smartcredit.api.config
 
-import com.nimbusds.jose.jwk.source.ImmutableSecret
-import com.nimbusds.jose.proc.SecurityContext
 import jakarta.servlet.DispatcherType
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
-import org.springframework.core.annotation.Order
-import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
-import org.springframework.security.crypto.password.PasswordEncoder
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.security.oauth2.jwt.JwtEncoder
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
-import org.springframework.security.oauth2.jwt.NimbusJwtEncoder
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter
 import org.springframework.security.web.AuthenticationEntryPoint
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.access.AccessDeniedHandler
-import javax.crypto.SecretKey
-import javax.crypto.spec.SecretKeySpec
 
 /**
  * Stateless API: короткоживущий JWT (HS256), роль — в claim `role`.
  * Клиент работает только с разделом client API, сотрудники банка — с разделом bank.
  */
 @Configuration
-class SecurityConfig(private val props: AppProperties) {
-
-    /** Scrape разрешён только на внутреннем management-порту, не на публичном API. */
-    @Bean
-    @Order(0)
-    fun metricsSecurity(http: HttpSecurity): SecurityFilterChain = http
-        .securityMatcher(EndpointRequest.to("prometheus"))
-        .authorizeHttpRequests { it.anyRequest().access { _, context ->
-            org.springframework.security.authorization.AuthorizationDecision(context.request.localPort == 9091)
-        } }
-        .build()
-
-    private val key: SecretKey by lazy {
-        val bytes = props.jwt.secret.toByteArray()
-        require(bytes.size >= 32) { "app.jwt.secret должен быть не короче 32 байт" }
-        SecretKeySpec(bytes, "HmacSHA256")
-    }
-
-    @Bean
-    fun passwordEncoder(): PasswordEncoder = BCryptPasswordEncoder()
-
-    @Bean
-    fun jwtEncoder(): JwtEncoder = NimbusJwtEncoder(ImmutableSecret<SecurityContext>(key))
-
-    @Bean
-    fun jwtDecoder(): JwtDecoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build()
+class SecurityConfig {
 
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
