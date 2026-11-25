@@ -51,6 +51,39 @@ function stepOf(field: string): number {
   return 0;
 }
 
+function draftSubtitle(state: string): string {
+  if (state === 'saving') return 'Сохраняем…';
+  if (state === 'saved') return `Черновик сохранён · ${formatDateTime(new Date().toISOString())}`;
+  return 'Черновик — изменения сохраняются автоматически';
+}
+
+function visibleSubmissionError(error: Error | null): Error | null {
+  if (error instanceof ApiError && error.code === 'INCOMPLETE_APPLICATION') return null;
+  return error;
+}
+
+type DraftProduct = NonNullable<ReturnType<typeof useProducts>['data']>[number];
+
+function draftTermsPresentation(products: ReturnType<typeof useProducts>['data'], purposes: ReturnType<typeof usePurposes>['data'], product: DraftProduct | undefined) {
+  return {
+    productOptions: (products ?? []).map((p) => ({ key: p.code, content: `${p.name} — от ${p.rateFrom}%` })),
+    purposeOptions: (purposes ?? []).map((p) => ({ key: p.code, content: p.title })),
+    termOptions: TERMS.filter((t) => !product || (t >= product.minTermMonths && t <= product.maxTermMonths)).map((t) => ({ key: String(t), content: formatMonths(t) })),
+    amountHint: product ? `От ${formatMoney(product.minAmount)} до ${formatMoney(product.maxAmount)}` : undefined,
+    productTerms: product ? `${product.collateralTitle}. ${product.guaranteeRequired ? 'Нужно поручительство собственника. ' : ''}${product.repaymentTitle}.` : undefined,
+  };
+}
+
+function draftCollateralPresentation(product: DraftProduct | undefined) {
+  const needsCollateral = product?.collateral === 'REQUIRED' || product?.collateral === 'OPTIONAL';
+  return {
+    showNoSecurity: !needsCollateral && !product?.guaranteeRequired,
+    showCollateral: needsCollateral,
+    showGuarantee: product?.guaranteeRequired ?? false,
+    collateralDescription: product?.collateral === 'REQUIRED' ? 'Для этого продукта нужен залог — обычно это приобретаемое имущество.' : 'Залог не обязателен, но снижает ставку.',
+  };
+}
+
 function DraftWizard({ app }: { app: ApplicationView }) {
   const { token } = useAuth();
   const navigate = useNavigate();
@@ -97,18 +130,14 @@ function DraftWizard({ app }: { app: ApplicationView }) {
   };
 
   const f = draft.form;
-  const needsCollateral = product?.collateral === 'REQUIRED' || product?.collateral === 'OPTIONAL';
+  const termsPresentation = draftTermsPresentation(products.data, purposes.data, product);
+  const collateralPresentation = draftCollateralPresentation(product);
+  const submitError = visibleSubmissionError(submit.error);
 
   return (
     <Page
       title={`Заявка ${app.number}`}
-      subtitle={
-        saveState === 'saving'
-          ? 'Сохраняем…'
-          : saveState === 'saved'
-            ? `Черновик сохранён · ${formatDateTime(new Date().toISOString())}`
-            : 'Черновик — изменения сохраняются автоматически'
-      }
+      subtitle={draftSubtitle(saveState)}
       actions={<StatusBadge status={app.status} title={app.stage.title} />}
     >
       <div className='sc-wizard'>
@@ -139,16 +168,8 @@ function DraftWizard({ app }: { app: ApplicationView }) {
           {step === 0 && (
             <DraftTermsStep
               draft={draft}
-              productOptions={(products.data ?? []).map((p) => ({ key: p.code, content: `${p.name} — от ${p.rateFrom}%` }))}
-              purposeOptions={(purposes.data ?? []).map((p) => ({ key: p.code, content: p.title }))}
-              termOptions={TERMS.filter((t) => !product || (t >= product.minTermMonths && t <= product.maxTermMonths)).map((t) => ({
-                key: String(t), content: formatMonths(t),
-              }))}
-              amountHint={product ? `От ${formatMoney(product.minAmount)} до ${formatMoney(product.maxAmount)}` : undefined}
+              {...termsPresentation}
               estimate={app.estimate}
-              productTerms={product
-                ? `${product.collateralTitle}. ${product.guaranteeRequired ? 'Нужно поручительство собственника. ' : ''}${product.repaymentTitle}.`
-                : undefined}
               problemFor={problemFor}
               onProductChange={(productCode) => change({ productCode }, { productCode })}
               onPurposeChange={(purpose) => change({ purpose }, { purpose })}
@@ -172,12 +193,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
           {step === 2 && (
             <DraftCollateralStep
               productName={product?.name}
-              showNoSecurity={!needsCollateral && !product?.guaranteeRequired}
-              showCollateral={needsCollateral}
-              showGuarantee={product?.guaranteeRequired ?? false}
-              collateralDescription={product?.collateral === 'REQUIRED'
-                ? 'Для этого продукта нужен залог — обычно это приобретаемое имущество.'
-                : 'Залог не обязателен, но снижает ставку.'}
+              {...collateralPresentation}
               collateral={f.collateral}
               ownerGuarantee={f.guarantee?.ownerGuarantee ?? false}
               problemFor={problemFor}
@@ -211,8 +227,8 @@ function DraftWizard({ app }: { app: ApplicationView }) {
               </ul>
             </Plate>
           )}
-          {submit.error && !(submit.error instanceof ApiError && submit.error.code === 'INCOMPLETE_APPLICATION') && (
-            <ErrorPlate error={submit.error} title='Не удалось отправить' />
+          {submitError && (
+            <ErrorPlate error={submitError} title='Не удалось отправить' />
           )}
 
           <div className='sc-row sc-wizard__nav'>
