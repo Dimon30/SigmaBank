@@ -18,7 +18,7 @@ import ru.smartcredit.api.company.Company
 import ru.smartcredit.api.company.CompanyRepository
 import ru.smartcredit.api.document.DocumentEvidence
 import ru.smartcredit.api.assessment.model.DocumentRevenue
-import ru.smartcredit.api.document.DocumentService
+import ru.smartcredit.api.document.DocumentQueryService
 import ru.smartcredit.api.integration.BkiReportData
 import ru.smartcredit.api.integration.BkiSummaryData
 import ru.smartcredit.api.integration.SourceCode
@@ -41,7 +41,7 @@ class AssessmentInputProviderTest {
     private val companies = mockk<CompanyRepository>()
     private val products = mockk<ProductRepository>()
     private val assessments = mockk<AssessmentRepository>()
-    private val documents = mockk<DocumentService>()
+    private val documents = mockk<DocumentQueryService>()
     private val json = Jsonb(JsonMapper.builder().addModule(KotlinModule.Builder().build()).build())
     private val provider = AssessmentInputProvider(companies, products, assessments, documents, json)
     private val now = OffsetDateTime.parse("2026-11-25T10:00:00Z")

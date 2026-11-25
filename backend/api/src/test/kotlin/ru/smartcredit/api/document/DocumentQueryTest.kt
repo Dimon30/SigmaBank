@@ -1,0 +1,139 @@
+package ru.smartcredit.api.document
+
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.MediaType
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.patch
+import org.springframework.test.web.servlet.post
+import ru.smartcredit.api.ApiTest
+import ru.smartcredit.api.application.Application
+import ru.smartcredit.api.application.ApplicationRepository
+import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.company.CompanyRepository
+import ru.smartcredit.api.integration.SourceCode
+import ru.smartcredit.api.integration.StatementsData
+import ru.smartcredit.fns.reports.ReportKind
+import ru.smartcredit.fns.reports.ReportUnit
+import ru.smartcredit.fns.reports.UsnLines
+import tools.jackson.databind.JsonNode
+import java.math.BigDecimal
+import java.time.OffsetDateTime
+import java.util.UUID
+
+/** Проверяет доступ и актуальность чтения независимо от наличия Tesseract на хосте. */
+class DocumentQueryTest : ApiTest() {
+    @Autowired private lateinit var applications: ApplicationRepository
+    @Autowired private lateinit var companies: CompanyRepository
+    @Autowired private lateinit var documents: DocumentRepository
+    @Autowired private lateinit var storage: DocumentStorage
+    @Autowired private lateinit var assessments: AssessmentRepository
+    @Autowired private lateinit var queries: DocumentQueryService
+    @Autowired private lateinit var jdbc: JdbcClient
+
+    @Test
+    fun `документ доступен владельцу и банку но скрыт от чужой компании и другой заявки`() {
+        val owner = tokenFor("demo-market")
+        val stranger = tokenFor("demo-coffee")
+        val bank = tokenFor("analyst")
+        val app = draft(owner)
+        val another = draft(owner)
+        val doc = document(app)
+        val bytes = storage.get(doc.storageKey)
+
+        assertThat(list(owner, app.id).single().get("id").asString()).isEqualTo(doc.id.toString())
+        for (route in listOf("client", "bank")) {
+            val response = mvc.get("/api/v1/$route/applications/${app.id}/documents/${doc.id}/file") {
+                header("Authorization", "Bearer ${if (route == "client") owner else bank}")
+            }.andExpect { status { isOk() }; content { contentType(MediaType.APPLICATION_PDF) } }
+                .andReturn().response
+            assertThat(response.contentAsByteArray).isEqualTo(bytes)
+            assertThat(response.getHeader("Content-Disposition")).contains("attachment")
+        }
+
+        val denied = mvc.get("/api/v1/client/applications/${app.id}/documents") {
+            header("Authorization", "Bearer $stranger")
+        }.andExpect { status { isNotFound() } }.andReturn().response
+        assertThat(mapper.readTree(denied.contentAsString).get("message").asString()).isEqualTo("Заявка не найдена")
+        for ((token, id) in listOf(stranger to app.id, owner to another.id, owner to UUID.randomUUID())) {
+            val response = mvc.get("/api/v1/client/applications/$id/documents/${doc.id}/file") {
+                header("Authorization", "Bearer $token")
+            }.andExpect { status { isNotFound() } }.andReturn().response
+            assertThat(mapper.readTree(response.contentAsString).get("message").asString()).isEqualTo("Документ не найден")
+        }
+    }
+
+    @Test
+    fun `сверка перечитывает форму и ГИР БО а разрешение удаления зависит от текущего статуса`() {
+        val owner = tokenFor("demo-market")
+        val app = draft(owner)
+        val doc = document(app)
+        mvc.patch("/api/v1/client/applications/${app.id}") {
+            header("Authorization", "Bearer $owner")
+            header("If-Match", "0")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"form":{"finance":{"annualRevenue":14000000}}}"""
+        }.andExpect { status { isOk() } }
+        val initial = list(owner, app.id).single()
+        assertThat(initial.get("canDelete").asBoolean()).isTrue()
+        assertThat(initial.get("usedAsEvidence").asBoolean()).isTrue()
+        assertThat(check(initial, "с выручкой, указанной в заявке").get("ok").asBoolean()).isTrue()
+
+        val company = companies.findById(app.companyId)!!
+        assessments.saveSource(app.id, SourceCode.GIRBO, "OK", StatementsData(company.inn,
+            DocumentEvidencePolicy.latestYear(), emptyMap(), mapOf("2110" to BigDecimal("28000000"))), 1, null)
+        mvc.patch("/api/v1/client/applications/${app.id}") {
+            header("Authorization", "Bearer $owner")
+            header("If-Match", "1")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"form":{"finance":{"annualRevenue":70000000}}}"""
+        }.andExpect { status { isOk() } }
+        jdbc.sql("update applications set status = 'MANUAL_REVIEW' where id = :id").param("id", app.id).update()
+
+        val updated = list(owner, app.id).single()
+        assertThat(updated.get("canDelete").asBoolean()).isFalse()
+        assertThat(check(updated, "с выручкой, указанной в заявке").get("ok").asBoolean()).isFalse()
+        assertThat(check(updated, "с отчётностью в ГИР БО").get("ok").asBoolean()).isFalse()
+        val evidence = queries.evidence(applications.findById(app.id)!!)
+        assertThat(evidence.revenue!!.documentId).isEqualTo(doc.id)
+        assertThat(evidence.revenue!!.amount).isEqualByComparingTo("14000000")
+        assertThat(evidence.innMismatch).isFalse()
+    }
+
+    private fun draft(token: String): Application {
+        val response = mvc.post("/api/v1/client/applications") {
+            header("Authorization", "Bearer $token")
+            contentType = MediaType.APPLICATION_JSON
+            content = "{}"
+        }.andExpect { status { isCreated() } }.andReturn().response
+        return applications.findById(UUID.fromString(mapper.readTree(response.contentAsString).get("id").asString()))!!
+    }
+
+    private fun document(app: Application): StoredDocument {
+        val id = UUID.randomUUID()
+        val bytes = "PDF fixture for document reading $id".toByteArray()
+        val doc = StoredDocument(id, app.id, app.companyId, app.applicantId, "declaration.pdf", "application/pdf",
+            bytes.size.toLong(), id.toString().replace("-", "").repeat(2), "${app.id}/$id.pdf", DocumentStatus.RECOGNIZED,
+            RecognitionMethod.PDF_TEXT, ReportKind.USN_DECLARATION, companies.findById(app.companyId)!!.inn,
+            DocumentEvidencePolicy.latestYear(), ReportUnit.RUB, mapOf(UsnLines.INCOME_YEAR to BigDecimal("14000000")),
+            1, null, OffsetDateTime.now())
+        storage.put(doc.storageKey, bytes)
+        documents.insert(doc)
+        return doc
+    }
+
+    private fun list(token: String, id: UUID): List<JsonNode> {
+        val response = mvc.get("/api/v1/client/applications/$id/documents") {
+            header("Authorization", "Bearer $token")
+        }.andExpect { status { isOk() } }.andReturn().response
+        val array = mapper.readTree(response.contentAsString)
+        return (0 until array.size()).map { array.get(it) }
+    }
+
+    private fun check(document: JsonNode, text: String): JsonNode {
+        val checks = document.get("checks")
+        return (0 until checks.size()).map { checks.get(it) }.single { it.get("text").asString().contains(text) }
+    }
+}

@@ -15,7 +15,7 @@ import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.common.MoneyFormat
 import ru.smartcredit.api.contract.ContractRepository
-import ru.smartcredit.api.document.DocumentService
+import ru.smartcredit.api.document.DocumentQueryService
 import ru.smartcredit.api.product.Product
 import ru.smartcredit.api.product.ProductRepository
 import ru.smartcredit.api.product.ProductService
@@ -35,7 +35,7 @@ class ApplicationQueryService(
     private val json: Jsonb,
     private val assessments: AssessmentRepository,
     private val contracts: ContractRepository,
-    private val documents: DocumentService,
+    private val documents: DocumentQueryService,
     private val access: ApplicationAccess,
 ) {
     fun list(user: CurrentUser): List<ApplicationSummary> {

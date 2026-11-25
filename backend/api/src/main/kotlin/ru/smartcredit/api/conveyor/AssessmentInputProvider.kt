@@ -6,7 +6,7 @@ import ru.smartcredit.api.assessment.AssessmentInput
 import ru.smartcredit.api.assessment.AssessmentRepository
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.company.CompanyRepository
-import ru.smartcredit.api.document.DocumentService
+import ru.smartcredit.api.document.DocumentQueryService
 import ru.smartcredit.api.integration.BkiReportData
 import ru.smartcredit.api.integration.SourceCode
 import ru.smartcredit.api.integration.StatementsData
@@ -24,7 +24,7 @@ class AssessmentInputProvider(
     private val companies: CompanyRepository,
     private val products: ProductRepository,
     private val assessments: AssessmentRepository,
-    private val documents: DocumentService,
+    private val documents: DocumentQueryService,
     private val json: Jsonb,
 ) {
     /** Снимок всего, что известно к моменту оценки: заявка, компания, ответы источников. */

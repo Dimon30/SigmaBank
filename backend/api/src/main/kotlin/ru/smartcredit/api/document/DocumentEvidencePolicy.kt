@@ -94,6 +94,10 @@ class DocumentEvidencePolicy {
     }
 
     companion object {
+        /** Последний завершённый год: в 2026 году это отчётность за 2025-й. */
+        fun latestYear(): Int = LocalDate.now().year - 1
+
+
         private const val MIN_ACTIVE_DAYS = 60
         private val TOLERANCE = BigDecimal("0.15")
         private val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")

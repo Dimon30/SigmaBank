@@ -23,7 +23,7 @@ import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.common.NotFoundException
 import ru.smartcredit.api.company.CompanyService
 import ru.smartcredit.api.contract.ContractRepository
-import ru.smartcredit.api.document.DocumentService
+import ru.smartcredit.api.document.DocumentQueryService
 import ru.smartcredit.api.integration.BkiReportData
 import ru.smartcredit.api.integration.SourceCode
 import ru.smartcredit.api.integration.StatementsData
@@ -46,7 +46,7 @@ class BankQueryService(
     private val users: UserRepository,
     private val jdbc: JdbcClient,
     private val json: Jsonb,
-    private val documents: DocumentService,
+    private val documents: DocumentQueryService,
 ) {
     // ---------------------------------------------------------------- очередь
 

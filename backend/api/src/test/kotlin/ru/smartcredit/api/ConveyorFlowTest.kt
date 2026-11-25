@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.springframework.core.io.ByteArrayResource
 import org.springframework.util.LinkedMultiValueMap
 import org.springframework.web.client.RestClient
-import ru.smartcredit.api.document.DocumentService
+import ru.smartcredit.api.document.DocumentEvidencePolicy
 import ru.smartcredit.fns.reports.ReportPdf
 import ru.smartcredit.fns.reports.UsnDeclarationForm
 import java.math.BigDecimal
@@ -129,7 +129,7 @@ class ConveyorFlowTest(@Autowired private val mapper: JsonMapper) {
     }
 
     private fun marketDeclaration(income: Long = 14_000_000, inn: String = MARKET_INN): ByteArray = ReportPdf.usnDeclaration(
-        UsnDeclarationForm(inn, "Индивидуальный предприниматель ТЕСТОВА АННА СЕРГЕЕВНА", DocumentService.latestYear(),
+        UsnDeclarationForm(inn, "Индивидуальный предприниматель ТЕСТОВА АННА СЕРГЕЕВНА", DocumentEvidencePolicy.latestYear(),
             listOf(income / 4, income / 2, income * 3 / 4, income), BigDecimal("6.0")),
         "ТЕСТОВА А. С.", "20.04.2026",
     )
@@ -162,7 +162,7 @@ class ConveyorFlowTest(@Autowired private val mapper: JsonMapper) {
         val analyst = token("analyst")
         val dossier = call(analyst, "GET", "/bank/applications/$id")
         val metrics = dossier.get("decisions").items().last().get("metrics")
-        assertThat(metrics.get("verifiedRevenueSource").asString()).isEqualTo("декларация по УСН за ${DocumentService.latestYear()} г., стр. 113")
+        assertThat(metrics.get("verifiedRevenueSource").asString()).isEqualTo("декларация по УСН за ${DocumentEvidencePolicy.latestYear()} г., стр. 113")
         assertThat(dossier.get("documents").items().single().get("usedAsEvidence").asBoolean()).isTrue()
     }
 

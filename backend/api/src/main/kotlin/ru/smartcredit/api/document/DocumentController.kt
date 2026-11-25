@@ -30,7 +30,7 @@ import java.util.UUID
 @RestController
 @RequestMapping("/api/v1/client/applications/{id}/documents")
 @Tag(name = "client-documents", description = "Документы клиента: загрузка, распознавание, сверка")
-class ClientDocumentController(private val service: DocumentService) {
+class ClientDocumentController(private val service: DocumentService, private val queries: DocumentQueryService) {
 
     @PostMapping(consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
     @ResponseStatus(HttpStatus.CREATED)
@@ -40,12 +40,12 @@ class ClientDocumentController(private val service: DocumentService) {
 
     @GetMapping
     @Operation(summary = "Документы заявки со сверкой")
-    fun list(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID) = service.list(CurrentUser.from(jwt), id)
+    fun list(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID) = queries.list(CurrentUser.from(jwt), id)
 
     @GetMapping("/{documentId}/file")
     @Operation(summary = "Скачать файл документа")
     fun file(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable documentId: UUID) =
-        download(service.file(CurrentUser.from(jwt), id, documentId))
+        download(queries.file(CurrentUser.from(jwt), id, documentId))
 
     @DeleteMapping("/{documentId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -57,12 +57,12 @@ class ClientDocumentController(private val service: DocumentService) {
 @RestController
 @RequestMapping("/api/v1/bank/applications/{id}/documents")
 @Tag(name = "bank", description = "Рабочее место сотрудника банка")
-class BankDocumentController(private val service: DocumentService) {
+class BankDocumentController(private val queries: DocumentQueryService) {
 
     @GetMapping("/{documentId}/file")
     @Operation(summary = "Скачать файл документа клиента")
     fun file(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable documentId: UUID) =
-        download(service.file(CurrentUser.from(jwt), id, documentId))
+        download(queries.file(CurrentUser.from(jwt), id, documentId))
 }
 
 @RestController
@@ -90,8 +90,8 @@ class DemoDocumentController(
         val bytes = accounting.download(inn, form, format)
         val type = if (format == "pdf") FileType.PDF else FileType.PNG
         val name = when (form) {
-            "USN_DECLARATION" -> "Декларация УСН ${DocumentService.latestYear()} ($inn)"
-            else -> "Отчёт о финансовых результатах ${DocumentService.latestYear()} ($inn)"
+            "USN_DECLARATION" -> "Декларация УСН ${DocumentEvidencePolicy.latestYear()} ($inn)"
+            else -> "Отчёт о финансовых результатах ${DocumentEvidencePolicy.latestYear()} ($inn)"
         } + (if (format == "png") " — скан" else "") + ".${type.extension}"
         return download(DocumentFile(name, type.contentType, bytes))
     }
