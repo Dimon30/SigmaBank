@@ -20,8 +20,8 @@ class SourceDataException(val source: String, message: String) : RuntimeExceptio
 
 /** Общая настройка HTTP-клиентов интеграций: таймауты подключения и чтения. */
 @Component
-class IntegrationHttp(props: AppProperties) {
-    val client: RestClient = RestClient.builder()
+class IntegrationHttp(props: AppProperties, builder: RestClient.Builder) {
+    val client: RestClient = builder
         .baseUrl(props.integrations.mocksBaseUrl)
         .requestFactory(
             JdkClientHttpRequestFactory(

@@ -1,0 +1,43 @@
+# Отдельный project (-p sigma-benchmark), сеть и тома. Рабочие данные не используются.
+services:
+  api:
+    image: smart-credit/api:benchmark
+    ports: !override ['127.0.0.1:18080:8080']
+    environment:
+      APP_COMMIT: ${APP_COMMIT:?Set by metrics runner}
+      METRICS_ENVIRONMENT: benchmark
+      LLM_ENABLED: 'false'
+      CONVEYOR_STAGE_DELAY: 0s
+      CONVEYOR_RETRY_BACKOFF: 1s
+    cpus: 2
+    mem_limit: 2g
+  integration-mocks:
+    image: smart-credit/integration-mocks:benchmark
+    ports: !override []
+    environment:
+      MOCKS_LATENCY_MS: 100
+    cpus: 1
+    mem_limit: 1g
+  postgres:
+    cpus: 1
+    mem_limit: 1g
+  client-web:
+    image: smart-credit/client-web:benchmark
+    build:
+      args: {METRICS_SOURCEMAP: 'true', METRICS_REPORT_ALL: 'true'}
+    ports: !override ['127.0.0.1:13000:8080']
+  bank-web:
+    image: smart-credit/bank-web:benchmark
+    build:
+      args: {METRICS_SOURCEMAP: 'true', METRICS_REPORT_ALL: 'true'}
+    ports: !override ['127.0.0.1:13001:8080']
+  k6:
+    image: grafana/k6:1.3.0
+    profiles: [load]
+    volumes:
+      - ./scripts/metrics:/scripts:ro
+      - ./.metrics:/results
+    environment:
+      API_URL: http://api:8080
+    user: '${METRICS_UID:-1000}:${METRICS_GID:-1000}'
+    command: [run, /scripts/load.js]

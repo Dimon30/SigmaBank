@@ -1,0 +1,75 @@
+name: sigma-metrics
+
+services:
+  metrics-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: metrics
+      POSTGRES_USER: metrics
+      POSTGRES_PASSWORD: ${METRICS_DB_PASSWORD:?Run make metrics-up}
+    volumes: [metrics-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U metrics -d metrics']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  history:
+    build: ./history
+    environment:
+      DATABASE_URL: postgresql://metrics:${METRICS_DB_PASSWORD}@metrics-db:5432/metrics
+      INGEST_TOKEN: ${METRICS_INGEST_TOKEN:?Run make metrics-up}
+      READER_PASSWORD: ${METRICS_READER_PASSWORD:?Run make metrics-up}
+    depends_on:
+      metrics-db: {condition: service_healthy}
+    ports: ['127.0.0.1:${METRICS_INGEST_PORT:-9130}:8080']
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.size=10GB
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus:/prometheus
+    networks: [default, application]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.2.0
+    ports: ['127.0.0.1:${GRAFANA_PORT:-3030}:3000']
+    environment:
+      GF_SECURITY_ADMIN_USER: developer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Run make metrics-up}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_AUTH_ANONYMOUS_ENABLED: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+      METRICS_READER_PASSWORD: ${METRICS_READER_PASSWORD}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/project.json
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      history: {condition: service_healthy}
+    restart: unless-stopped
+
+networks:
+  application:
+    external: true
+    name: ${APPLICATION_NETWORK:-smart-credit_default}
+
+volumes:
+  metrics-db:
+  prometheus:
+  grafana:

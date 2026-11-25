@@ -28,7 +28,19 @@ jobs:
         working-directory: .
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends tesseract-ocr tesseract-ocr-rus
       - name: Тесты (Testcontainers использует Docker раннера)
-        run: ./gradlew test --console=plain
+        run: python3 ../scripts/metrics/timed.py backend-tests -- ./gradlew test --console=plain
+      - name: Метрики архитектуры и связности (без запрета сборки)
+        continue-on-error: true
+        run: |
+          ./gradlew metricsSelfTest codeMetrics --console=plain
+          cp api/build/reports/jacoco/test/jacocoTestReport.xml ../.metrics/backend-coverage.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metrics-backend-raw
+          path: .metrics/
+          include-hidden-files: true
+          retention-days: 90
       - name: Лицензии зависимостей сервера
         working-directory: .
         run: python3 scripts/backend_licenses.py --check
@@ -53,8 +65,18 @@ jobs:
           node-version: "24"
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm build
+      - run: python3 ../scripts/metrics/timed.py frontend-typecheck -- pnpm typecheck
+      - run: python3 ../scripts/metrics/timed.py frontend-build -- pnpm build
+      - name: Метрики TypeScript и размеров сборок
+        continue-on-error: true
+        run: node --test scripts/code-metrics.test.mjs && node scripts/code-metrics.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metrics-frontend-raw
+          path: .metrics/
+          include-hidden-files: true
+          retention-days: 90
       - name: Только бесплатные лицензии (ADR-0008)
         run: pnpm licenses list --prod --json | node scripts/check-licenses.mjs
 
@@ -116,3 +138,56 @@ jobs:
       - name: Остановка
         if: always()
         run: docker compose down -v
+
+  metrics:
+    name: История метрик и контрольный тестовый стенд
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    needs: [backend, frontend]
+    if: ${{ !cancelled() }}
+    env:
+      METRICS_ENVIRONMENT: github-actions
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: metrics-*-raw
+          path: .metrics
+          merge-multiple: true
+      - name: Снимок метрик коммита
+        run: python3 scripts/metrics/manage.py package --no-upload
+      - name: Зависимости браузерных измерений
+        working-directory: e2e
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+      - name: Отдельное развёртывание и автоматические измерения
+        if: ${{ needs.backend.result == 'success' && needs.frontend.result == 'success' }}
+        continue-on-error: true
+        env:
+          METRICS_ENVIRONMENT: github-actions
+        run: python3 scripts/metrics/manage.py benchmark --no-upload
+      - name: Доставить историю на сервер команды (если настроен)
+        if: ${{ always() && vars.METRICS_URL != '' }}
+        continue-on-error: true
+        env:
+          METRICS_URL: ${{ vars.METRICS_URL }}
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
+        run: python3 scripts/metrics/manage.py import .metrics
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metrics-history
+          path: |
+            .metrics/*-run.json
+            .metrics/browser-results.json
+          include-hidden-files: true
+          retention-days: 90

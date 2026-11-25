@@ -10,9 +10,10 @@ export default defineConfig({
   expect: { timeout: 30_000 },
   retries: 0,
   workers: 1,
+  globalTeardown: './metrics-teardown.mjs',
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    channel: 'chrome',
+    channel: process.env.PLAYWRIGHT_CHANNEL ?? 'chrome',
     headless: true,
     locale: 'ru-RU',
     viewport: { width: 1440, height: 900 },

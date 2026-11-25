@@ -7,6 +7,9 @@ import '@smartcredit/shared/styles.css';
 import '@smartcredit/shared/design.css';
 import './bank.css';
 import { App } from './App';
+import { startTelemetry } from '@smartcredit/shared';
+
+startTelemetry('bank-web');
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 5_000 } },

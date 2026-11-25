@@ -11,13 +11,14 @@ import java.net.http.HttpResponse
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
+import ru.smartcredit.api.observability.RuntimeMetrics
 
 /**
  * Клиент локальной LLM (Ollama, /api/chat). Любая ошибка или таймаут — null: вызывающий код
  * переходит на шаблон. Недоступность запоминается на 30 секунд, чтобы без LLM не ждать таймаутов.
  */
 @Component
-class LlmClient(private val props: AppProperties, private val json: Jsonb) {
+class LlmClient(private val props: AppProperties, private val json: Jsonb, private val metrics: RuntimeMetrics) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val http = HttpClient.newBuilder().connectTimeout(props.llm.connectTimeout).build()
 
@@ -43,6 +44,18 @@ class LlmClient(private val props: AppProperties, private val json: Jsonb) {
      * [maxTokens] — ограничение длины, чтобы на CPU ответ укладывался в таймаут.
      */
     fun chat(system: String, user: String, schema: Map<String, Any?>?, maxTokens: Int, timeout: Duration): String? {
+        val started = System.nanoTime()
+        var result = "error"
+        try {
+            val response = chatResponse(system, user, schema, maxTokens, timeout)
+            result = if (response == null) "fallback" else "ok"
+            return response
+        } finally {
+            metrics.elapsed("integration.llm", "ollama", result, started)
+        }
+    }
+
+    private fun chatResponse(system: String, user: String, schema: Map<String, Any?>?, maxTokens: Int, timeout: Duration): String? {
         if (!available()) return null
         val body = buildMap<String, Any?> {
             put("model", props.llm.model)

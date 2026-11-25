@@ -8,6 +8,7 @@ import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.Semaphore
+import ru.smartcredit.api.observability.RuntimeMetrics
 
 /** Результат выполнения этапа: готово или повторить позже (например, источник не ответил). */
 sealed interface StageOutcome {
@@ -21,6 +22,7 @@ class ConveyorWorker(
     private val tasks: TaskRepository,
     private val stages: ConveyorStages,
     private val props: ConveyorProperties,
+    private val metrics: RuntimeMetrics,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val workerId = "${runCatching { InetAddress.getLocalHost().hostName }.getOrDefault("api")}-${UUID.randomUUID().toString().take(8)}"
@@ -52,10 +54,17 @@ class ConveyorWorker(
     }
 
     private fun process(task: ConveyorTask) {
+        val started = System.nanoTime()
+        metrics.duration("conveyor.queue.wait", task.stage.name, java.time.Duration.between(task.runAt, task.claimedAt))
+        var result = "error"
         try {
             when (val outcome = stages.run(task)) {
-                StageOutcome.Done -> tasks.done(task.id)
-                is StageOutcome.RetryLater -> tasks.retry(task.id, outcome.reason, outcome.delay)
+                StageOutcome.Done -> { tasks.done(task.id); result = "done" }
+                is StageOutcome.RetryLater -> {
+                    tasks.retry(task.id, outcome.reason, outcome.delay)
+                    result = "retry"
+                    metrics.duration("conveyor.retry.delay", task.stage.name, outcome.delay)
+                }
             }
         } catch (e: Exception) {
             log.error("Этап {} заявки {} упал (попытка {})", task.stage, task.applicationId, task.attempts, e)
@@ -64,8 +73,13 @@ class ConveyorWorker(
                 runCatching { stages.escalate(task, e.message ?: e.javaClass.simpleName) }
                     .onFailure { log.error("Не удалось передать заявку {} специалисту", task.applicationId, it) }
             } else {
-                tasks.retry(task.id, e.message, props.retryBackoff.multipliedBy(task.attempts.toLong()))
+                val delay = props.retryBackoff.multipliedBy(task.attempts.toLong())
+                tasks.retry(task.id, e.message, delay)
+                metrics.duration("conveyor.retry.delay", task.stage.name, delay)
+                result = "retry"
             }
+        } finally {
+            metrics.elapsed("conveyor.stage", task.stage.name, result, started)
         }
     }
 }

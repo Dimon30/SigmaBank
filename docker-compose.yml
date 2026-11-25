@@ -64,6 +64,8 @@ services:
       DEMO_MODE: ${DEMO_MODE:-true}
       LOG_FORMAT: ${SC_LOG_FORMAT:-logstash}
       DOCUMENTS_DIR: /data/documents
+      APP_COMMIT: ${APP_COMMIT:-unknown}
+      METRICS_ENVIRONMENT: ${METRICS_ENVIRONMENT:-local}
     # Доступ к Ollama на хост-машине (LLM_BASE_URL=http://host.docker.internal:11434), в том числе на Linux
     extra_hosts:
       - "host.docker.internal:host-gateway"

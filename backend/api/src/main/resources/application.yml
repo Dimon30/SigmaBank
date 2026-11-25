@@ -21,10 +21,20 @@ server:
   forward-headers-strategy: framework
 
 management:
+  server:
+    port: 9091
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        http.client.requests: true
+    tags:
+      application: smart-credit-api
+      environment: ${METRICS_ENVIRONMENT:local}
   endpoint:
     health:
       probes:

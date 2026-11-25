@@ -5,10 +5,16 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.time.Duration
 import java.util.UUID
+import java.time.OffsetDateTime
+import ru.smartcredit.api.observability.RuntimeMetrics
 
 enum class Stage { CHECK, ENRICH, ASSESS, DISBURSE }
 
-data class ConveyorTask(val id: Long, val applicationId: UUID, val stage: Stage, val attempts: Int)
+data class ConveyorTask(
+    val id: Long, val applicationId: UUID, val stage: Stage, val attempts: Int,
+    val runAt: OffsetDateTime = OffsetDateTime.now(),
+    val claimedAt: OffsetDateTime = OffsetDateTime.now(),
+)
 
 @ConfigurationProperties("app.conveyor")
 data class ConveyorProperties(
@@ -28,12 +34,13 @@ data class ConveyorProperties(
  * воркеры забирают задачи через FOR UPDATE SKIP LOCKED, поэтому их можно запускать несколько.
  */
 @Repository
-class TaskRepository(private val jdbc: JdbcClient) {
+class TaskRepository(private val jdbc: JdbcClient, private val metrics: RuntimeMetrics) {
 
     fun enqueue(applicationId: UUID, stage: Stage, delay: Duration = Duration.ZERO) {
         jdbc.sql(
             "insert into process_tasks (application_id, stage, run_at) values (:app, :stage, now() + make_interval(secs => :delay))",
         ).param("app", applicationId).param("stage", stage.name).param("delay", delay.toMillis() / 1000.0).update()
+        metrics.committed { metrics.duration("conveyor.scheduled.delay", stage.name, delay) }
     }
 
     fun claim(worker: String, limit: Int): List<ConveyorTask> = jdbc.sql(
@@ -46,10 +53,11 @@ class TaskRepository(private val jdbc: JdbcClient) {
             limit :limit
             for update skip locked
         )
-        returning id, application_id, stage, attempts
+        returning id, application_id, stage, attempts, run_at, locked_at
         """,
     ).param("worker", worker).param("limit", limit).query { rs, _ ->
-        ConveyorTask(rs.getLong("id"), rs.getObject("application_id", UUID::class.java), Stage.valueOf(rs.getString("stage")), rs.getInt("attempts"))
+        ConveyorTask(rs.getLong("id"), rs.getObject("application_id", UUID::class.java), Stage.valueOf(rs.getString("stage")), rs.getInt("attempts"),
+            rs.getObject("run_at", OffsetDateTime::class.java), rs.getObject("locked_at", OffsetDateTime::class.java))
     }.list()
 
     fun done(id: Long) {

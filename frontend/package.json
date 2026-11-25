@@ -6,6 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "metrics": "node scripts/code-metrics.mjs",
     "build": "pnpm -r --filter ./client-web --filter ./bank-web build",
     "typecheck": "pnpm -r typecheck",
     "dev:client": "pnpm --filter client-web dev",
