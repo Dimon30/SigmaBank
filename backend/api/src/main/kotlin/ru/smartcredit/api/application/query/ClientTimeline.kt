@@ -39,11 +39,28 @@ object ClientTimeline {
 
     fun clientTimelineItem(e: ApplicationEvent): TimelineItem? {
         val payload = runCatching { MAPPER.readTree(e.payload) }.getOrNull()
+        val (title, description) = fixedEvents[e.type] ?: dynamicEvent(e, payload) ?: return null
+        val actor = when (e.actorType) {
+            ActorType.CLIENT -> "Вы"
+            ActorType.EMPLOYEE -> "Специалист банка"
+            ActorType.SYSTEM -> "Кредитный конвейер"
+        }
+        return TimelineItem(e.id, e.type, title, description, e.createdAt, actor)
+    }
+
+    private val fixedEvents: Map<String, Pair<String, String?>> = mapOf(
+        DRAFT_CREATED to ("Черновик заявки создан" to null),
+        SUBMITTED to ("Заявка отправлена в банк" to "Начинаем проверку данных"),
+        CANCELLED to ("Заявка отозвана" to null),
+        INFO_PROVIDED to ("Вы ответили на запрос банка" to "Заявка снова на проверке"),
+        OFFER_ACCEPTED to ("Вы приняли предложение" to "Осталось подписать договор"),
+        OFFER_DECLINED to ("Вы отказались от предложения" to null),
+        ASSIGNED to ("Заявку взял в работу специалист банка" to null),
+    )
+
+    private fun dynamicEvent(e: ApplicationEvent, payload: JsonNode?): Pair<String, String?>? {
         fun text(field: String) = payload?.get(field)?.takeIf { it.isString }?.asString()
-        val (title, description) = when (e.type) {
-            DRAFT_CREATED -> "Черновик заявки создан" to null
-            SUBMITTED -> "Заявка отправлена в банк" to "Начинаем проверку данных"
-            CANCELLED -> "Заявка отозвана" to null
+        return when (e.type) {
             STATUS_CHANGED -> (STATUS_TITLES[e.toStatus] ?: return null) to text("message")
             SOURCES_COLLECTED -> "Сведения получены" to payload?.get("sources")?.joinToString(", ") {
                 "${it.get("title").asString()} — ${SOURCE_STATUS[it.get("status").asString()] ?: it.get("status").asString()}"
@@ -52,21 +69,11 @@ object ClientTimeline {
                 "${it.get("sources").joinToString { s -> s.asString() }}: повтор через ${it.get("nextInSeconds").asInt()} с " +
                     "(попытка ${it.get("attempt").asInt()} из ${it.get("maxAttempts").asInt()})"
             }
-            INFO_PROVIDED -> "Вы ответили на запрос банка" to "Заявка снова на проверке"
-            OFFER_ACCEPTED -> "Вы приняли предложение" to "Осталось подписать договор"
-            OFFER_DECLINED -> "Вы отказались от предложения" to null
             CONTRACT_SIGNED -> "Вы подписали договор ${text("contractNumber").orEmpty()}" to "Простая электронная подпись, идентификатор ${text("signatureId").orEmpty()}"
-            ASSIGNED -> "Заявку взял в работу специалист банка" to null
             DOCUMENT_UPLOADED -> "Вы приложили документ ${text("fileName").orEmpty()}" to documentNote(payload)
             DOCUMENT_REMOVED -> "Вы удалили документ ${text("fileName").orEmpty()}" to null
-            else -> return null
+            else -> null
         }
-        val actor = when (e.actorType) {
-            ActorType.CLIENT -> "Вы"
-            ActorType.EMPLOYEE -> "Специалист банка"
-            ActorType.SYSTEM -> "Кредитный конвейер"
-        }
-        return TimelineItem(e.id, e.type, title, description, e.createdAt, actor)
     }
 
     /** «Декларация по УСН за 2025 г. — распознан» по полезной нагрузке события загрузки. */
