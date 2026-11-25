@@ -68,25 +68,7 @@ object CreditPolicy {
         )
 
         // 1. Стоп-факторы
-        val stops = buildList {
-            if (i.companyStatus != null && i.companyStatus != EntityStatus.ACTIVE) {
-                add(Reason("COMPANY_NOT_ACTIVE", "Компания не действует по данным реестра",
-                    "По данным реестра компания ликвидируется или прекратила деятельность"))
-            }
-            i.bki?.summary?.let { s ->
-                if (s.currentOverdue > BigDecimal.ZERO) {
-                    add(Reason("CURRENT_OVERDUE", "Текущая просроченная задолженность ${rub(s.currentOverdue)}",
-                        "Есть непогашенная просрочка по действующему кредиту — ${rub(s.currentOverdue)}"))
-                }
-                if (s.worstOverdueDays24m >= 90) {
-                    add(Reason("OVERDUE_90", "Просрочка ${s.worstOverdueDays24m} дней за последние 24 месяца",
-                        "За последние два года была просрочка больше 90 дней"))
-                }
-            }
-            if (score.grade == Grade.E) {
-                add(Reason("LOW_SCORE", "Грейд E (балл ${score.score})", "Оценка риска по заявке сейчас слишком высокая"))
-            }
-        }
+        val stops = stopReasons(i, score)
         if (stops.isNotEmpty()) {
             return PolicyDecision(Outcome.REJECTED, stops,
                 "К сожалению, сейчас банк не может выдать кредит. Причины отказа указаны ниже.",
@@ -133,7 +115,39 @@ object CreditPolicy {
         if (candidate.outcome == Outcome.REJECTED) return candidate
 
         // 5. Основания для ручного рассмотрения: система рекомендует, решает специалист
-        val triggers = buildList {
+        val triggers = manualReviewReasons(i, product, score)
+        if (triggers.isNotEmpty()) {
+            return candidate.copy(
+                outcome = Outcome.MANUAL_REVIEW,
+                reasons = triggers + candidate.reasons,
+                clientMessage = "Заявку рассмотрит специалист банка — обычно это занимает до одного рабочего дня.",
+                recommendation = candidate.outcome,
+            )
+        }
+        return candidate
+    }
+
+    private fun stopReasons(i: AssessmentInput, score: ScoreResult): List<Reason> = buildList {
+            if (i.companyStatus != null && i.companyStatus != EntityStatus.ACTIVE) {
+                add(Reason("COMPANY_NOT_ACTIVE", "Компания не действует по данным реестра",
+                    "По данным реестра компания ликвидируется или прекратила деятельность"))
+            }
+            i.bki?.summary?.let { s ->
+                if (s.currentOverdue > BigDecimal.ZERO) {
+                    add(Reason("CURRENT_OVERDUE", "Текущая просроченная задолженность ${rub(s.currentOverdue)}",
+                        "Есть непогашенная просрочка по действующему кредиту — ${rub(s.currentOverdue)}"))
+                }
+                if (s.worstOverdueDays24m >= 90) {
+                    add(Reason("OVERDUE_90", "Просрочка ${s.worstOverdueDays24m} дней за последние 24 месяца",
+                        "За последние два года была просрочка больше 90 дней"))
+                }
+            }
+            if (score.grade == Grade.E) {
+                add(Reason("LOW_SCORE", "Грейд E (балл ${score.score})", "Оценка риска по заявке сейчас слишком высокая"))
+            }
+        }
+
+    private fun manualReviewReasons(i: AssessmentInput, product: Product, score: ScoreResult): List<Reason> = buildList {
             if (i.amount > product.autoDecisionLimit) {
                 add(Reason("ABOVE_AUTO_LIMIT", "Сумма ${rub(i.amount)} больше лимита автоматического решения ${rub(product.autoDecisionLimit)}",
                     "Сумма больше лимита автоматического решения — условия подтвердит специалист"))
@@ -160,16 +174,6 @@ object CreditPolicy {
                     "Специалисту нужно проверить приложенные документы"))
             }
         }
-        if (triggers.isNotEmpty()) {
-            return candidate.copy(
-                outcome = Outcome.MANUAL_REVIEW,
-                reasons = triggers + candidate.reasons,
-                clientMessage = "Заявку рассмотрит специалист банка — обычно это занимает до одного рабочего дня.",
-                recommendation = candidate.outcome,
-            )
-        }
-        return candidate
-    }
 
     private fun counterOffer(
         i: AssessmentInput, product: Product, rate: BigDecimal, monthlyRevenue: BigDecimal,

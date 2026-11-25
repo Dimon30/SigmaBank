@@ -16,26 +16,8 @@ object ReportText {
     fun parse(raw: String): ParsedReport {
         val text = normalize(raw)
         val lower = text.lowercase()
-        val kind = when {
-            "0710002" in lower || "финансовых результатах" in lower -> ReportKind.INCOME_STATEMENT
-            "1152017" in lower || "упрощенной системы налогообложения" in lower -> ReportKind.USN_DECLARATION
-            else -> null
-        }
-        val unit = when (kind) {
-            ReportKind.INCOME_STATEMENT -> {
-                // Единицу ищем в строке «Единица измерения», чтобы не спутать код ОКЕИ с цифрами сумм
-                val unitLine = lower.lines().firstOrNull { "единица измерения" in it }
-                when {
-                    unitLine == null -> if ("в млн" in lower) ReportUnit.MILLION else ReportUnit.THOUSAND
-                    "млн" in unitLine || "385" in unitLine -> ReportUnit.MILLION
-                    "тыс" in unitLine || "384" in unitLine -> ReportUnit.THOUSAND
-                    "в рублях" in unitLine || "383" in unitLine -> ReportUnit.RUB
-                    else -> ReportUnit.THOUSAND // стандартная единица отчётности
-                }
-            }
-            ReportKind.USN_DECLARATION -> ReportUnit.RUB
-            null -> null
-        }
+        val kind = kind(lower)
+        val unit = unit(lower, kind)
         val codes = when (kind) {
             ReportKind.INCOME_STATEMENT -> INCOME_STATEMENT_CODES
             ReportKind.USN_DECLARATION -> USN_CODES
@@ -50,6 +32,29 @@ object ReportText {
             }
         }
         return ParsedReport(kind, inn(text), year(lower, kind), unit, lines)
+    }
+
+    private fun kind(lower: String): ReportKind? = when {
+            "0710002" in lower || "финансовых результатах" in lower -> ReportKind.INCOME_STATEMENT
+            "1152017" in lower || "упрощенной системы налогообложения" in lower -> ReportKind.USN_DECLARATION
+            else -> null
+        }
+
+    private fun unit(lower: String, kind: ReportKind?): ReportUnit? = when (kind) {
+            ReportKind.INCOME_STATEMENT -> statementUnit(lower)
+            ReportKind.USN_DECLARATION -> ReportUnit.RUB
+            null -> null
+        }
+
+    private fun statementUnit(lower: String): ReportUnit {
+                val unitLine = lower.lines().firstOrNull { "единица измерения" in it }
+                return when {
+                    unitLine == null -> if ("в млн" in lower) ReportUnit.MILLION else ReportUnit.THOUSAND
+                    "млн" in unitLine || "385" in unitLine -> ReportUnit.MILLION
+                    "тыс" in unitLine || "384" in unitLine -> ReportUnit.THOUSAND
+                    "в рублях" in unitLine || "383" in unitLine -> ReportUnit.RUB
+                    else -> ReportUnit.THOUSAND // стандартная единица отчётности
+                }
     }
 
     /** ИНН: после метки «ИНН» (пробелы внутри номера после OCR убираются), иначе любой номер с верной контрольной суммой. */
