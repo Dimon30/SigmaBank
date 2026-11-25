@@ -18,7 +18,7 @@ import java.util.UUID
 @RestController
 @RequestMapping("/api/v1/bank/applications")
 @Tag(name = "bank-applications", description = "Рабочее место: очередь заявок, досье клиента, решения специалиста")
-class BankController(private val bank: BankService) {
+class BankController(private val bank: BankService, private val queries: BankQueryService) {
 
     @GetMapping
     @Operation(summary = "Очередь заявок: группы, поиск по номеру, компании или ИНН, «мои»")
@@ -27,11 +27,11 @@ class BankController(private val bank: BankService) {
         @RequestParam(required = false) group: QueueGroup?,
         @RequestParam(required = false, defaultValue = "false") mine: Boolean,
         @RequestParam(required = false) q: String?,
-    ) = bank.queue(group, mine, q, CurrentUser.from(jwt))
+    ) = queries.queue(group, mine, q, CurrentUser.from(jwt))
 
     @GetMapping("/{id}")
     @Operation(summary = "Досье: заявка, компания, ответы источников, скоринг с разбором факторов, решения, история")
-    fun dossier(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID) = bank.dossier(CurrentUser.from(jwt), id)
+    fun dossier(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID) = queries.dossier(CurrentUser.from(jwt), id)
 
     @PostMapping("/{id}/assign")
     @Operation(summary = "Взять заявку в работу")

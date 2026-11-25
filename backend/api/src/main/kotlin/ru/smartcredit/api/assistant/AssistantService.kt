@@ -14,7 +14,7 @@ import ru.smartcredit.api.application.ApplicationQueryService
 import ru.smartcredit.api.application.ApplicationView
 import ru.smartcredit.api.assessment.CreditPolicy
 import ru.smartcredit.api.auth.CurrentUser
-import ru.smartcredit.api.backoffice.BankService
+import ru.smartcredit.api.backoffice.BankQueryService
 import ru.smartcredit.api.backoffice.Dossier
 import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.common.Jsonb
@@ -60,7 +60,7 @@ data class DossierSummary(
 class AssistantService(
     private val llm: LlmClient,
     private val applications: ApplicationQueryService,
-    private val bank: BankService,
+    private val bank: BankQueryService,
     private val json: Jsonb,
     private val props: AppProperties,
 ) {
