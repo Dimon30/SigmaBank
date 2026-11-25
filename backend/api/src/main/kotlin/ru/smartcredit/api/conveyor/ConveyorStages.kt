@@ -4,14 +4,12 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
 import ru.smartcredit.api.application.ActorType
-import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.application.ApplicationService
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.application.Transitions
-import ru.smartcredit.api.assessment.AssessmentInput
 import ru.smartcredit.api.assessment.AssessmentRepository
 import ru.smartcredit.api.assessment.CreditPolicy
 import ru.smartcredit.api.assessment.InfoRequestDraft
@@ -19,27 +17,18 @@ import ru.smartcredit.api.assessment.Outcome
 import ru.smartcredit.api.assessment.PolicyDecision
 import ru.smartcredit.api.assessment.Reason
 import ru.smartcredit.api.assessment.Scorecard
-import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.company.CompanyRepository
 import ru.smartcredit.api.contract.ContractService
-import ru.smartcredit.api.document.DocumentService
-import ru.smartcredit.api.integration.BkiReportData
 import ru.smartcredit.api.integration.RegistryClient
 import ru.smartcredit.api.integration.SourceClients
 import ru.smartcredit.api.integration.SourceCode
 import ru.smartcredit.api.integration.SourceDataException
 import ru.smartcredit.api.integration.SourceResult
 import ru.smartcredit.api.integration.SourceUnavailableException
-import ru.smartcredit.api.integration.StatementsData
-import ru.smartcredit.api.integration.TaxpayerData
-import ru.smartcredit.api.integration.TurnoverData
 import ru.smartcredit.api.product.LoanMath
 import ru.smartcredit.api.product.ProductRepository
 import ru.smartcredit.fns.EntityKind
-import ru.smartcredit.fns.Okved
-import java.math.BigDecimal
 import java.time.LocalDate
-import java.time.Period
 import java.time.ZoneId
 import ru.smartcredit.api.observability.RuntimeMetrics
 
@@ -60,9 +49,8 @@ class ConveyorStages(
     private val products: ProductRepository,
     private val props: ConveyorProperties,
     private val tx: TransactionTemplate,
-    private val json: Jsonb,
     private val contracts: ContractService,
-    private val documents: DocumentService,
+    private val inputProvider: AssessmentInputProvider,
     private val metrics: RuntimeMetrics,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -186,7 +174,7 @@ class ConveyorStages(
     private fun assess(task: ConveyorTask): StageOutcome = inTx {
         val app = load(task)
         if (app.status != ApplicationStatus.SCORING) return@inTx StageOutcome.Done
-        val input = buildInput(app)
+        val input = inputProvider.build(app)
         val product = products.findById(app.productId!!)!!
 
         val score = Scorecard.score(input, LoanMath.annuityPayment(input.amount, product.baseRate, input.termMonths))
@@ -204,40 +192,6 @@ class ConveyorStages(
         applicationService.transition(app, statusOf(decision.outcome), ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED,
             mapOf("decisionId" to decisionId, "message" to decision.clientMessage, "reasons" to decision.reasons.map { it.clientText }))
         StageOutcome.Done
-    }
-
-    /** Снимок всего, что известно к моменту оценки: заявка, компания, ответы источников. */
-    fun buildInput(app: Application): AssessmentInput {
-        val company = companies.findById(app.companyId)!!
-        val product = products.findById(app.productId!!)!!
-        val stored = assessments.sources(app.id).associateBy { it.source }
-        fun <T> ok(source: SourceCode, type: Class<T>): T? =
-            stored[source]?.takeIf { it.status == "OK" }?.payload?.let { json.read(it, type) }
-        val form = json.tree(app.form)
-        fun num(path: String): BigDecimal? = form.at(path).takeIf { it.isNumber }?.decimalValue()
-        val bkiStatus = stored[SourceCode.BKI]?.status
-        val evidence = documents.evidence(app)
-        return AssessmentInput(
-            productCode = product.code,
-            amount = app.amount!!,
-            termMonths = app.termMonths!!,
-            declaredRevenue = num("/finance/annualRevenue") ?: BigDecimal.ZERO,
-            declaredProfit = num("/finance/netProfit"),
-            declaredMonthlyPayments = num("/finance/monthlyLoanPayments") ?: BigDecimal.ZERO,
-            collateralValue = num("/collateral/value"),
-            companyKind = company.kind,
-            companyStatus = company.status,
-            businessAgeMonths = company.registeredAt?.let { Period.between(it, LocalDate.now()).toTotalMonths().toInt() } ?: 0,
-            okvedSection = company.okvedMain?.let(Okved::sectionOf),
-            taxpayer = ok(SourceCode.PB, TaxpayerData::class.java),
-            statements = ok(SourceCode.GIRBO, StatementsData::class.java),
-            bki = ok(SourceCode.BKI, BkiReportData::class.java),
-            bkiAvailable = bkiStatus == "OK" || bkiStatus == "NOT_FOUND",
-            turnover = ok(SourceCode.ABS, TurnoverData::class.java),
-            documentsProvided = assessments.documentsProvided(app.id),
-            documentRevenue = evidence.revenue,
-            documentInnMismatch = evidence.innMismatch,
-        )
     }
 
     /** Если этап раз за разом падает по технической причине — заявку разбирает специалист, клиент не «висит». */
