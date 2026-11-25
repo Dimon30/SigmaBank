@@ -24,12 +24,13 @@ import java.util.UUID
 @Tag(name = "client-applications", description = "Заявки клиента: черновик, автосохранение, отправка, статус")
 class ClientApplicationController(
     private val service: ApplicationService,
+    private val queries: ApplicationQueryService,
     private val contracts: ru.smartcredit.api.contract.ContractService,
 ) {
 
     @GetMapping
     @Operation(summary = "Заявки компании")
-    fun list(@AuthenticationPrincipal jwt: Jwt) = service.list(CurrentUser.from(jwt))
+    fun list(@AuthenticationPrincipal jwt: Jwt) = queries.list(CurrentUser.from(jwt))
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -39,7 +40,7 @@ class ClientApplicationController(
 
     @GetMapping("/{id}")
     @Operation(summary = "Заявка: статус простыми словами, прогресс, таймлайн")
-    fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID) = service.view(CurrentUser.from(jwt), id)
+    fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID) = queries.view(CurrentUser.from(jwt), id)
 
     @PatchMapping("/{id}")
     @Operation(summary = "Автосохранение черновика. If-Match — версия заявки (оптимистичная блокировка)")
@@ -89,7 +90,7 @@ class ClientApplicationController(
     ): ApplicationView {
         val user = CurrentUser.from(jwt)
         contracts.sign(user, id, request.password, idempotencyKey)
-        return service.view(user, id)
+        return queries.view(user, id)
     }
 
     @PostMapping("/{id}/cancel")

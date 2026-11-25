@@ -3,36 +3,22 @@ package ru.smartcredit.api.application
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import ru.smartcredit.api.assessment.AssessmentRepository
-import ru.smartcredit.api.assessment.Outcome
-import ru.smartcredit.api.assessment.Reason
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.conveyor.ConveyorProperties
 import ru.smartcredit.api.conveyor.Stage
-import ru.smartcredit.api.contract.ContractRepository
 import ru.smartcredit.api.document.DocumentRepository
-import ru.smartcredit.api.document.DocumentService
-import ru.smartcredit.api.document.DocumentView
 import ru.smartcredit.api.conveyor.TaskRepository
-import ru.smartcredit.api.product.ScheduleRow
 import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.common.ConflictException
 import ru.smartcredit.api.common.FieldProblem
 import ru.smartcredit.api.common.Idempotency
 import ru.smartcredit.api.common.Jsonb
-import ru.smartcredit.api.common.MoneyFormat
-import ru.smartcredit.api.common.NotFoundException
 import ru.smartcredit.api.common.UnprocessableException
-import ru.smartcredit.api.product.LoanMath
-import ru.smartcredit.api.product.Product
-import ru.smartcredit.api.product.ProductRepository
 import ru.smartcredit.api.product.ProductService
 import ru.smartcredit.api.product.Purpose
-import ru.smartcredit.api.product.PurposeView
-import ru.smartcredit.api.product.Repayment
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.ObjectNode
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.OffsetDateTime
 import java.util.UUID
 
@@ -56,129 +42,25 @@ data class UpdateDraftRequest(
     val bkiConsent: Boolean? = null,
 )
 
-data class ProductBrief(val code: String, val name: String, val rateFrom: BigDecimal, val repayment: Repayment)
-
-data class Estimate(val rate: BigDecimal, val monthlyPayment: BigDecimal, val overpayment: BigDecimal, val note: String)
-
-/** Решение банка глазами клиента: итог и причины простыми словами. */
-data class DecisionView(
-    val outcome: Outcome,
-    val message: String,
-    val reasons: List<String>,
-    val decidedAt: OffsetDateTime,
-)
-
-/** Предложение банка: условия и чем они отличаются от запроса. */
-data class OfferView(
-    val id: Long,
-    val productCode: String,
-    val productName: String,
-    val amount: BigDecimal,
-    val termMonths: Int,
-    val rate: BigDecimal,
-    val monthlyPayment: BigDecimal,
-    val totalPayment: BigDecimal,
-    val overpayment: BigDecimal,
-    val state: String,
-    val expiresAt: OffsetDateTime,
-    val changes: List<String>,
-)
-
-data class InfoRequestView(
-    val id: Long,
-    val question: String,
-    val requiredDocuments: List<String>,
-    val state: String,
-    val answer: String?,
-    val fromSpecialist: Boolean,
-    val createdAt: OffsetDateTime,
-)
-
 data class InfoResponseRequest(val answer: String)
 
 data class SignRequest(val password: String)
-
-/** Договор: подпись и выдача. График платежей появляется после выдачи. */
-data class ContractView(
-    val number: String,
-    val signedAt: OffsetDateTime?,
-    val signatureId: String?,
-    val signatureMethod: String,
-    val documentHash: String,
-    val disbursedAt: OffsetDateTime?,
-    val loanAccount: String?,
-    val settlementAccount: String?,
-    val schedule: List<ScheduleRow>,
-)
-
-data class TimelineItem(
-    val id: Long,
-    val type: String,
-    val title: String,
-    val description: String?,
-    val at: OffsetDateTime,
-    val actor: String,
-)
-
-data class ApplicationSummary(
-    val id: UUID,
-    val number: String,
-    val status: ApplicationStatus,
-    val statusTitle: String,
-    val stage: ClientStage,
-    val productName: String?,
-    val amount: BigDecimal?,
-    val termMonths: Int?,
-    val createdAt: OffsetDateTime,
-    val updatedAt: OffsetDateTime,
-)
-
-data class ApplicationView(
-    val id: UUID,
-    val number: String,
-    val status: ApplicationStatus,
-    val statusTitle: String,
-    val stage: ClientStage,
-    val progress: List<ProgressStep>,
-    val product: ProductBrief?,
-    val amount: BigDecimal?,
-    val termMonths: Int?,
-    val purpose: PurposeView?,
-    val purposeDescription: String?,
-    val form: JsonNode,
-    val bkiConsent: Boolean,
-    val requiredDocuments: List<String>,
-    val estimate: Estimate?,
-    val canEdit: Boolean,
-    val canCancel: Boolean,
-    val version: Long,
-    val createdAt: OffsetDateTime,
-    val updatedAt: OffsetDateTime,
-    val submittedAt: OffsetDateTime?,
-    val decision: DecisionView?,
-    val offer: OfferView?,
-    val infoRequest: InfoRequestView?,
-    val contract: ContractView?,
-    val documents: List<DocumentView>,
-    val timeline: List<TimelineItem>,
-)
 
 @Service
 class ApplicationService(
     private val applications: ApplicationRepository,
     private val events: EventRepository,
-    private val products: ProductRepository,
     private val productService: ProductService,
     private val idempotency: Idempotency,
     private val json: Jsonb,
     private val assessments: AssessmentRepository,
     private val tasks: TaskRepository,
     private val conveyor: ConveyorProperties,
-    private val contracts: ContractRepository,
-    private val documents: DocumentService,
     private val documentRepository: DocumentRepository,
     private val transitions: ApplicationTransitions,
     private val submissionValidator: ApplicationSubmissionValidator,
+    private val queries: ApplicationQueryService,
+    private val access: ApplicationAccess,
 ) {
     @Transactional
     fun createDraft(user: CurrentUser, request: CreateDraftRequest): ApplicationView {
@@ -301,81 +183,9 @@ class ApplicationService(
         return view(user, id)
     }
 
-    fun list(user: CurrentUser): List<ApplicationSummary> {
-        val productNames = products.findActive().associate { it.id to it.name }
-        return applications.listByCompany(user.requireCompany()).map {
-            ApplicationSummary(it.id, it.number, it.status, it.status.title, ClientStages.of(it.status),
-                it.productId?.let(productNames::get), it.amount, it.termMonths, it.createdAt, it.updatedAt)
-        }
-    }
+    fun list(user: CurrentUser): List<ApplicationSummary> = queries.list(user)
 
-    fun view(user: CurrentUser, id: UUID): ApplicationView {
-        val app = load(user, id)
-        val product = app.productId?.let(products::findById)
-        return ApplicationView(
-            id = app.id,
-            number = app.number,
-            status = app.status,
-            statusTitle = app.status.title,
-            stage = ClientStages.of(app.status),
-            progress = ClientStages.progress(app.status, app.submittedAt != null),
-            product = product?.let { ProductBrief(it.code, it.name, it.baseRate, it.repayment) },
-            amount = app.amount,
-            termMonths = app.termMonths,
-            purpose = app.purpose?.let { PurposeView(it, it.title, it.hint) },
-            purposeDescription = app.purposeDescription,
-            form = json.tree(app.form),
-            bkiConsent = app.bkiConsentAt != null,
-            requiredDocuments = if (product != null && app.amount != null) product.documentsNeeded(app.amount) else emptyList(),
-            estimate = estimate(product, app),
-            canEdit = app.status == ApplicationStatus.DRAFT,
-            canCancel = Transitions.allowed(app.status, ApplicationStatus.CANCELLED, ActorType.CLIENT),
-            version = app.version,
-            createdAt = app.createdAt,
-            updatedAt = app.updatedAt,
-            submittedAt = app.submittedAt,
-            decision = decisionView(app),
-            offer = offerView(app, product),
-            infoRequest = assessments.latestInfoRequest(app.id)?.takeIf { app.status == ApplicationStatus.INFO_REQUESTED || it.state == "ANSWERED" }?.let {
-                InfoRequestView(it.id, it.question, json.readList(it.requiredDocuments, String::class.java), it.state, it.answer,
-                    it.requestedBy == "EMPLOYEE", it.createdAt)
-            },
-            contract = contracts.findByApplication(app.id)?.let {
-                ContractView(it.number, it.signedAt, it.signatureId, "Простая электронная подпись (63-ФЗ, ст. 9)", it.documentHash,
-                    it.disbursedAt, it.loanAccount, it.settlementAccount, json.readList(it.schedule, ScheduleRow::class.java))
-            },
-            documents = documents.views(app, user),
-            timeline = events.listByApplication(app.id).mapNotNull(EventTypes::clientTimelineItem),
-        )
-    }
-
-    private val decisionVisible = setOf(
-        ApplicationStatus.APPROVED, ApplicationStatus.COUNTER_OFFER, ApplicationStatus.REJECTED, ApplicationStatus.OFFER_ACCEPTED,
-        ApplicationStatus.SIGNED, ApplicationStatus.ISSUED, ApplicationStatus.DECLINED,
-    )
-
-    private fun decisionView(app: Application): DecisionView? {
-        if (app.status !in decisionVisible) return null
-        val d = assessments.latestDecision(app.id) ?: return null
-        val reasons = json.readList(d.reasons, Reason::class.java).map { it.clientText }.distinct()
-        return DecisionView(d.outcome, d.clientMessage, reasons, d.createdAt)
-    }
-
-    private fun offerView(app: Application, requested: Product?): OfferView? {
-        val o = assessments.latestOffer(app.id)?.takeIf { it.state != "WITHDRAWN" } ?: return null
-        val product = products.findById(o.productId) ?: return null
-        val total = o.monthlyPayment.multiply(BigDecimal(o.termMonths)).setScale(0, RoundingMode.HALF_UP)
-        val changes = buildList {
-            if (app.amount != null && o.amount.compareTo(app.amount) != 0) add("Сумма: ${rub(o.amount)} вместо ${rub(app.amount)}")
-            if (app.termMonths != null && o.termMonths != app.termMonths) add("Срок: ${o.termMonths} мес. вместо ${app.termMonths}")
-            if (requested != null && product.id != requested.id) add("Продукт: ${product.name} вместо ${requested.name}")
-            if (requested != null && o.rate.compareTo(requested.baseRate) != 0) {
-                add("Ставка ${o.rate.stripTrailingZeros().toPlainString()}% (базовая — ${requested.baseRate.stripTrailingZeros().toPlainString()}%)")
-            }
-        }
-        return OfferView(o.id, product.code, product.name, o.amount, o.termMonths, o.rate,
-            o.monthlyPayment.setScale(0, RoundingMode.HALF_UP), total, total.subtract(o.amount), o.state, o.expiresAt, changes)
-    }
+    fun view(user: CurrentUser, id: UUID): ApplicationView = queries.view(user, id)
 
     /** Переход статуса и событие — в одной транзакции (вызывающий метод транзакционный). */
     fun transition(app: Application, to: ApplicationStatus, actor: ActorType, user: CurrentUser?, eventType: String,
@@ -388,20 +198,7 @@ class ApplicationService(
         return submissionValidator.validate(app)
     }
 
-    private fun estimate(product: Product?, app: Application): Estimate? {
-        if (product == null || app.amount == null || app.termMonths == null) return null
-        if (app.amount <= BigDecimal.ZERO || app.termMonths <= 0) return null
-        val calc = productService.calculate(product, app.amount, app.termMonths)
-        return Estimate(product.baseRate, calc.monthlyPayment.setScale(0, RoundingMode.HALF_UP),
-            calc.overpayment.setScale(0, RoundingMode.HALF_UP), "Предварительный расчёт по базовой ставке")
-    }
-
-    private fun load(user: CurrentUser, id: UUID): Application {
-        val app = applications.findById(id) ?: throw NotFoundException("Заявка не найдена")
-        // Клиент видит только заявки своей компании; чужая заявка неотличима от несуществующей
-        if (!user.isEmployee && app.companyId != user.companyId) throw NotFoundException("Заявка не найдена")
-        return app
-    }
+    private fun load(user: CurrentUser, id: UUID): Application = access.load(user, id)
 
     private fun requirePositive(amount: BigDecimal) {
         if (amount <= BigDecimal.ZERO) throw BadRequestException("BAD_AMOUNT", "Сумма должна быть больше нуля")
@@ -410,8 +207,6 @@ class ApplicationService(
     private fun requirePositiveTerm(term: Int) {
         if (term !in 1..120) throw BadRequestException("BAD_TERM", "Срок — от 1 до 120 месяцев")
     }
-
-    private fun rub(value: BigDecimal) = MoneyFormat.rub(value)
 
     companion object {
         private const val MAX_TEXT = 2000

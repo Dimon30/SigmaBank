@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
-import ru.smartcredit.api.application.ApplicationService
+import ru.smartcredit.api.application.ApplicationQueryService
 import ru.smartcredit.api.application.ApplicationView
 import ru.smartcredit.api.assessment.CreditPolicy
 import ru.smartcredit.api.auth.CurrentUser
@@ -59,7 +59,7 @@ data class DossierSummary(
 @Service
 class AssistantService(
     private val llm: LlmClient,
-    private val applications: ApplicationService,
+    private val applications: ApplicationQueryService,
     private val bank: BankService,
     private val json: Jsonb,
     private val props: AppProperties,
