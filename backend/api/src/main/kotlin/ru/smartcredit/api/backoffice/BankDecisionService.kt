@@ -1,7 +1,6 @@
 package ru.smartcredit.api.backoffice
 
 import org.springframework.http.HttpStatus
-import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import ru.smartcredit.api.application.ActorType
@@ -44,12 +43,11 @@ class BankDecisionService(
     private val assessments: AssessmentRepository,
     private val products: ProductRepository,
     private val idempotency: Idempotency,
-    private val jdbc: JdbcClient,
 ) {
     fun assign(user: CurrentUser, id: UUID) {
         val app = load(id)
         if (app.status != ApplicationStatus.MANUAL_REVIEW) throw ConflictException("NOT_IN_REVIEW", "Взять в работу можно только заявку на ручном рассмотрении")
-        jdbc.sql("update applications set assignee_id = :user, updated_at = now() where id = :id").param("user", user.id).param("id", id).update()
+        applications.assign(id, user.id)
         events.append(app, EventTypes.ASSIGNED, ActorType.EMPLOYEE, user.id, user.name, payload = mapOf("assignee" to user.name))
     }
 
