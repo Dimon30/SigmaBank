@@ -2,13 +2,11 @@ package ru.smartcredit.api.document
 
 import org.springframework.stereotype.Service
 import ru.smartcredit.api.application.Application
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.query.AssessmentSourceQueryService
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.common.NotFoundException
 import ru.smartcredit.api.company.CompanyRepository
-import ru.smartcredit.api.integration.SourceCode
-import ru.smartcredit.api.integration.StatementsData
 import ru.smartcredit.fns.reports.IncomeStatementLines
 import java.math.BigDecimal
 import java.time.OffsetDateTime
@@ -21,7 +19,7 @@ class DocumentQueryService(
     private val storage: DocumentStorage,
     private val evidencePolicy: DocumentEvidencePolicy,
     private val companies: CompanyRepository,
-    private val assessments: AssessmentRepository,
+    private val sources: AssessmentSourceQueryService,
     private val json: Jsonb,
     private val access: DocumentAccess,
 ) {
@@ -44,8 +42,7 @@ class DocumentQueryService(
         val docs = documents.listByApplication(app.id)
         if (docs.isEmpty()) return emptyList()
         val company = companies.findById(app.companyId)!!
-        val girbo = assessments.sources(app.id).lastOrNull { it.source == SourceCode.GIRBO && it.status == "OK" }
-            ?.payload?.let { json.read(it, StatementsData::class.java) }
+        val girbo = sources.read(app.id).statements
         val declared = declaredRevenue(app)
         val year = DocumentEvidencePolicy.latestYear()
         val evidence = evidencePolicy.evidence(docs, company.inn, company.registeredAt, year).revenue

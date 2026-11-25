@@ -4,14 +4,10 @@ import org.springframework.stereotype.Component
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.assessment.AssessmentInput
 import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.query.AssessmentSourceQueryService
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.company.CompanyRepository
 import ru.smartcredit.api.document.DocumentQueryService
-import ru.smartcredit.api.integration.BkiReportData
-import ru.smartcredit.api.integration.SourceCode
-import ru.smartcredit.api.integration.StatementsData
-import ru.smartcredit.api.integration.TaxpayerData
-import ru.smartcredit.api.integration.TurnoverData
 import ru.smartcredit.api.product.ProductRepository
 import ru.smartcredit.fns.Okved
 import java.math.BigDecimal
@@ -24,6 +20,7 @@ class AssessmentInputProvider(
     private val companies: CompanyRepository,
     private val products: ProductRepository,
     private val assessments: AssessmentRepository,
+    private val sources: AssessmentSourceQueryService,
     private val documents: DocumentQueryService,
     private val json: Jsonb,
 ) {
@@ -31,12 +28,9 @@ class AssessmentInputProvider(
     fun build(app: Application, today: LocalDate = LocalDate.now()): AssessmentInput {
         val company = companies.findById(app.companyId)!!
         val product = products.findById(app.productId!!)!!
-        val stored = assessments.sources(app.id).associateBy { it.source }
-        fun <T> ok(source: SourceCode, type: Class<T>): T? =
-            stored[source]?.takeIf { it.status == "OK" }?.payload?.let { json.read(it, type) }
+        val sourceData = sources.read(app.id)
         val form = json.tree(app.form)
         fun num(path: String): BigDecimal? = form.at(path).takeIf { it.isNumber }?.decimalValue()
-        val bkiStatus = stored[SourceCode.BKI]?.status
         val evidence = documents.evidence(app)
         return AssessmentInput(
             productCode = product.code,
@@ -50,11 +44,11 @@ class AssessmentInputProvider(
             companyStatus = company.status,
             businessAgeMonths = company.registeredAt?.let { Period.between(it, today).toTotalMonths().toInt() } ?: 0,
             okvedSection = company.okvedMain?.let(Okved::sectionOf),
-            taxpayer = ok(SourceCode.PB, TaxpayerData::class.java),
-            statements = ok(SourceCode.GIRBO, StatementsData::class.java),
-            bki = ok(SourceCode.BKI, BkiReportData::class.java),
-            bkiAvailable = bkiStatus == "OK" || bkiStatus == "NOT_FOUND",
-            turnover = ok(SourceCode.ABS, TurnoverData::class.java),
+            taxpayer = sourceData.taxpayer,
+            statements = sourceData.statements,
+            bki = sourceData.creditReport,
+            bkiAvailable = sourceData.bkiAvailable,
+            turnover = sourceData.turnover,
             documentsProvided = assessments.documentsProvided(app.id),
             documentRevenue = evidence.revenue,
             documentInnMismatch = evidence.innMismatch,
