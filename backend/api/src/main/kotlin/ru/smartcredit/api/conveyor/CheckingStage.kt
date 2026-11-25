@@ -4,7 +4,7 @@ import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionTemplate
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.ApplicationRepository
-import ru.smartcredit.api.application.ApplicationService
+import ru.smartcredit.api.application.ApplicationSubmissionValidator
 import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventTypes
@@ -15,7 +15,7 @@ import ru.smartcredit.api.assessment.InfoRequestDraft
 @Component
 class CheckingStage(
     private val applications: ApplicationRepository,
-    private val applicationService: ApplicationService,
+    private val submissionValidator: ApplicationSubmissionValidator,
     private val transitions: ApplicationTransitions,
     private val assessments: AssessmentRepository,
     private val tasks: TaskRepository,
@@ -30,7 +30,7 @@ class CheckingStage(
         }
         if (app.status != ApplicationStatus.CHECKING) return@execute StageOutcome.Done
 
-        val problems = applicationService.validateForSubmit(app)
+        val problems = submissionValidator.validate(app)
         if (problems.isNotEmpty()) {
             assessments.saveInfoRequest(app.id, "SYSTEM", null, InfoRequestDraft("DATA_INCOMPLETE",
                 "Уточните, пожалуйста: ${problems.joinToString("; ") { it.message.replaceFirstChar(Char::lowercase) }}.", emptyList()))

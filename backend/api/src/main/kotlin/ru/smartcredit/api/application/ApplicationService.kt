@@ -178,7 +178,7 @@ class ApplicationService(
     private val documents: DocumentService,
     private val documentRepository: DocumentRepository,
     private val transitions: ApplicationTransitions,
-    private val submissionPolicy: ApplicationSubmissionPolicy,
+    private val submissionValidator: ApplicationSubmissionValidator,
 ) {
     @Transactional
     fun createDraft(user: CurrentUser, request: CreateDraftRequest): ApplicationView {
@@ -385,9 +385,7 @@ class ApplicationService(
 
     /** Проверка полноты перед отправкой: список полей с понятными сообщениями. */
     fun validateForSubmit(app: Application): List<FieldProblem> {
-        val product = app.productId?.let(products::findById)
-        val form = json.tree(app.form)
-        return submissionPolicy.validate(app, product, form)
+        return submissionValidator.validate(app)
     }
 
     private fun estimate(product: Product?, app: Application): Estimate? {

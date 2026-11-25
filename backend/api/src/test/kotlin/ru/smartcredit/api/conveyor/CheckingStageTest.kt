@@ -20,7 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationRepository
-import ru.smartcredit.api.application.ApplicationService
+import ru.smartcredit.api.application.ApplicationSubmissionValidator
 import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventTypes
@@ -33,13 +33,13 @@ import java.util.UUID
 
 class CheckingStageTest {
     private val applications = mockk<ApplicationRepository>()
-    private val applicationService = mockk<ApplicationService>()
+    private val submissionValidator = mockk<ApplicationSubmissionValidator>()
     private val transitions = mockk<ApplicationTransitions>()
     private val assessments = mockk<AssessmentRepository>()
     private val tasks = mockk<TaskRepository>()
     private val manager = mockk<PlatformTransactionManager>()
     private val props = ConveyorProperties(stageDelay = Duration.ofSeconds(2))
-    private val stage = CheckingStage(applications, applicationService, transitions, assessments, tasks, props, TransactionTemplate(manager))
+    private val stage = CheckingStage(applications, submissionValidator, transitions, assessments, tasks, props, TransactionTemplate(manager))
     private val appId = UUID.randomUUID()
     private val task = ConveyorTask(1, appId, Stage.CHECK, 1)
     private val now = OffsetDateTime.parse("2026-11-25T10:00:00Z")
@@ -56,7 +56,7 @@ class CheckingStageTest {
         every { manager.commit(any()) } just Runs
         every { manager.rollback(any()) } just Runs
         every { transitions.transition(any(), any(), ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED, any()) } just Runs
-        every { applicationService.validateForSubmit(any()) } returns emptyList()
+        every { submissionValidator.validate(any()) } returns emptyList()
         every { tasks.enqueue(any(), any(), any()) } just Runs
     }
 
@@ -67,7 +67,7 @@ class CheckingStageTest {
 
         assertThat(stage.run(task)).isEqualTo(StageOutcome.Done)
 
-        verify { applicationService wasNot Called }
+        verify { submissionValidator wasNot Called }
         verify { transitions wasNot Called }
         verify { assessments wasNot Called }
         verify { tasks wasNot Called }
@@ -83,7 +83,7 @@ class CheckingStageTest {
         verifyOrder {
             manager.getTransaction(any())
             transitions.transition(submitted, ApplicationStatus.CHECKING, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED, any())
-            applicationService.validateForSubmit(checking)
+            submissionValidator.validate(checking)
             transitions.transition(checking, ApplicationStatus.ENRICHMENT, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED, any())
             tasks.enqueue(appId, Stage.ENRICH, props.stageDelay)
             manager.commit(any())
@@ -99,7 +99,7 @@ class CheckingStageTest {
 
         assertThat(stage.run(task)).isEqualTo(StageOutcome.Done)
 
-        verify(exactly = 0) { applicationService.validateForSubmit(any()) }
+        verify(exactly = 0) { submissionValidator.validate(any()) }
         verify { assessments wasNot Called }
         verify { tasks wasNot Called }
     }
@@ -107,7 +107,7 @@ class CheckingStageTest {
     @Test
     fun `неполная заявка запрашивает уточнения вместо обогащения`() {
         every { applications.findById(appId) } returns checking
-        every { applicationService.validateForSubmit(checking) } returns listOf(
+        every { submissionValidator.validate(checking) } returns listOf(
             FieldProblem("amount", "Укажите сумму кредита"),
             FieldProblem("bkiConsent", "Нужно согласие на запрос в бюро кредитных историй"),
         )
@@ -146,7 +146,7 @@ class CheckingStageTest {
 
         assertThatThrownBy { stage.run(task) }.isInstanceOf(IllegalStateException::class.java).hasMessage("Заявка $appId не найдена")
 
-        verify { applicationService wasNot Called }
+        verify { submissionValidator wasNot Called }
         verify { transitions wasNot Called }
         verify { tasks wasNot Called }
         verify(exactly = 1) { manager.rollback(any()) }
