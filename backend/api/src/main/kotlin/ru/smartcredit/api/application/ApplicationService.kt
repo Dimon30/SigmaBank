@@ -4,10 +4,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import ru.smartcredit.api.assessment.AssessmentRepository
 import ru.smartcredit.api.auth.CurrentUser
-import ru.smartcredit.api.conveyor.ConveyorProperties
-import ru.smartcredit.api.conveyor.Stage
 import ru.smartcredit.api.document.DocumentRepository
-import ru.smartcredit.api.conveyor.TaskRepository
 import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.common.ConflictException
 import ru.smartcredit.api.common.FieldProblem
@@ -54,8 +51,7 @@ class ApplicationService(
     private val idempotency: Idempotency,
     private val json: Jsonb,
     private val assessments: AssessmentRepository,
-    private val tasks: TaskRepository,
-    private val conveyor: ConveyorProperties,
+    private val processQueue: ApplicationProcessQueue,
     private val documentRepository: DocumentRepository,
     private val transitions: ApplicationTransitions,
     private val submissionValidator: ApplicationSubmissionValidator,
@@ -124,7 +120,7 @@ class ApplicationService(
             throw UnprocessableException("INCOMPLETE_APPLICATION", "Заполните обязательные поля заявки", problems)
         }
         transition(app, ApplicationStatus.SUBMITTED, ActorType.CLIENT, user, EventTypes.SUBMITTED)
-        tasks.enqueue(app.id, Stage.CHECK, conveyor.stageDelay)
+        processQueue.enqueueCheck(app.id)
         return view(user, id)
     }
 
@@ -171,7 +167,7 @@ class ApplicationService(
         assessments.answerInfoRequest(request.id, text.take(MAX_TEXT))
         transition(app, ApplicationStatus.CHECKING, ActorType.CLIENT, user, EventTypes.INFO_PROVIDED,
             mapOf("infoRequestId" to request.id))
-        tasks.enqueue(app.id, Stage.CHECK, conveyor.stageDelay)
+        processQueue.enqueueCheck(app.id)
         return view(user, id)
     }
 

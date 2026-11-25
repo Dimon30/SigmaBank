@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.Application
+import ru.smartcredit.api.application.ApplicationProcessQueue
 import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
@@ -20,9 +21,6 @@ import ru.smartcredit.api.common.ConflictException
 import ru.smartcredit.api.common.Idempotency
 import ru.smartcredit.api.common.NotFoundException
 import ru.smartcredit.api.company.CompanyRepository
-import ru.smartcredit.api.conveyor.ConveyorProperties
-import ru.smartcredit.api.conveyor.Stage
-import ru.smartcredit.api.conveyor.TaskRepository
 import ru.smartcredit.api.integration.SourceUnavailableException
 import ru.smartcredit.api.product.LoanMath
 import ru.smartcredit.api.product.ProductRepository
@@ -47,8 +45,7 @@ class ContractService(
     private val users: UserRepository,
     private val passwords: PasswordEncoder,
     private val idempotency: Idempotency,
-    private val tasks: TaskRepository,
-    private val conveyor: ConveyorProperties,
+    private val processQueue: ApplicationProcessQueue,
     private val tx: TransactionTemplate,
 ) {
     fun sign(user: CurrentUser, applicationId: UUID, password: String, idempotencyKey: String) {
@@ -80,7 +77,7 @@ class ContractService(
                 signature.signedAt, null, null, null, null, "[]"))
             transitions.transition(fresh, ApplicationStatus.SIGNED, ActorType.CLIENT, user, EventTypes.CONTRACT_SIGNED,
                 mapOf("contractNumber" to number, "signatureId" to signature.signatureId, "documentHash" to hash))
-            tasks.enqueue(app.id, Stage.DISBURSE, conveyor.stageDelay)
+            processQueue.enqueueDisbursement(app.id)
         }
     }
 
