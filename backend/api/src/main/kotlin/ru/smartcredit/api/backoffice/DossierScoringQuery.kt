@@ -1,0 +1,20 @@
+package ru.smartcredit.api.backoffice
+
+import org.springframework.stereotype.Service
+import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.Factor
+import ru.smartcredit.api.assessment.Grade
+import ru.smartcredit.api.common.Jsonb
+import java.util.UUID
+
+@Service
+class DossierScoringQuery(private val assessments: AssessmentRepository, private val json: Jsonb) {
+    fun read(id: UUID): ScoringView? {
+        val scoring = assessments.latestScoring(id)
+        return scoring?.let {
+                val grade = Grade.valueOf(it.grade)
+                ScoringView(it.score, it.grade, it.pd, grade.qualityCategory, it.modelVersion,
+                    json.readList(it.factors, Factor::class.java), it.createdAt)
+            }
+    }
+}
