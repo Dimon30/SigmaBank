@@ -1,20 +1,13 @@
 import { Button } from '@alfalab/core-components-button';
-import { Checkbox } from '@alfalab/core-components-checkbox';
-import { Input } from '@alfalab/core-components-input';
 import { Plate } from '@alfalab/core-components-plate';
-import { Select } from '@alfalab/core-components-select';
-import { Textarea } from '@alfalab/core-components-textarea';
-import { Typography } from '@alfalab/core-components-typography';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { trackProductEvent } from '../analytics';
 import {
   ApiError,
   Card,
-  COLLATERAL_TITLES,
   ErrorPlate,
   Fact,
-  formatAge,
   formatDateTime,
   formatMoney,
   formatMonths,
@@ -22,20 +15,21 @@ import {
   Loading,
   Page,
   StatusBadge,
-  type ApplicationForm,
   type ApplicationView,
   type DocumentView,
   type FieldProblem,
-  type PurposeCode,
 } from '@smartcredit/shared';
 import { useApplication, useCancel, useCompany, useProducts, usePurposes, useSubmit } from '../api';
 import { useDraftAutosave } from '../hooks/useDraftAutosave';
 import { ContractCard, SignCard } from '../components/Contract';
-import { DocumentList, DocumentUpload } from '../components/Documents';
+import { DocumentList } from '../components/Documents';
 import { InfoRequestCard, OfferCard, RejectionCard } from '../components/Decision';
-import { MoneyField } from '../components/MoneyField';
 import { Timeline } from '../components/Progress';
 import { ApplicationStage } from '../components/ApplicationStage';
+import { DraftTermsStep } from '../components/application/DraftTermsStep';
+import { DraftFinanceStep } from '../components/application/DraftFinanceStep';
+import { DraftCollateralStep } from '../components/application/DraftCollateralStep';
+import { DraftReviewStep } from '../components/application/DraftReviewStep';
 
 export function ApplicationPage() {
   const { id = '' } = useParams();
@@ -49,7 +43,6 @@ export function ApplicationPage() {
 
 const STEPS = ['Условия', 'Финансы', 'Обеспечение', 'Проверка и отправка'];
 const TERMS = [3, 6, 12, 18, 24, 36, 48, 60, 72, 84];
-const COLLATERAL_TYPES = Object.entries(COLLATERAL_TITLES).map(([key, content]) => ({ key, content }));
 
 function stepOf(field: string): number {
   if (field.startsWith('form.finance')) return 1;
@@ -144,229 +137,65 @@ function DraftWizard({ app }: { app: ApplicationView }) {
           )}
 
           {step === 0 && (
-            <Card title='Условия кредита'>
-              <div className='sc-grid sc-grid--2'>
-                <Select
-                  label='Продукт'
-                  block
-                  options={(products.data ?? []).map((p) => ({ key: p.code, content: `${p.name} — от ${p.rateFrom}%` }))}
-                  selected={draft.productCode ?? undefined}
-                  error={problemFor('productCode')}
-                  onChange={({ selected }) => selected && change({ productCode: selected.key }, { productCode: selected.key })}
-                />
-                <Select
-                  label='Цель'
-                  block
-                  options={(purposes.data ?? []).map((p) => ({ key: p.code, content: p.title }))}
-                  selected={draft.purpose ?? undefined}
-                  error={problemFor('purpose')}
-                  onChange={({ selected }) =>
-                    selected && change({ purpose: selected.key as PurposeCode }, { purpose: selected.key as PurposeCode })
-                  }
-                />
-                <MoneyField
-                  label='Сумма'
-                  value={draft.amount}
-                  error={problemFor('amount')}
-                  hint={product ? `От ${formatMoney(product.minAmount)} до ${formatMoney(product.maxAmount)}` : undefined}
-                  onChange={(v) => change({ amount: v }, v == null ? { clearAmount: true } : { amount: v, clearAmount: false })}
-                />
-                <Select
-                  label='Срок'
-                  block
-                  options={TERMS.filter((t) => !product || (t >= product.minTermMonths && t <= product.maxTermMonths)).map((t) => ({
-                    key: String(t),
-                    content: formatMonths(t),
-                  }))}
-                  selected={draft.termMonths ? String(draft.termMonths) : undefined}
-                  error={problemFor('termMonths')}
-                  onChange={({ selected }) =>
-                    selected && change({ termMonths: Number(selected.key) }, { termMonths: Number(selected.key) })
-                  }
-                />
-              </div>
-              <Textarea
-                label='Задача своими словами (необязательно)'
-                aria-label='Задача своими словами (необязательно)'
-                block
-                minRows={2}
-                maxLength={2000}
-                value={draft.purposeDescription}
-                onChange={(_, { value }) => change({ purposeDescription: value }, { purposeDescription: value })}
-              />
-              {app.estimate && (
-                <div className='sc-estimate'>
-                  <Fact label='Платёж в месяц (предварительно)'>{formatMoney(app.estimate.monthlyPayment)}</Fact>
-                  <Fact label='Ставка от'>{app.estimate.rate}%</Fact>
-                  <Fact label='Переплата ≈'>{formatMoney(app.estimate.overpayment)}</Fact>
-                </div>
-              )}
-              {product && (
-                <Typography.Text view='primary-small' color='secondary'>
-                  {product.collateralTitle}. {product.guaranteeRequired ? 'Нужно поручительство собственника. ' : ''}
-                  {product.repaymentTitle}.
-                </Typography.Text>
-              )}
-            </Card>
+            <DraftTermsStep
+              draft={draft}
+              productOptions={(products.data ?? []).map((p) => ({ key: p.code, content: `${p.name} — от ${p.rateFrom}%` }))}
+              purposeOptions={(purposes.data ?? []).map((p) => ({ key: p.code, content: p.title }))}
+              termOptions={TERMS.filter((t) => !product || (t >= product.minTermMonths && t <= product.maxTermMonths)).map((t) => ({
+                key: String(t), content: formatMonths(t),
+              }))}
+              amountHint={product ? `От ${formatMoney(product.minAmount)} до ${formatMoney(product.maxAmount)}` : undefined}
+              estimate={app.estimate}
+              productTerms={product
+                ? `${product.collateralTitle}. ${product.guaranteeRequired ? 'Нужно поручительство собственника. ' : ''}${product.repaymentTitle}.`
+                : undefined}
+              problemFor={problemFor}
+              onProductChange={(productCode) => change({ productCode }, { productCode })}
+              onPurposeChange={(purpose) => change({ purpose }, { purpose })}
+              onAmountChange={(amount) => change({ amount }, amount == null ? { clearAmount: true } : { amount, clearAmount: false })}
+              onTermChange={(termMonths) => change({ termMonths }, { termMonths })}
+              onDescriptionChange={(purposeDescription) => change({ purposeDescription }, { purposeDescription })}
+            />
           )}
 
           {step === 1 && (
-            <Card title='Подтверждающий документ'>
-              <Typography.Text view='primary-medium' color='secondary'>
-                Приложите отчёт о финансовых результатах или декларацию по УСН — распознаем цифры и подставим их в заявку.
-                Тогда банку не придётся запрашивать документы отдельно.
-              </Typography.Text>
-              <DocumentUpload appId={app.id} onUploaded={autofill} />
-              <DocumentList app={app} onApply={applyDocument} />
-            </Card>
-          )}
-
-          {step === 1 && (
-            <Card title='Финансы бизнеса'>
-              <Typography.Text view='primary-medium' color='secondary'>
-                Достаточно примерных цифр за последний год — банк сверит их с данными ФНС и отчётностью.
-              </Typography.Text>
-              <div className='sc-grid sc-grid--2'>
-                <MoneyField
-                  label='Выручка за год'
-                  value={f.finance?.annualRevenue}
-                  error={problemFor('form.finance.annualRevenue')}
-                  onChange={(v) => setForm({ finance: { annualRevenue: v } })}
-                />
-                <MoneyField
-                  label='Чистая прибыль за год'
-                  value={f.finance?.netProfit}
-                  onChange={(v) => setForm({ finance: { netProfit: v } })}
-                />
-                <MoneyField
-                  label='Платежи по текущим кредитам в месяц'
-                  value={f.finance?.monthlyLoanPayments}
-                  hint='Укажите 0, если кредитов нет'
-                  error={problemFor('form.finance.monthlyLoanPayments')}
-                  onChange={(v) => setForm({ finance: { monthlyLoanPayments: v } })}
-                />
-                <Input
-                  label='Сотрудников'
-                  block
-                  inputMode='numeric'
-                  value={f.finance?.employees?.toString() ?? ''}
-                  onChange={(_, { value }) => {
-                    const n = value.replace(/\D/g, '');
-                    setForm({ finance: { employees: n ? Number(n) : null } });
-                  }}
-                />
-              </div>
-            </Card>
+            <DraftFinanceStep
+              app={app}
+              finance={f.finance}
+              problemFor={problemFor}
+              onFinanceChange={(finance) => setForm({ finance })}
+              onDocumentUploaded={autofill}
+              onDocumentApply={applyDocument}
+            />
           )}
 
           {step === 2 && (
-            <Card title='Обеспечение'>
-              {!needsCollateral && !product?.guaranteeRequired && (
-                <Plate view='positive' title='Обеспечение не нужно'>
-                  Для продукта «{product?.name ?? '—'}» залог и поручительство не требуются.
-                </Plate>
-              )}
-              {needsCollateral && (
-                <>
-                  <Typography.Text view='primary-medium' color='secondary'>
-                    {product?.collateral === 'REQUIRED'
-                      ? 'Для этого продукта нужен залог — обычно это приобретаемое имущество.'
-                      : 'Залог не обязателен, но снижает ставку.'}
-                  </Typography.Text>
-                  <div className='sc-grid sc-grid--2'>
-                    <Select
-                      label='Что будет в залоге'
-                      block
-                      options={COLLATERAL_TYPES}
-                      selected={f.collateral?.type ?? undefined}
-                      error={problemFor('form.collateral.type')}
-                      onChange={({ selected }) =>
-                        setForm({ collateral: { type: (selected?.key ?? null) as NonNullable<ApplicationForm['collateral']>['type'] } })
-                      }
-                    />
-                    <MoneyField
-                      label='Примерная стоимость'
-                      value={f.collateral?.value}
-                      error={problemFor('form.collateral.value')}
-                      onChange={(v) => setForm({ collateral: { value: v } })}
-                    />
-                  </div>
-                  <Textarea
-                    label='Описание (марка, модель, адрес)'
-                    aria-label='Описание (марка, модель, адрес)'
-                    block
-                    minRows={2}
-                    value={f.collateral?.description ?? ''}
-                    onChange={(_, { value }) => setForm({ collateral: { description: value } })}
-                  />
-                </>
-              )}
-              {product?.guaranteeRequired && (
-                <Checkbox
-                  label='Собственник бизнеса готов стать поручителем'
-                  checked={f.guarantee?.ownerGuarantee ?? false}
-                  error={problemFor('form.guarantee.ownerGuarantee')}
-                  onChange={(_, { checked }) => setForm({ guarantee: { ownerGuarantee: checked } })}
-                />
-              )}
-            </Card>
+            <DraftCollateralStep
+              productName={product?.name}
+              showNoSecurity={!needsCollateral && !product?.guaranteeRequired}
+              showCollateral={needsCollateral}
+              showGuarantee={product?.guaranteeRequired ?? false}
+              collateralDescription={product?.collateral === 'REQUIRED'
+                ? 'Для этого продукта нужен залог — обычно это приобретаемое имущество.'
+                : 'Залог не обязателен, но снижает ставку.'}
+              collateral={f.collateral}
+              ownerGuarantee={f.guarantee?.ownerGuarantee ?? false}
+              problemFor={problemFor}
+              onCollateralChange={(collateral) => setForm({ collateral })}
+              onGuaranteeChange={(checked) => setForm({ guarantee: { ownerGuarantee: checked } })}
+            />
           )}
 
           {step === 3 && (
-            <>
-              <Card title='Компания'>
-                {company.data ? (
-                  <div className='sc-facts'>
-                    <Fact label='Наименование'>{company.data.displayName}</Fact>
-                    <Fact label='ИНН'>{company.data.inn}</Fact>
-                    <Fact label='В бизнесе'>{formatAge(company.data.businessAgeMonths)}</Fact>
-                    <Fact label='Вид деятельности'>
-                      {company.data.mainActivity ? `${company.data.mainActivity.code} — ${company.data.mainActivity.name}` : '—'}
-                    </Fact>
-                  </div>
-                ) : (
-                  <Loading />
-                )}
-                <Typography.Text view='primary-small' color='secondary'>
-                  Сведения подставлены из {company.data?.source.register ?? 'реестра'} — вводить их не нужно.
-                </Typography.Text>
-              </Card>
-              <Card title='Условия и финансы'>
-                <div className='sc-facts'>
-                  <Fact label='Продукт'>{product?.name}</Fact>
-                  <Fact label='Сумма и срок'>
-                    {formatMoney(draft.amount)} · {formatMonths(draft.termMonths)}
-                  </Fact>
-                  <Fact label='Выручка за год'>{formatMoney(f.finance?.annualRevenue)}</Fact>
-                  <Fact label='Платежи по кредитам'>{formatMoney(f.finance?.monthlyLoanPayments)} в месяц</Fact>
-                  {f.collateral?.type && (
-                    <Fact label='Залог'>
-                      {COLLATERAL_TITLES[f.collateral.type] ?? f.collateral.type} · {formatMoney(f.collateral.value)}
-                    </Fact>
-                  )}
-                  {f.guarantee?.ownerGuarantee && <Fact label='Поручительство'>собственник бизнеса</Fact>}
-                </div>
-                {app.requiredDocuments.length > 0 && (
-                  <Plate view='common' title='Понадобятся документы'>
-                    {app.requiredDocuments.join('; ')}. Если банку они понадобятся, запрос придёт сюда, в кабинет.
-                  </Plate>
-                )}
-              </Card>
-              <Card title='Согласия'>
-                <Checkbox
-                  label='Согласен на получение банком моей кредитной истории из бюро кредитных историй (218-ФЗ «О кредитных историях»)'
-                  checked={draft.bkiConsent}
-                  error={problemFor('bkiConsent')}
-                  onChange={(_, { checked }) => change({ bkiConsent: checked }, { bkiConsent: checked })}
-                />
-                <Checkbox
-                  label='Подтверждаю, что сведения в заявке достоверны'
-                  checked={f.confirmations?.dataAccurate ?? false}
-                  error={problemFor('form.confirmations.dataAccurate')}
-                  onChange={(_, { checked }) => setForm({ confirmations: { dataAccurate: checked } })}
-                />
-              </Card>
-            </>
+            <DraftReviewStep
+              draft={draft}
+              company={company.data}
+              productName={product?.name}
+              requiredDocuments={app.requiredDocuments}
+              problemFor={problemFor}
+              onBkiConsentChange={(checked) => change({ bkiConsent: checked }, { bkiConsent: checked })}
+              onDataAccuracyChange={(checked) => setForm({ confirmations: { dataAccurate: checked } })}
+            />
           )}
 
           {problems.length > 0 && (

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError, type ApplicationForm, type ApplicationView, type PurposeCode } from '@smartcredit/shared';
 import { useSaveDraft, type DraftPatch } from '../api';
 
-interface LocalDraft {
+export interface LocalDraft {
   productCode: string | null;
   amount: number | null;
   termMonths: number | null;

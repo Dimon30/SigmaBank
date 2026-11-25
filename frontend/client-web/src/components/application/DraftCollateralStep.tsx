@@ -1,0 +1,78 @@
+import { Checkbox } from '@alfalab/core-components-checkbox';
+import { Plate } from '@alfalab/core-components-plate';
+import { Select } from '@alfalab/core-components-select';
+import { Textarea } from '@alfalab/core-components-textarea';
+import { Typography } from '@alfalab/core-components-typography';
+import { Card, COLLATERAL_TITLES, type ApplicationForm } from '@smartcredit/shared';
+import { MoneyField } from '../MoneyField';
+
+const COLLATERAL_TYPES = Object.entries(COLLATERAL_TITLES).map(([key, content]) => ({ key, content }));
+
+interface Props {
+  productName: string | undefined;
+  showNoSecurity: boolean;
+  showCollateral: boolean;
+  showGuarantee: boolean;
+  collateralDescription: string;
+  collateral: ApplicationForm['collateral'];
+  ownerGuarantee: boolean;
+  problemFor: (field: string) => string | undefined;
+  onCollateralChange: (collateral: NonNullable<ApplicationForm['collateral']>) => void;
+  onGuaranteeChange: (checked: boolean) => void;
+}
+
+export function DraftCollateralStep({
+  productName, showNoSecurity, showCollateral, showGuarantee, collateralDescription, collateral, ownerGuarantee,
+  problemFor, onCollateralChange, onGuaranteeChange,
+}: Props) {
+  return (
+    <Card title='Обеспечение'>
+      {showNoSecurity && (
+        <Plate view='positive' title='Обеспечение не нужно'>
+          Для продукта «{productName ?? '—'}» залог и поручительство не требуются.
+        </Plate>
+      )}
+      {showCollateral && (
+        <>
+          <Typography.Text view='primary-medium' color='secondary'>
+            {collateralDescription}
+          </Typography.Text>
+          <div className='sc-grid sc-grid--2'>
+            <Select
+              label='Что будет в залоге'
+              block
+              options={COLLATERAL_TYPES}
+              selected={collateral?.type ?? undefined}
+              error={problemFor('form.collateral.type')}
+              onChange={({ selected }) =>
+                onCollateralChange({ type: (selected?.key ?? null) as NonNullable<ApplicationForm['collateral']>['type'] })
+              }
+            />
+            <MoneyField
+              label='Примерная стоимость'
+              value={collateral?.value}
+              error={problemFor('form.collateral.value')}
+              onChange={(value) => onCollateralChange({ value })}
+            />
+          </div>
+          <Textarea
+            label='Описание (марка, модель, адрес)'
+            aria-label='Описание (марка, модель, адрес)'
+            block
+            minRows={2}
+            value={collateral?.description ?? ''}
+            onChange={(_, { value }) => onCollateralChange({ description: value })}
+          />
+        </>
+      )}
+      {showGuarantee && (
+        <Checkbox
+          label='Собственник бизнеса готов стать поручителем'
+          checked={ownerGuarantee}
+          error={problemFor('form.guarantee.ownerGuarantee')}
+          onChange={(_, { checked }) => onGuaranteeChange(checked)}
+        />
+      )}
+    </Card>
+  );
+}
