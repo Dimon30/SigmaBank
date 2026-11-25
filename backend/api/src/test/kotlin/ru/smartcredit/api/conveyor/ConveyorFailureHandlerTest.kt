@@ -18,7 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationRepository
-import ru.smartcredit.api.application.ApplicationService
+import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.assessment.AssessmentRepository
@@ -29,10 +29,10 @@ import java.util.UUID
 
 class ConveyorFailureHandlerTest {
     private val applications = mockk<ApplicationRepository>()
-    private val applicationService = mockk<ApplicationService>(relaxed = true)
+    private val transitions = mockk<ApplicationTransitions>(relaxed = true)
     private val assessments = mockk<AssessmentRepository>(relaxed = true)
     private val transactions = mockk<PlatformTransactionManager>(relaxed = true)
-    private val handler = ConveyorFailureHandler(applications, applicationService, assessments, TransactionTemplate(transactions))
+    private val handler = ConveyorFailureHandler(applications, transitions, assessments, TransactionTemplate(transactions))
     private val appId = UUID.randomUUID()
     private val app = mockk<Application> {
         every { id } returns appId
@@ -68,7 +68,7 @@ class ConveyorFailureHandlerTest {
         verifyOrder {
             transactions.getTransaction(any())
             assessments.saveDecision(appId, decision, "SYSTEM", null, null)
-            applicationService.transition(app, ApplicationStatus.MANUAL_REVIEW, ActorType.SYSTEM, null,
+            transitions.transition(app, ApplicationStatus.MANUAL_REVIEW, ActorType.SYSTEM, null,
                 EventTypes.STATUS_CHANGED, mapOf("decisionId" to 41L, "message" to decision.clientMessage))
             transactions.commit(any())
         }
@@ -83,13 +83,13 @@ class ConveyorFailureHandlerTest {
 
         handler.escalate(task, "Поздний ответ источника")
 
-        verify { listOf(assessments, applicationService) wasNot Called }
+        verify { listOf(assessments, transitions) wasNot Called }
     }
 
     @Test
     fun `конфликт статуса отменяет фиксацию технического решения`() {
         val conflict = ConflictException("VERSION_CONFLICT", "Заявку уже изменили")
-        every { applicationService.transition(app, ApplicationStatus.MANUAL_REVIEW, ActorType.SYSTEM, null,
+        every { transitions.transition(app, ApplicationStatus.MANUAL_REVIEW, ActorType.SYSTEM, null,
             EventTypes.STATUS_CHANGED, any()) } throws conflict
 
         assertThatThrownBy { handler.escalate(task, "Источник не ответил") }.isSameAs(conflict)

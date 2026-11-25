@@ -35,8 +35,6 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.OffsetDateTime
 import java.util.UUID
-import java.time.Duration
-import ru.smartcredit.api.observability.RuntimeMetrics
 
 data class CreateDraftRequest(
     val productCode: String? = null,
@@ -179,7 +177,7 @@ class ApplicationService(
     private val contracts: ContractRepository,
     private val documents: DocumentService,
     private val documentRepository: DocumentRepository,
-    private val metrics: RuntimeMetrics,
+    private val transitions: ApplicationTransitions,
     private val submissionPolicy: ApplicationSubmissionPolicy,
 ) {
     @Transactional
@@ -382,20 +380,7 @@ class ApplicationService(
     /** Переход статуса и событие — в одной транзакции (вызывающий метод транзакционный). */
     fun transition(app: Application, to: ApplicationStatus, actor: ActorType, user: CurrentUser?, eventType: String,
                    payload: Map<String, Any?> = emptyMap()) {
-        Transitions.check(app.status, to, actor)
-        if (!applications.updateStatus(app.id, app.version, to)) {
-            throw ConflictException("VERSION_CONFLICT", "Заявку уже изменили — обновите страницу")
-        }
-        events.append(app, eventType, actor, user?.id, user?.name, app.status, to, payload)
-        val now = OffsetDateTime.now()
-        metrics.committed {
-            metrics.duration("conveyor.status.residence", app.status.name, Duration.between(app.updatedAt, now))
-            if (actor == ActorType.SYSTEM && to in setOf(ApplicationStatus.APPROVED, ApplicationStatus.COUNTER_OFFER,
-                    ApplicationStatus.REJECTED, ApplicationStatus.INFO_REQUESTED, ApplicationStatus.MANUAL_REVIEW)) {
-                app.submittedAt?.let { metrics.duration("conveyor.application.total", to.name, Duration.between(it, now)) }
-                metrics.automaticCycle(app.id, to.name, now)
-            }
-        }
+        transitions.transition(app, to, actor, user, eventType, payload)
     }
 
     /** Проверка полноты перед отправкой: список полей с понятными сообщениями. */

@@ -21,6 +21,7 @@ import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.application.ApplicationService
+import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.assessment.AssessmentRepository
@@ -33,11 +34,12 @@ import java.util.UUID
 class CheckingStageTest {
     private val applications = mockk<ApplicationRepository>()
     private val applicationService = mockk<ApplicationService>()
+    private val transitions = mockk<ApplicationTransitions>()
     private val assessments = mockk<AssessmentRepository>()
     private val tasks = mockk<TaskRepository>()
     private val manager = mockk<PlatformTransactionManager>()
     private val props = ConveyorProperties(stageDelay = Duration.ofSeconds(2))
-    private val stage = CheckingStage(applications, applicationService, assessments, tasks, props, TransactionTemplate(manager))
+    private val stage = CheckingStage(applications, applicationService, transitions, assessments, tasks, props, TransactionTemplate(manager))
     private val appId = UUID.randomUUID()
     private val task = ConveyorTask(1, appId, Stage.CHECK, 1)
     private val now = OffsetDateTime.parse("2026-11-25T10:00:00Z")
@@ -53,7 +55,7 @@ class CheckingStageTest {
         every { manager.getTransaction(any()) } returns SimpleTransactionStatus()
         every { manager.commit(any()) } just Runs
         every { manager.rollback(any()) } just Runs
-        every { applicationService.transition(any(), any(), ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED, any()) } just Runs
+        every { transitions.transition(any(), any(), ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED, any()) } just Runs
         every { applicationService.validateForSubmit(any()) } returns emptyList()
         every { tasks.enqueue(any(), any(), any()) } just Runs
     }
@@ -66,6 +68,7 @@ class CheckingStageTest {
         assertThat(stage.run(task)).isEqualTo(StageOutcome.Done)
 
         verify { applicationService wasNot Called }
+        verify { transitions wasNot Called }
         verify { assessments wasNot Called }
         verify { tasks wasNot Called }
     }
@@ -79,9 +82,9 @@ class CheckingStageTest {
 
         verifyOrder {
             manager.getTransaction(any())
-            applicationService.transition(submitted, ApplicationStatus.CHECKING, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED, any())
+            transitions.transition(submitted, ApplicationStatus.CHECKING, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED, any())
             applicationService.validateForSubmit(checking)
-            applicationService.transition(checking, ApplicationStatus.ENRICHMENT, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED, any())
+            transitions.transition(checking, ApplicationStatus.ENRICHMENT, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED, any())
             tasks.enqueue(appId, Stage.ENRICH, props.stageDelay)
             manager.commit(any())
         }
@@ -119,7 +122,7 @@ class CheckingStageTest {
         verifyOrder {
             manager.getTransaction(any())
             assessments.saveInfoRequest(appId, "SYSTEM", null, any())
-            applicationService.transition(checking, ApplicationStatus.INFO_REQUESTED, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED,
+            transitions.transition(checking, ApplicationStatus.INFO_REQUESTED, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED,
                 mapOf("message" to "Нужно уточнить данные заявки"))
             manager.commit(any())
         }
@@ -144,6 +147,7 @@ class CheckingStageTest {
         assertThatThrownBy { stage.run(task) }.isInstanceOf(IllegalStateException::class.java).hasMessage("Заявка $appId не найдена")
 
         verify { applicationService wasNot Called }
+        verify { transitions wasNot Called }
         verify { tasks wasNot Called }
         verify(exactly = 1) { manager.rollback(any()) }
     }

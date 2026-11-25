@@ -5,7 +5,7 @@ import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionTemplate
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.ApplicationRepository
-import ru.smartcredit.api.application.ApplicationService
+import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.application.Transitions
@@ -18,7 +18,7 @@ import ru.smartcredit.api.assessment.Reason
 @Component
 class ConveyorFailureHandler(
     private val applications: ApplicationRepository,
-    private val applicationService: ApplicationService,
+    private val transitions: ApplicationTransitions,
     private val assessments: AssessmentRepository,
     private val tx: TransactionTemplate,
 ) {
@@ -32,7 +32,7 @@ class ConveyorFailureHandler(
             listOf(Reason("TECHNICAL", "Техническая ошибка конвейера: $reason", "Заявку рассмотрит специалист банка")),
             "Заявку рассмотрит специалист банка — обычно это занимает до одного рабочего дня.", null, null, null, emptyMap())
         val id = assessments.saveDecision(app.id, decision, "SYSTEM", null, null)
-        applicationService.transition(app, ApplicationStatus.MANUAL_REVIEW, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED,
+        transitions.transition(app, ApplicationStatus.MANUAL_REVIEW, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED,
             mapOf("decisionId" to id, "message" to decision.clientMessage))
         log.warn("Заявка {} передана специалисту после сбоев этапа {}", app.id, task.stage)
     }

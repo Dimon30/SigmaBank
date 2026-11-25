@@ -7,7 +7,7 @@ import org.springframework.transaction.annotation.Transactional
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationRepository
-import ru.smartcredit.api.application.ApplicationService
+import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
@@ -39,7 +39,7 @@ import java.util.UUID
 @Transactional
 class BankDecisionService(
     private val applications: ApplicationRepository,
-    private val applicationService: ApplicationService,
+    private val transitions: ApplicationTransitions,
     private val events: EventRepository,
     private val assessments: AssessmentRepository,
     private val products: ProductRepository,
@@ -93,7 +93,7 @@ class BankDecisionService(
         )
         val decisionId = assessments.saveDecision(app.id, decision, "EMPLOYEE", user.id, assessments.latestScoring(app.id)?.id, r.comment)
         offer?.let { assessments.saveOffer(app.id, decisionId, product.id, it) }
-        applicationService.transition(app, target, ActorType.EMPLOYEE, user, EventTypes.STATUS_CHANGED,
+        transitions.transition(app, target, ActorType.EMPLOYEE, user, EventTypes.STATUS_CHANGED,
             mapOf("decisionId" to decisionId, "message" to decision.clientMessage, "employee" to user.name))
     }
 
@@ -103,7 +103,7 @@ class BankDecisionService(
         if (r.question.isBlank()) throw BadRequestException("NO_QUESTION", "Сформулируйте вопрос клиенту")
         assessments.saveInfoRequest(app.id, "EMPLOYEE", user.id,
             InfoRequestDraft("SPECIALIST_QUESTION", r.question.trim(), r.requiredDocuments.filter { it.isNotBlank() }))
-        applicationService.transition(app, ApplicationStatus.INFO_REQUESTED, ActorType.EMPLOYEE, user, EventTypes.STATUS_CHANGED,
+        transitions.transition(app, ApplicationStatus.INFO_REQUESTED, ActorType.EMPLOYEE, user, EventTypes.STATUS_CHANGED,
             mapOf("message" to "Специалист банка задал вопрос по заявке", "employee" to user.name))
     }
 

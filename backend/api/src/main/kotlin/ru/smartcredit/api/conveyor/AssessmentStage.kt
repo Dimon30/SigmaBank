@@ -4,7 +4,7 @@ import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionTemplate
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.ApplicationRepository
-import ru.smartcredit.api.application.ApplicationService
+import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
@@ -19,7 +19,7 @@ import ru.smartcredit.api.product.ProductRepository
 @Component
 class AssessmentStage(
     private val applications: ApplicationRepository,
-    private val applicationService: ApplicationService,
+    private val transitions: ApplicationTransitions,
     private val events: EventRepository,
     private val assessments: AssessmentRepository,
     private val products: ProductRepository,
@@ -45,7 +45,7 @@ class AssessmentStage(
             Outcome.INFO_REQUESTED -> assessments.saveInfoRequest(app.id, "SYSTEM", null, decision.infoRequest!!)
             else -> Unit
         }
-        applicationService.transition(app, statusOf(decision.outcome), ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED,
+        transitions.transition(app, statusOf(decision.outcome), ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED,
             mapOf("decisionId" to decisionId, "message" to decision.clientMessage, "reasons" to decision.reasons.map { it.clientText }))
         StageOutcome.Done
     }

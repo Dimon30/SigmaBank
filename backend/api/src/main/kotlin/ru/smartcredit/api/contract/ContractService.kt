@@ -7,7 +7,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationRepository
-import ru.smartcredit.api.application.ApplicationService
+import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.application.Transitions
@@ -38,7 +38,7 @@ import java.util.UUID
 @Service
 class ContractService(
     private val applications: ApplicationRepository,
-    private val applicationService: ApplicationService,
+    private val transitions: ApplicationTransitions,
     private val assessments: AssessmentRepository,
     private val contracts: ContractRepository,
     private val clients: ContractClients,
@@ -78,7 +78,7 @@ class ContractService(
             val fresh = applications.findById(app.id)!!
             contracts.insertSigned(Contract(UUID.randomUUID(), app.id, offer.id, number, hash, signature.signatureId,
                 signature.signedAt, null, null, null, null, "[]"))
-            applicationService.transition(fresh, ApplicationStatus.SIGNED, ActorType.CLIENT, user, EventTypes.CONTRACT_SIGNED,
+            transitions.transition(fresh, ApplicationStatus.SIGNED, ActorType.CLIENT, user, EventTypes.CONTRACT_SIGNED,
                 mapOf("contractNumber" to number, "signatureId" to signature.signatureId, "documentHash" to hash))
             tasks.enqueue(app.id, Stage.DISBURSE, conveyor.stageDelay)
         }
@@ -95,7 +95,7 @@ class ContractService(
             val fresh = applications.findById(app.id)!!
             if (fresh.status != ApplicationStatus.SIGNED) return@executeWithoutResult
             contracts.markDisbursed(app.id, result, schedule)
-            applicationService.transition(fresh, ApplicationStatus.ISSUED, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED,
+            transitions.transition(fresh, ApplicationStatus.ISSUED, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED,
                 mapOf("message" to "${CreditPolicy.rub(result.amount)} зачислены на расчётный счёт ${result.settlementAccount}",
                     "loanAccount" to result.loanAccount))
         }

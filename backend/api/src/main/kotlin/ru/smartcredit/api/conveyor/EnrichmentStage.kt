@@ -4,7 +4,7 @@ import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionTemplate
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.ApplicationRepository
-import ru.smartcredit.api.application.ApplicationService
+import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
@@ -25,7 +25,7 @@ import java.time.ZoneId
 @Component
 class EnrichmentStage(
     private val applications: ApplicationRepository,
-    private val applicationService: ApplicationService,
+    private val transitions: ApplicationTransitions,
     private val events: EventRepository,
     private val tasks: TaskRepository,
     private val companies: CompanyRepository,
@@ -99,7 +99,7 @@ class EnrichmentStage(
             events.append(fresh, EventTypes.SOURCES_COLLECTED, ActorType.SYSTEM, null, null, payload = mapOf(
                 "sources" to stored.map { mapOf("source" to it.source.name, "title" to it.source.title, "status" to it.status) },
             ))
-            applicationService.transition(fresh, ApplicationStatus.SCORING, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED)
+            transitions.transition(fresh, ApplicationStatus.SCORING, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED)
             tasks.enqueue(fresh.id, Stage.ASSESS, props.stageDelay)
             StageOutcome.Done
         }

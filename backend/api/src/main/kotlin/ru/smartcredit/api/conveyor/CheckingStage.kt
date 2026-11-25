@@ -5,6 +5,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.application.ApplicationService
+import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.assessment.AssessmentRepository
@@ -15,6 +16,7 @@ import ru.smartcredit.api.assessment.InfoRequestDraft
 class CheckingStage(
     private val applications: ApplicationRepository,
     private val applicationService: ApplicationService,
+    private val transitions: ApplicationTransitions,
     private val assessments: AssessmentRepository,
     private val tasks: TaskRepository,
     private val props: ConveyorProperties,
@@ -23,7 +25,7 @@ class CheckingStage(
     fun run(task: ConveyorTask): StageOutcome = tx.execute {
         var app = load(task)
         if (app.status == ApplicationStatus.SUBMITTED) {
-            applicationService.transition(app, ApplicationStatus.CHECKING, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED)
+            transitions.transition(app, ApplicationStatus.CHECKING, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED)
             app = load(task)
         }
         if (app.status != ApplicationStatus.CHECKING) return@execute StageOutcome.Done
@@ -32,11 +34,11 @@ class CheckingStage(
         if (problems.isNotEmpty()) {
             assessments.saveInfoRequest(app.id, "SYSTEM", null, InfoRequestDraft("DATA_INCOMPLETE",
                 "Уточните, пожалуйста: ${problems.joinToString("; ") { it.message.replaceFirstChar(Char::lowercase) }}.", emptyList()))
-            applicationService.transition(app, ApplicationStatus.INFO_REQUESTED, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED,
+            transitions.transition(app, ApplicationStatus.INFO_REQUESTED, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED,
                 mapOf("message" to "Нужно уточнить данные заявки"))
             return@execute StageOutcome.Done
         }
-        applicationService.transition(app, ApplicationStatus.ENRICHMENT, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED)
+        transitions.transition(app, ApplicationStatus.ENRICHMENT, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED)
         tasks.enqueue(app.id, Stage.ENRICH, props.stageDelay)
         StageOutcome.Done
     }

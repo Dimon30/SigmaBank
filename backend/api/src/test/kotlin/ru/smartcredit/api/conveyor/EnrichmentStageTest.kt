@@ -16,7 +16,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationRepository
-import ru.smartcredit.api.application.ApplicationService
+import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
@@ -43,7 +43,7 @@ import java.util.UUID
 
 class EnrichmentStageTest {
     private val applications = mockk<ApplicationRepository>()
-    private val applicationService = mockk<ApplicationService>(relaxed = true)
+    private val transitions = mockk<ApplicationTransitions>(relaxed = true)
     private val events = mockk<EventRepository>(relaxed = true)
     private val tasks = mockk<TaskRepository>(relaxed = true)
     private val companies = mockk<CompanyRepository>(relaxed = true)
@@ -54,7 +54,7 @@ class EnrichmentStageTest {
     private val manager = mockk<PlatformTransactionManager>()
     private val props = ConveyorProperties(sourceAttempts = 3, retryBackoff = Duration.ofSeconds(3))
     private val stage = EnrichmentStage(
-        applications, applicationService, events, tasks, companies, registry, sources, assessments,
+        applications, transitions, events, tasks, companies, registry, sources, assessments,
         props, TransactionTemplate(manager), metrics,
     )
     private val now = OffsetDateTime.parse("2026-11-25T23:30:00Z")
@@ -104,7 +104,7 @@ class EnrichmentStageTest {
             assertThat(transactionActive).isTrue()
             1L
         }
-        every { applicationService.transition(any(), any(), any(), any(), any(), any()) } answers {
+        every { transitions.transition(any(), any(), any(), any(), any(), any()) } answers {
             assertThat(transactionActive).isTrue()
         }
         every { tasks.enqueue(any(), any(), any()) } answers { assertThat(transactionActive).isTrue() }
@@ -122,7 +122,7 @@ class EnrichmentStageTest {
         verify { sources wasNot Called }
         verify(exactly = 0) { assessments.saveSource(any(), any(), any(), any(), any(), any()) }
         verify(exactly = 0) { metrics.elapsed(any(), any(), any(), any()) }
-        verify { applicationService.transition(app, ApplicationStatus.SCORING, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED) }
+        verify { transitions.transition(app, ApplicationStatus.SCORING, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED) }
         verify { tasks.enqueue(app.id, Stage.ASSESS, props.stageDelay) }
         assertThat(transactionCount).isEqualTo(1)
         assertThat(transactionActive).isFalse()
@@ -149,7 +149,7 @@ class EnrichmentStageTest {
         verify { companies.applyRegistry(company.id, extract) }
         verify { metrics.elapsed("integration.source", "EGRUL", "ok", any()) }
         verify { metrics.elapsed("integration.source", "BKI", "not_found", any()) }
-        verify { applicationService.transition(app, ApplicationStatus.SCORING, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED) }
+        verify { transitions.transition(app, ApplicationStatus.SCORING, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED) }
         verify { tasks.enqueue(app.id, Stage.ASSESS, props.stageDelay) }
         assertThat(transactionCount).isEqualTo(1)
         assertThat(transactionActive).isFalse()
@@ -199,7 +199,7 @@ class EnrichmentStageTest {
                 "sources" to listOf(SourceCode.BKI.title), "attempt" to 2, "maxAttempts" to 3, "nextInSeconds" to 6L,
             ))
         }
-        verify(exactly = 0) { applicationService.transition(any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { transitions.transition(any(), any(), any(), any(), any(), any()) }
         verify { tasks wasNot Called }
         verify(exactly = 1) { applications.findById(app.id) }
         assertThat(remoteCalls).containsExactly(SourceCode.BKI)
@@ -220,7 +220,7 @@ class EnrichmentStageTest {
 
         verify(exactly = 0) { events.append(any(), EventTypes.SOURCE_RETRY, any(), any(), any(), any(), any(), any()) }
         verify { events.append(app, EventTypes.SOURCES_COLLECTED, ActorType.SYSTEM, null, null, payload = any()) }
-        verify { applicationService.transition(app, ApplicationStatus.SCORING, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED) }
+        verify { transitions.transition(app, ApplicationStatus.SCORING, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED) }
         verify { tasks.enqueue(app.id, Stage.ASSESS, props.stageDelay) }
     }
 
@@ -258,7 +258,7 @@ class EnrichmentStageTest {
 
         assertThat(reads).isEqualTo(2)
         verify { events wasNot Called }
-        verify { applicationService wasNot Called }
+        verify { transitions wasNot Called }
         verify { tasks wasNot Called }
         assertThat(transactionCount).isEqualTo(1)
     }

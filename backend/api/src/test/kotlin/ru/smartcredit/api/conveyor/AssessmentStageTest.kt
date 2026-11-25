@@ -20,7 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationRepository
-import ru.smartcredit.api.application.ApplicationService
+import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
@@ -43,13 +43,13 @@ import java.util.UUID
 
 class AssessmentStageTest {
     private val applications = mockk<ApplicationRepository>()
-    private val applicationService = mockk<ApplicationService>(relaxed = true)
+    private val transitions = mockk<ApplicationTransitions>(relaxed = true)
     private val events = mockk<EventRepository>(relaxed = true)
     private val assessments = mockk<AssessmentRepository>(relaxed = true)
     private val products = mockk<ProductRepository>()
     private val inputProvider = mockk<AssessmentInputProvider>()
     private val transactions = mockk<PlatformTransactionManager>(relaxed = true)
-    private val stage = AssessmentStage(applications, applicationService, events, assessments, products,
+    private val stage = AssessmentStage(applications, transitions, events, assessments, products,
         inputProvider, TransactionTemplate(transactions))
     private val appId = UUID.randomUUID()
     private val productId = UUID.randomUUID()
@@ -102,7 +102,7 @@ class AssessmentStageTest {
                 payload = mapOf("score" to 720, "grade" to "A", "model" to "test-scorecard"))
         }
         verify(exactly = 1) {
-            applicationService.transition(app, target, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED,
+            transitions.transition(app, target, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED,
                 mapOf("decisionId" to 21L, "message" to decision.clientMessage,
                     "reasons" to decision.reasons.map { it.clientText }))
         }
@@ -122,7 +122,7 @@ class AssessmentStageTest {
             transactions.getTransaction(any())
             assessments.saveScoring(appId, score, input)
             assessments.saveDecision(appId, decision, "SYSTEM", null, 11L)
-            applicationService.transition(app, target, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED, any())
+            transitions.transition(app, target, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED, any())
             transactions.commit(any())
         }
         verify(exactly = 0) { transactions.rollback(any()) }
@@ -135,7 +135,7 @@ class AssessmentStageTest {
 
         assertThat(stage.run(task)).isEqualTo(StageOutcome.Done)
 
-        verify { listOf(inputProvider, products, assessments, events, applicationService) wasNot Called }
+        verify { listOf(inputProvider, products, assessments, events, transitions) wasNot Called }
     }
 
     @Test
@@ -143,7 +143,7 @@ class AssessmentStageTest {
         val decision = decision(Outcome.APPROVED)
         every { CreditPolicy.decide(input, product, score) } returns decision
         val conflict = ConflictException("VERSION_CONFLICT", "Заявку уже изменили")
-        every { applicationService.transition(app, ApplicationStatus.APPROVED, ActorType.SYSTEM, null,
+        every { transitions.transition(app, ApplicationStatus.APPROVED, ActorType.SYSTEM, null,
             EventTypes.STATUS_CHANGED, any()) } throws conflict
 
         assertThatThrownBy { stage.run(task) }.isSameAs(conflict)
