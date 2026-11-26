@@ -10,12 +10,9 @@ import ru.smartcredit.fns.Okved
 
 /** Профиль персонализации: частичный снимок заявки имеет приоритет перед общими сведениями. */
 @Service
-internal class FeedContextQuery(private val sources: AssessmentSourceQueryService, private val insights: CompanyInsights) {
+internal class FeedContextQuery(private val sourceQuery: FeedSourceContextQuery) {
     fun read(company: Company, apps: List<Application>): FeedContext {
-        val latest = apps.firstOrNull { it.status != ApplicationStatus.DRAFT }
-        val sourceData = latest?.let { sources.read(it.id) }
-        val fromApps = sourceData?.taxpayer to sourceData?.turnover
-        val (taxpayer, turnover) = if (fromApps.first != null || fromApps.second != null) fromApps else insights.of(company.inn)
+        val (taxpayer, turnover) = sourceQuery.read(company, apps)
         val section = company.okvedMain?.let(Okved::sectionOf)
         val stages = if (apps.isEmpty()) setOf("NONE") else apps.map { stageOf(it.status) }.toSet()
         val labels = buildList {

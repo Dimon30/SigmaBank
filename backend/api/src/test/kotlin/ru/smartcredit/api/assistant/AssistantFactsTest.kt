@@ -13,6 +13,7 @@ import ru.smartcredit.api.application.query.ProductBrief
 import ru.smartcredit.api.assessment.Outcome
 import ru.smartcredit.api.assessment.Reason
 import ru.smartcredit.api.backoffice.DecisionBankView
+import ru.smartcredit.api.backoffice.*
 import ru.smartcredit.api.backoffice.Dossier
 import ru.smartcredit.api.backoffice.DossierApplication
 import ru.smartcredit.api.backoffice.SourceView
@@ -66,15 +67,11 @@ class AssistantFactsTest {
         }
         val decision = DecisionBankView(1, Outcome.MANUAL_REVIEW, "EMPLOYEE", "Секретный сотрудник", "test", null,
             listOf(Reason("TEST", privateText, "Причина")), "Сообщение", json.tree("{}"), "Внутренний комментарий", at)
-        val dossier = mockk<Dossier> {
-            every { application } returns app
-            every { this@mockk.company } returns company
-            every { scoring } returns null
-            every { decisions } returns listOf(decision)
-            every { creditReport } returns null
-            every { sources } returns listOf(SourceView(SourceCode.BKI, "БКИ", "UNAVAILABLE", "недоступен", 1, privateText, at))
-            every { documents } returns listOf(document)
-        }
+        val dossier = Dossier(
+            DossierContext(DossierApplicationSection(app, mockk()), company, listOf(document)),
+            DossierSources(null, null, null, null, listOf(SourceView(SourceCode.BKI, "БКИ", "UNAVAILABLE", "недоступен", 1, privateText, at))),
+            DossierCredit(DossierAssessmentView(listOf(decision), null, null, null), null, null), emptyList(),
+        )
         val facts = DossierAssistantFacts.read(dossier)
         val body = json.write(facts)
         assertThat(facts.keys).containsExactly("заявка", "компания", "скоринг", "решение системы", "кредитная история", "источники", "документы")

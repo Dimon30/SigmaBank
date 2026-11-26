@@ -17,26 +17,14 @@ import ru.smartcredit.api.company.CompanyRepository
 /** Собирает ленту, сохраняя закрепление, порядок дат и пользовательские отметки прочтения. */
 @Service
 class FeedService internal constructor(
-    private val companies: CompanyRepository,
-    private val applications: ApplicationRepository,
+    private val snapshots: FeedSnapshotQuery,
+    private val cards: FeedCardsComposer,
     private val reads: FeedReadRepository,
-    private val contexts: FeedContextQuery,
-    private val applicationCards: ApplicationFeedCards,
-    private val content: FeedContentQuery,
 ) {
     fun feed(user: CurrentUser): FeedResponse {
-        val company = companies.findById(user.requireCompany())!!
-        val apps = applications.listByCompany(company.id)
-        val read = reads.keys(user.id)
-        val ctx = contexts.read(company, apps)
-        val cards = buildList {
-            addAll(applicationCards.nextSteps(apps))
-            addAll(applicationCards.offers(ctx, apps))
-            addAll(applicationCards.recentEvents(apps))
-            addAll(content.cards(ctx))
-        }.map { it.copy(read = it.key in read) }
-            .sortedWith(compareByDescending<FeedCard> { it.pinned }.thenByDescending { it.at })
-        return FeedResponse(FeedProfile(ctx.labels), cards)
+        val snapshot = snapshots.read(user)
+        return cards.compose(snapshot, reads.keys(user.id))
+
     }
 
     fun markRead(user: CurrentUser, key: String) = reads.mark(user.id, key)

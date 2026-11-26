@@ -11,7 +11,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 
 /** Всё, что известно о заявке и клиенте к моменту оценки. Сохраняется снимком вместе с результатом. */
-data class AssessmentInput(
+data class AssessmentRequestData(
     val productCode: String,
     val amount: BigDecimal,
     val termMonths: Int,
@@ -19,22 +19,108 @@ data class AssessmentInput(
     val declaredProfit: BigDecimal?,
     val declaredMonthlyPayments: BigDecimal,
     val collateralValue: BigDecimal?,
+)
+
+data class AssessmentBusinessData(
     val companyKind: EntityKind,
     val companyStatus: EntityStatus?,
     val businessAgeMonths: Int,
     val okvedSection: Char?,
+)
+
+data class AssessmentExternalData(
     val taxpayer: TaxpayerData?,
     val statements: StatementsData?,
     val bki: BkiReportData?,
     val bkiAvailable: Boolean,
     val turnover: TurnoverData?,
-    /** Клиент ответил на запрос документов (reason_code DOCUMENTS_REQUIRED). */
+)
+
+data class AssessmentDocumentData(
     val documentsProvided: Boolean,
-    /** Выручка из распознанного документа клиента с его ИНН, в годовом выражении. */
     val documentRevenue: DocumentRevenue? = null,
-    /** Среди приложенных документов есть выписанный на другой ИНН. */
     val documentInnMismatch: Boolean = false,
+)
+
+data class AssessmentInput(
+    @get:com.fasterxml.jackson.annotation.JsonIgnore val request: AssessmentRequestData,
+    @get:com.fasterxml.jackson.annotation.JsonIgnore val business: AssessmentBusinessData,
+    @get:com.fasterxml.jackson.annotation.JsonIgnore val external: AssessmentExternalData,
+    @get:com.fasterxml.jackson.annotation.JsonIgnore val documents: AssessmentDocumentData,
 ) {
+    constructor(
+        productCode: String,
+        amount: BigDecimal,
+        termMonths: Int,
+        declaredRevenue: BigDecimal,
+        declaredProfit: BigDecimal?,
+        declaredMonthlyPayments: BigDecimal,
+        collateralValue: BigDecimal?,
+        companyKind: EntityKind,
+        companyStatus: EntityStatus?,
+        businessAgeMonths: Int,
+        okvedSection: Char?,
+        taxpayer: TaxpayerData?,
+        statements: StatementsData?,
+        bki: BkiReportData?,
+        bkiAvailable: Boolean,
+        turnover: TurnoverData?,
+        documentsProvided: Boolean,
+        documentRevenue: DocumentRevenue? = null,
+        documentInnMismatch: Boolean = false,
+    ) : this(
+        AssessmentRequestData(productCode, amount, termMonths, declaredRevenue, declaredProfit, declaredMonthlyPayments, collateralValue),
+        AssessmentBusinessData(companyKind, companyStatus, businessAgeMonths, okvedSection),
+        AssessmentExternalData(taxpayer, statements, bki, bkiAvailable, turnover),
+        AssessmentDocumentData(documentsProvided, documentRevenue, documentInnMismatch),
+    )
+
+    fun copy(
+        productCode: String = this.productCode,
+        amount: BigDecimal = this.amount,
+        termMonths: Int = this.termMonths,
+        declaredRevenue: BigDecimal = this.declaredRevenue,
+        declaredProfit: BigDecimal? = this.declaredProfit,
+        declaredMonthlyPayments: BigDecimal = this.declaredMonthlyPayments,
+        collateralValue: BigDecimal? = this.collateralValue,
+        companyKind: EntityKind = this.companyKind,
+        companyStatus: EntityStatus? = this.companyStatus,
+        businessAgeMonths: Int = this.businessAgeMonths,
+        okvedSection: Char? = this.okvedSection,
+        taxpayer: TaxpayerData? = this.taxpayer,
+        statements: StatementsData? = this.statements,
+        bki: BkiReportData? = this.bki,
+        bkiAvailable: Boolean = this.bkiAvailable,
+        turnover: TurnoverData? = this.turnover,
+        documentsProvided: Boolean = this.documentsProvided,
+        documentRevenue: DocumentRevenue? = this.documentRevenue,
+        documentInnMismatch: Boolean = this.documentInnMismatch,
+    ): AssessmentInput = AssessmentInput(
+        AssessmentRequestData(productCode, amount, termMonths, declaredRevenue, declaredProfit, declaredMonthlyPayments, collateralValue),
+        AssessmentBusinessData(companyKind, companyStatus, businessAgeMonths, okvedSection),
+        AssessmentExternalData(taxpayer, statements, bki, bkiAvailable, turnover),
+        AssessmentDocumentData(documentsProvided, documentRevenue, documentInnMismatch),
+    )
+
+    val productCode: String get() = request.productCode
+    val amount: BigDecimal get() = request.amount
+    val termMonths: Int get() = request.termMonths
+    val declaredRevenue: BigDecimal get() = request.declaredRevenue
+    val declaredProfit: BigDecimal? get() = request.declaredProfit
+    val declaredMonthlyPayments: BigDecimal get() = request.declaredMonthlyPayments
+    val collateralValue: BigDecimal? get() = request.collateralValue
+    val companyKind: EntityKind get() = business.companyKind
+    val companyStatus: EntityStatus? get() = business.companyStatus
+    val businessAgeMonths: Int get() = business.businessAgeMonths
+    val okvedSection: Char? get() = business.okvedSection
+    val taxpayer: TaxpayerData? get() = external.taxpayer
+    val statements: StatementsData? get() = external.statements
+    val bki: BkiReportData? get() = external.bki
+    val bkiAvailable: Boolean get() = external.bkiAvailable
+    val turnover: TurnoverData? get() = external.turnover
+    val documentsProvided: Boolean get() = documents.documentsProvided
+    val documentRevenue: DocumentRevenue? get() = documents.documentRevenue
+    val documentInnMismatch: Boolean get() = documents.documentInnMismatch
     private val turnoverRevenue: BigDecimal?
         get() = turnover?.takeIf { it.isClient && it.months >= 6 }?.averageMonthlyCredit?.multiply(BigDecimal(12))
 
@@ -50,7 +136,7 @@ data class AssessmentInput(
         get() = when {
             statements?.revenue != null -> "ГИР БО, стр. 2110"
             turnoverRevenue != null -> "обороты по счёту в банке"
-            documentRevenue != null -> documentRevenue.source
+            documentRevenue != null -> documentRevenue!!.source
             else -> null
         }
 

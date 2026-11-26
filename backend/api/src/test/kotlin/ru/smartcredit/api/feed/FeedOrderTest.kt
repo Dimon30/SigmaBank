@@ -16,22 +16,8 @@ import java.util.UUID
 class FeedOrderTest {
     @Test
     fun `закреплённые карточки идут первыми затем даты по убыванию с устойчивым порядком при равенстве`() {
-        val companyId = UUID.randomUUID()
-        val user = CurrentUser(UUID.randomUUID(), Role.CLIENT, companyId, "Клиент")
-        val company = mockk<Company> { every { id } returns companyId }
-        val companies = mockk<CompanyRepository> { every { findById(companyId) } returns company }
-        val applications = mockk<ApplicationRepository> { every { listByCompany(companyId) } returns emptyList() }
-        val reads = mockk<FeedReadRepository> { every { keys(user.id) } returns setOf("step", "content") }
-        val ctx = FeedContext(EntityKind.IP, null, null, null, null, setOf("NONE"), listOf("ИП"), null)
-        val contexts = mockk<FeedContextQuery> { every { read(company, emptyList()) } returns ctx }
-        val applicationCards = mockk<ApplicationFeedCards> {
-            every { nextSteps(emptyList()) } returns listOf(card("step", 0, true))
-            every { offers(ctx, emptyList()) } returns listOf(card("offer", 2))
-            every { recentEvents(emptyList()) } returns listOf(card("event", 1))
-        }
-        val content = mockk<FeedContentQuery> { every { cards(ctx) } returns listOf(card("content", 2)) }
-
-        val result = FeedService(companies, applications, reads, contexts, applicationCards, content).feed(user)
+        val result = FeedCardOrder.response(listOf("ИП"), listOf(card("step", 0, true), card("offer", 2),
+            card("event", 1), card("content", 2)), setOf("step", "content"))
 
         assertThat(result.cards.map { it.key }).containsExactly("step", "offer", "content", "event")
         assertThat(result.cards.filter { it.read }.map { it.key }).containsExactly("step", "content")

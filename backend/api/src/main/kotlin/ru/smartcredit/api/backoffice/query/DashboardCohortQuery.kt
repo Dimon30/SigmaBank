@@ -14,6 +14,7 @@ internal data class DashboardDecisions(
 internal data class DashboardCohort(
     val submitted: Int, val decisions: DashboardDecisions, val issuedCount: Int,
     val issuedAmount: BigDecimal, val funnel: List<FunnelStep>,
+    val autoDecisionShare: BigDecimal?, val approvalShare: BigDecimal?,
 )
 
 /** Когорта по дате отправки: первое решение и достигнутые этапы. Выдачи — по дате зачисления. */
@@ -71,8 +72,11 @@ internal class DashboardCohortQuery(private val jdbc: JdbcClient) {
             FunnelStep("Кредит выдан", reached("ISSUED")),
         )
 
-        return DashboardCohort(submitted, decisions, issued.first, issued.second, funnel)
+        return DashboardCohort(submitted, decisions, issued.first, issued.second, funnel, share(decisions.auto, decisions.decided), share(decisions.approved, decisions.decided))
     }
+
+    private fun share(part: Int, total: Int): BigDecimal? =
+        if (total == 0) null else BigDecimal(part).divide(BigDecimal(total), 3, java.math.RoundingMode.HALF_UP)
 
     private fun count(sql: String, since: OffsetDateTime): Int =
         jdbc.sql(sql).param("since", since).query(Int::class.java).single()

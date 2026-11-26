@@ -20,46 +20,12 @@ import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.auth.CurrentUser
 import java.util.UUID
 
-/** Создание и автосохранение черновика внутри транзакции ApplicationService. */
 @Component
-internal class ApplicationDraftCommands(
-    private val applications: ApplicationRepository,
-    private val events: EventRepository,
-    private val productService: ProductService,
-    private val json: Jsonb,
-    private val access: ApplicationAccess,
-) {
-    fun createDraft(user: CurrentUser, request: CreateDraftRequest): UUID {
-        val product = request.productCode?.let { productService.find(it) }
-        val app = Application(
-            id = UUID.randomUUID(),
-            number = applications.nextNumber(),
-            companyId = user.requireCompany(),
-            applicantId = user.id,
-            productId = product?.id,
-            status = ApplicationStatus.DRAFT,
-            amount = request.amount?.also(::requirePositive),
-            termMonths = request.termMonths?.also(::requirePositiveTerm),
-            purpose = request.purpose,
-            purposeDescription = request.purposeDescription?.take(MAX_TEXT),
-            form = "{}",
-            bkiConsentAt = null, submittedAt = null, decidedAt = null, assigneeId = null, version = 0,
-            createdAt = OffsetDateTime.now(), updatedAt = OffsetDateTime.now(),
-        )
-        applications.insert(app)
-        events.append(app, EventTypes.DRAFT_CREATED, ActorType.CLIENT, user.id, user.name, to = ApplicationStatus.DRAFT,
-            payload = mapOf("product" to product?.code, "amount" to app.amount, "termMonths" to app.termMonths))
-        return app.id
-    }
-
-    fun updateDraft(user: CurrentUser, id: UUID, expectedVersion: Long, r: UpdateDraftRequest) {
-        val app = access.load(user, id)
-        if (app.status != ApplicationStatus.DRAFT) {
-            throw ConflictException("NOT_EDITABLE", "Заявка уже отправлена — изменить её нельзя")
-        }
+internal class DraftChangesFactory(private val productService: ProductService, private val json: Jsonb) {
+    fun changes(app: Application, r: UpdateDraftRequest): DraftChanges {
         val productId = r.productCode?.let { productService.find(it).id } ?: app.productId
         val form = json.patch(app.form, r.form)
-        val changes = DraftChanges(
+        return DraftChanges(
             productId = productId,
             amount = if (r.clearAmount) null else r.amount?.also(::requirePositive) ?: app.amount,
             termMonths = r.termMonths?.also(::requirePositiveTerm) ?: app.termMonths,
@@ -68,12 +34,7 @@ internal class ApplicationDraftCommands(
             form = form,
             bkiConsentAt = consentTimestamp(r.bkiConsent, app.bkiConsentAt),
         )
-        if (!applications.updateDraft(id, expectedVersion, changes)) {
-            throw ConflictException("VERSION_CONFLICT", "Заявку изменили в другой вкладке — обновите страницу",
-                mapOf("currentVersion" to applications.findById(id)?.version))
-        }
     }
-
     /** Отсутствие поля сохраняет согласие; false отзывает его, повторное true сохраняет исходное время. */
     private fun consentTimestamp(requested: Boolean?, previous: OffsetDateTime?): OffsetDateTime? = when (requested) {
         true -> previous ?: OffsetDateTime.now()

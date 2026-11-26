@@ -12,7 +12,8 @@ import java.util.UUID
 /** Общая транзакция команды и чтения её результата; внутренние команды не открывают отдельную транзакцию. */
 @Service
 class ApplicationService internal constructor(
-    private val drafts: ApplicationDraftCommands,
+    private val creation: DraftCreationCommand,
+    private val drafts: DraftUpdateCommand,
     private val submissions: ApplicationSubmissionCommands,
     private val offers: ApplicationOfferCommands,
     private val information: ApplicationInformationCommands,
@@ -20,7 +21,7 @@ class ApplicationService internal constructor(
 ) {
     @Transactional
     fun createDraft(user: CurrentUser, request: CreateDraftRequest): ApplicationView {
-        val id = drafts.createDraft(user, request)
+        val id = creation.createDraft(user, request)
         return queries.view(user, id)
     }
 

@@ -91,10 +91,10 @@ class RegistrationTest : ApiTest() {
 
     @Test
     fun `мобильный номер приводится к виду +79XXXXXXXXX`() {
-        assertThat(RegistrationService.phone("8 (912) 345-67-89")).isEqualTo("+79123456789")
-        assertThat(RegistrationService.phone("+7 912 345 67 89")).isEqualTo("+79123456789")
-        assertThat(RegistrationService.phone("9123456789")).isEqualTo("+79123456789")
-        assertThat(RegistrationService.phone("+7 495 123 45 67")).isNull()
-        assertThat(RegistrationService.phone("12345")).isNull()
+        assertThat(ru.smartcredit.api.auth.RegistrationValidation.phone("8 (912) 345-67-89")).isEqualTo("+79123456789")
+        assertThat(ru.smartcredit.api.auth.RegistrationValidation.phone("+7 912 345 67 89")).isEqualTo("+79123456789")
+        assertThat(ru.smartcredit.api.auth.RegistrationValidation.phone("9123456789")).isEqualTo("+79123456789")
+        assertThat(ru.smartcredit.api.auth.RegistrationValidation.phone("+7 495 123 45 67")).isNull()
+        assertThat(ru.smartcredit.api.auth.RegistrationValidation.phone("12345")).isNull()
     }
 }
