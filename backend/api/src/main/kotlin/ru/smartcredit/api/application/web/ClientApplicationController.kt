@@ -34,7 +34,7 @@ class ClientApplicationController(
     private val service: ApplicationService,
     private val queries: ApplicationQueryService,
     private val listQuery: ApplicationListQuery,
-    private val contracts: ru.smartcredit.api.contract.ContractService,
+    private val contracts: ru.smartcredit.api.contract.signing.ContractSigningService,
 ) {
 
     @GetMapping

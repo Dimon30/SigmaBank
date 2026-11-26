@@ -3,14 +3,14 @@ package ru.smartcredit.api.conveyor
 import org.springframework.stereotype.Component
 import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.application.ApplicationStatus
-import ru.smartcredit.api.contract.ContractService
+import ru.smartcredit.api.contract.disbursement.LoanDisbursementService
 import ru.smartcredit.api.integration.SourceUnavailableException
 
 /** Выдача подписанного кредита; временная недоступность АБС возвращает задачу на повтор. */
 @Component
 class DisbursementStage(
     private val applications: ApplicationRepository,
-    private val contracts: ContractService,
+    private val contracts: LoanDisbursementService,
     private val props: ConveyorProperties,
 ) {
     fun run(task: ConveyorTask): StageOutcome {

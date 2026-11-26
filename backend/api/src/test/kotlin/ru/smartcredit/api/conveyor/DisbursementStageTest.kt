@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.EnumSource
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.application.ApplicationStatus
-import ru.smartcredit.api.contract.ContractService
+import ru.smartcredit.api.contract.disbursement.LoanDisbursementService
 import ru.smartcredit.api.integration.SourceUnavailableException
 import java.time.Duration
 import java.time.OffsetDateTime
@@ -22,7 +22,7 @@ import java.util.UUID
 
 class DisbursementStageTest {
     private val applications = mockk<ApplicationRepository>()
-    private val contracts = mockk<ContractService>()
+    private val contracts = mockk<LoanDisbursementService>()
     private val props = ConveyorProperties(retryBackoff = Duration.ofSeconds(3))
     private val stage = DisbursementStage(applications, contracts, props)
     private val appId = UUID.randomUUID()

@@ -12,7 +12,12 @@ BANK = API + 'backoffice'
 BANK_LAYERS = {BANK + suffix for suffix in ('.query', '.usecase', '.web')}
 DOCUMENT = API + 'document'
 DOCUMENT_LAYERS = {DOCUMENT + suffix for suffix in ('.query', '.usecase', '.web')}
+CONTRACT = API + 'contract'
 BUSINESS = {API + name for name in ('assessment', 'contract', 'conveyor', 'document')}
+
+
+def within(package, parent):
+    return package == parent or package.startswith(parent + '.')
 
 
 def violations(report):
@@ -32,6 +37,10 @@ def violations(report):
             reason = 'другой модуль зависит от команд рабочего места банка'
         elif target == DOCUMENT + '.usecase' and source != DOCUMENT + '.web':
             reason = 'другой модуль зависит от команд загрузки и удаления документов'
+        elif within(target, CONTRACT + '.signing') and not any(within(source, allowed) for allowed in (CORE + '.web', CONTRACT + '.signing')):
+            reason = 'подписание договора доступно только клиентскому HTTP-сценарию'
+        elif within(target, CONTRACT + '.disbursement') and not any(within(source, allowed) for allowed in (API + 'conveyor', CONTRACT + '.disbursement')):
+            reason = 'выдача кредита доступна только конвейеру'
         elif source == BANK and target in BANK_LAYERS:
             reason = 'модели и правила рабочего места зависят от прикладных слоёв'
         elif source == DOCUMENT and target in DOCUMENT_LAYERS:

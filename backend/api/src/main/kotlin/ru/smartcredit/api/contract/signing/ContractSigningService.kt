@@ -1,5 +1,8 @@
-package ru.smartcredit.api.contract
+package ru.smartcredit.api.contract.signing
 
+import java.security.MessageDigest
+import java.time.LocalDate
+import java.util.UUID
 import org.springframework.http.HttpStatus
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
@@ -8,33 +11,28 @@ import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationProcessQueue
 import ru.smartcredit.api.application.ApplicationRepository
-import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
+import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.application.Transitions
 import ru.smartcredit.api.assessment.AssessmentRepository
-import ru.smartcredit.api.assessment.CreditPolicy
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.auth.UserRepository
 import ru.smartcredit.api.common.ApiException
 import ru.smartcredit.api.common.ConflictException
 import ru.smartcredit.api.common.Idempotency
+import ru.smartcredit.api.common.MoneyFormat
 import ru.smartcredit.api.common.NotFoundException
 import ru.smartcredit.api.company.CompanyRepository
+import ru.smartcredit.api.contract.Contract
+import ru.smartcredit.api.contract.ContractClients
+import ru.smartcredit.api.contract.ContractRepository
 import ru.smartcredit.api.integration.SourceUnavailableException
-import ru.smartcredit.api.product.LoanMath
 import ru.smartcredit.api.product.ProductRepository
-import java.security.MessageDigest
-import java.time.LocalDate
-import java.time.OffsetDateTime
-import java.util.UUID
 
-/**
- * Оформление: подписание договора простой электронной подписью (63-ФЗ, ст. 9 — ключом служит пароль
- * от кабинета, без SMS) и выдача кредита через АБС с графиком платежей.
- */
+/** Подписание договора: проверка ключа, внешняя ПЭП и атомарная постановка задачи выдачи. */
 @Service
-class ContractService(
+class ContractSigningService(
     private val applications: ApplicationRepository,
     private val transitions: ApplicationTransitions,
     private val assessments: AssessmentRepository,
@@ -81,23 +79,6 @@ class ContractService(
         }
     }
 
-    /** Этап конвейера DISBURSE: выдача в АБС, график платежей, статус «Кредит выдан». */
-    fun disburse(app: Application) {
-        val contract = contracts.findByApplication(app.id) ?: throw IllegalStateException("Нет договора для выдачи")
-        val offer = assessments.latestOffer(app.id)!!
-        val company = companies.findById(app.companyId)!!
-        val result = clients.disburse(contract.number, company.inn, offer.amount, offer.termMonths)
-        val schedule = LoanMath.schedule(offer.amount, offer.rate, offer.termMonths, LocalDate.now())
-        tx.executeWithoutResult {
-            val fresh = applications.findById(app.id)!!
-            if (fresh.status != ApplicationStatus.SIGNED) return@executeWithoutResult
-            contracts.markDisbursed(app.id, result, schedule)
-            transitions.transition(fresh, ApplicationStatus.ISSUED, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED,
-                mapOf("message" to "${CreditPolicy.rub(result.amount)} зачислены на расчётный счёт ${result.settlementAccount}",
-                    "loanAccount" to result.loanAccount))
-        }
-    }
-
     private fun documentText(
         number: String, app: Application, borrower: String, inn: String, amount: java.math.BigDecimal, term: Int,
         rate: java.math.BigDecimal, payment: java.math.BigDecimal,
@@ -107,8 +88,8 @@ class ContractService(
             КРЕДИТНЫЙ ДОГОВОР № $number (демонстрационный)
             Заёмщик: $borrower, ИНН $inn
             Продукт: $product
-            Сумма: ${CreditPolicy.rub(amount)}; срок: $term мес.; ставка: ${rate.stripTrailingZeros().toPlainString()}% годовых
-            Ежемесячный платёж: ${CreditPolicy.rub(payment)}; погашение — равными платежами
+            Сумма: ${MoneyFormat.rub(amount)}; срок: $term мес.; ставка: ${rate.stripTrailingZeros().toPlainString()}% годовых
+            Ежемесячный платёж: ${MoneyFormat.rub(payment)}; погашение — равными платежами
             Заявка: ${app.number}; дата: ${LocalDate.now()}
             Подписание — простой электронной подписью в кредитном кабинете (Федеральный закон № 63-ФЗ, ст. 9)
         """.trimIndent()
@@ -117,5 +98,4 @@ class ContractService(
     private fun sha256(text: String): String =
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
-    fun signedAtOrNull(applicationId: UUID): OffsetDateTime? = contracts.findByApplication(applicationId)?.signedAt
 }

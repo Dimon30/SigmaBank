@@ -1,6 +1,6 @@
 import unittest
 
-from check_architecture import API, BANK, CORE, DOCUMENT, violations
+from check_architecture import API, BANK, CONTRACT, CORE, DOCUMENT, violations
 
 
 def report(*edges, cycles=()):
@@ -97,6 +97,35 @@ class ArchitectureRulesTest(unittest.TestCase):
         ]:
             with self.subTest(edge=edge):
                 self.assertTrue(violations(report(edge)))
+
+    def test_contract_signing_and_disbursement_have_separate_callers(self):
+        self.assertEqual([], violations(report(
+            (CORE + '.web', CONTRACT + '.signing'),
+            (CORE + '.web.client', CONTRACT + '.signing.internal'),
+            (API + 'conveyor', CONTRACT + '.disbursement'),
+            (API + 'conveyor.stages', CONTRACT + '.disbursement.internal'),
+            (CONTRACT + '.signing', CONTRACT),
+            (CONTRACT + '.disbursement', CONTRACT),
+            (CONTRACT + '.signing', CORE),
+            (CONTRACT + '.signing', CONTRACT + '.signing.internal'),
+            (CONTRACT + '.disbursement', CONTRACT + '.disbursement.internal'),
+            (CORE + '.query', CONTRACT),
+            (BANK + '.query', CONTRACT),
+        )))
+        for source, target in [
+            (CORE + '.web', '.disbursement'),
+            (API + 'conveyor', '.signing'),
+            (CONTRACT + '.signing', '.disbursement'),
+            (CONTRACT + '.disbursement', '.signing'),
+            (CORE + '.query', '.signing'),
+            (BANK + '.query', '.disbursement'),
+            (CONTRACT, '.signing'),
+            (CONTRACT, '.disbursement'),
+        ]:
+            for suffix in ['', '.internal']:
+                edge = source, CONTRACT + target + suffix
+                with self.subTest(edge=edge):
+                    self.assertTrue(violations(report(edge)))
 
 
 if __name__ == '__main__':
