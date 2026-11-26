@@ -4,6 +4,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.springframework.boot.test.context.TestComponent
 import org.springframework.core.MethodParameter
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
@@ -87,6 +88,7 @@ class GlobalExceptionHandlerTest {
 
     data class Input(val name: String)
 
+    @TestComponent
     @RestController
     class ErrorProbe {
         @GetMapping("/error/{kind}")
