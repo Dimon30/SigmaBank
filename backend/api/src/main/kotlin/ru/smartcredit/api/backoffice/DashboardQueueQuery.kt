@@ -1,0 +1,28 @@
+package ru.smartcredit.api.backoffice
+
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Service
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.time.OffsetDateTime
+
+/** Очередь и SLA на текущий момент, независимо от периода когорты. */
+@Service
+internal class DashboardQueueQuery(private val jdbc: JdbcClient) {
+    fun current(): DashboardNow {
+        return jdbc.sql(
+            """
+            select
+                count(*) filter (where a.status in ('SUBMITTED', 'CHECKING', 'ENRICHMENT', 'SCORING')) as in_conveyor,
+                count(*) filter (where a.status = 'MANUAL_REVIEW') as waiting_specialist,
+                count(*) filter (where a.status = 'MANUAL_REVIEW' and coalesce(
+                    (select max(e.created_at) from application_events e where e.application_id = a.id and e.to_status = 'MANUAL_REVIEW'),
+                    a.updated_at) < now() - interval '8 hours') as overdue,
+                count(*) filter (where a.status in ('INFO_REQUESTED', 'APPROVED', 'COUNTER_OFFER', 'OFFER_ACCEPTED')) as waiting_client
+            from applications a
+            """,
+        ).query { rs, _ ->
+            DashboardNow(rs.getInt("in_conveyor"), rs.getInt("waiting_specialist"), rs.getInt("overdue"), rs.getInt("waiting_client"))
+        }.single()
+    }
+}
