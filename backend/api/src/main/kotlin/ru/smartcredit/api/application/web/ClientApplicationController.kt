@@ -5,6 +5,7 @@ import ru.smartcredit.api.application.InfoResponseRequest
 import ru.smartcredit.api.application.SignRequest
 import ru.smartcredit.api.application.UpdateDraftRequest
 import ru.smartcredit.api.application.query.ApplicationQueryService
+import ru.smartcredit.api.application.query.ApplicationListQuery
 import ru.smartcredit.api.application.query.ApplicationView
 import ru.smartcredit.api.application.usecase.ApplicationService
 import io.swagger.v3.oas.annotations.Operation
@@ -32,12 +33,13 @@ import java.util.UUID
 class ClientApplicationController(
     private val service: ApplicationService,
     private val queries: ApplicationQueryService,
+    private val listQuery: ApplicationListQuery,
     private val contracts: ru.smartcredit.api.contract.ContractService,
 ) {
 
     @GetMapping
     @Operation(summary = "Заявки компании")
-    fun list(@AuthenticationPrincipal jwt: Jwt) = queries.list(CurrentUser.from(jwt))
+    fun list(@AuthenticationPrincipal jwt: Jwt) = listQuery.list(CurrentUser.from(jwt))
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
