@@ -1,5 +1,6 @@
 package ru.smartcredit.api
 
+import ru.smartcredit.fns.RegistryXmlWriter
 import com.sun.net.httpserver.HttpServer
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -36,7 +37,7 @@ object FakeRegistry {
     private val server: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/egrul/v1/extract") { exchange ->
             val inn = exchange.requestURI.query.substringAfter("inn=")
-            val bytes = RegistryXml.write(extract(inn))
+            val bytes = RegistryXmlWriter.write(extract(inn))
             exchange.responseHeaders.add("Content-Type", "application/xml;charset=windows-1251")
             exchange.sendResponseHeaders(200, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }

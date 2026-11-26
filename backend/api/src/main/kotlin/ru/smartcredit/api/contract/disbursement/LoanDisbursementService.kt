@@ -16,31 +16,13 @@ import ru.smartcredit.api.contract.ContractClients
 import ru.smartcredit.api.contract.ContractRepository
 import ru.smartcredit.api.product.LoanMath
 
-/** Выдача подписанного кредита: вызов АБС и атомарная запись графика, счетов и статуса. */
 @Service
-class LoanDisbursementService(
-    private val applications: ApplicationRepository,
-    private val transitions: ApplicationTransitions,
-    private val assessments: CreditDecisionRepository,
-    private val contracts: ContractRepository,
-    private val clients: ContractClients,
-    private val companies: CompanyRepository,
-    private val tx: TransactionTemplate,
-) {
-    /** Этап конвейера DISBURSE: выдача в АБС, график платежей, статус «Кредит выдан». */
+class LoanDisbursementService internal constructor(private val terms: DisbursementTermsQuery,
+    private val clients: ContractClients, private val writer: DisbursementWriter) {
     fun disburse(app: Application) {
-        val contract = contracts.findByApplication(app.id) ?: throw IllegalStateException("Нет договора для выдачи")
-        val offer = assessments.latestOffer(app.id)!!
-        val company = companies.findById(app.companyId)!!
-        val result = clients.disburse(contract.number, company.inn, offer.amount, offer.termMonths)
-        val schedule = LoanMath.schedule(offer.amount, offer.rate, offer.termMonths, LocalDate.now())
-        tx.executeWithoutResult {
-            val fresh = applications.findById(app.id)!!
-            if (fresh.status != ApplicationStatus.SIGNED) return@executeWithoutResult
-            contracts.markDisbursed(app.id, result, schedule)
-            transitions.transition(fresh, ApplicationStatus.ISSUED, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED,
-                mapOf("message" to "${MoneyFormat.rub(result.amount)} зачислены на расчётный счёт ${result.settlementAccount}",
-                    "loanAccount" to result.loanAccount))
-        }
+        val request = terms.read(app)
+        val result = clients.disburse(request.number, request.inn, request.amount, request.months)
+        val schedule = LoanMath.schedule(request.amount, request.rate, request.months, LocalDate.now())
+        writer.commit(request.applicationId, result, schedule)
     }
 }

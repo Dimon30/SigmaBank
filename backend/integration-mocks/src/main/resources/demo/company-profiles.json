@@ -1,0 +1,518 @@
+[
+  {
+    "extract": {
+      "kind": "IP",
+      "inn": "019910010109",
+      "ogrn": "323011000002711",
+      "kpp": null,
+      "fullName": "Индивидуальный предприниматель КОФЕЙНИКОВА АННА СЕРГЕЕВНА",
+      "shortName": "ИП КОФЕЙНИКОВА А. С.",
+      "registeredAt": "2023-05-10",
+      "status": "ACTIVE",
+      "statusText": null,
+      "regionCode": null,
+      "regionName": null,
+      "locality": null,
+      "head": {
+        "lastName": "КОФЕЙНИКОВА",
+        "firstName": "АННА",
+        "middleName": "СЕРГЕЕВНА"
+      },
+      "headTitle": "Индивидуальный предприниматель",
+      "gender": 2,
+      "founders": [],
+      "authorizedCapital": null,
+      "mainActivity": {
+        "code": "56.30",
+        "name": "Подача напитков"
+      },
+      "extraActivities": [],
+      "taxAuthorityCode": "0199",
+      "taxAuthorityName": null,
+      "extractDate": "2026-11-27"
+    },
+    "brand": "Кофейня «Зерно»",
+    "taxpayer": {
+      "employees": 6,
+      "taxRegime": "УСН",
+      "incomeLastYear": 9600000,
+      "expensesLastYear": 7900000,
+      "taxesPaidLastYear": 420000,
+      "arrears": 0,
+      "penalties": 0,
+      "massAddress": false,
+      "massHead": false,
+      "unreliableInfo": false
+    },
+    "financials": null,
+    "creditHistory": {
+      "obligations": [
+        {
+          "kind": "Кредит на оборудование",
+          "creditor": "Банк А",
+          "amount": 800000,
+          "openedAt": "2025-02-01",
+          "termMonths": 24,
+          "outstanding": 380000,
+          "monthlyPayment": 38000,
+          "currentOverdue": 0,
+          "worstOverdueDays": 0,
+          "closed": false
+        }
+      ],
+      "inquiries30d": 0,
+      "inquiries180d": 1,
+      "rejections180d": 0
+    },
+    "monthlyTurnover": 820000,
+    "bkiBehavior": "NORMAL",
+    "demo": true
+  },
+  {
+    "extract": {
+      "kind": "UL",
+      "inn": "0199100220",
+      "ogrn": "1200110002740",
+      "kpp": "019901001",
+      "fullName": "ОБЩЕСТВО С ОГРАНИЧЕННОЙ ОТВЕТСТВЕННОСТЬЮ \"ПРОФИЛЬ-М\"",
+      "shortName": "ООО \"ПРОФИЛЬ-М\"",
+      "registeredAt": "2020-03-17",
+      "status": "ACTIVE",
+      "statusText": null,
+      "regionCode": "01",
+      "regionName": "Республика Адыгея",
+      "locality": "Майкоп",
+      "head": {
+        "lastName": "МЕТАЛЛОВ",
+        "firstName": "ИГОРЬ",
+        "middleName": "ВИКТОРОВИЧ"
+      },
+      "headTitle": "ГЕНЕРАЛЬНЫЙ ДИРЕКТОР",
+      "gender": null,
+      "founders": [
+        {
+          "name": "МЕТАЛЛОВ ИГОРЬ ВИКТОРОВИЧ",
+          "inn": null,
+          "sharePercent": 100,
+          "nominalValue": 500000
+        }
+      ],
+      "authorizedCapital": 500000,
+      "mainActivity": {
+        "code": "25.62",
+        "name": "Обработка металлических изделий механическая"
+      },
+      "extraActivities": [
+        {
+          "code": "28.41",
+          "name": "Производство металлообрабатывающего оборудования"
+        }
+      ],
+      "taxAuthorityCode": "0199",
+      "taxAuthorityName": null,
+      "extractDate": "2026-11-27"
+    },
+    "brand": "ООО «Профиль-М»",
+    "taxpayer": {
+      "employees": 48,
+      "taxRegime": "ОСНО",
+      "incomeLastYear": 86400000,
+      "expensesLastYear": 77100000,
+      "taxesPaidLastYear": 5900000,
+      "arrears": 0,
+      "penalties": 0,
+      "massAddress": false,
+      "massHead": false,
+      "unreliableInfo": false
+    },
+    "financials": {
+      "year": 2025,
+      "revenue": 86400000,
+      "costOfSales": 64000000,
+      "interestPayable": 610000,
+      "netProfit": 7400000,
+      "totalAssets": 52000000,
+      "equity": 21000000,
+      "longTermBorrowings": 6000000,
+      "shortTermBorrowings": 4500000,
+      "payables": 9800000
+    },
+    "creditHistory": {
+      "obligations": [
+        {
+          "kind": "Кредит на пополнение оборотных средств",
+          "creditor": "Банк Б",
+          "amount": 10000000,
+          "openedAt": "2023-06-15",
+          "termMonths": 48,
+          "outstanding": 5200000,
+          "monthlyPayment": 310000,
+          "currentOverdue": 0,
+          "worstOverdueDays": 0,
+          "closed": false
+        },
+        {
+          "kind": "Лизинг оборудования",
+          "creditor": "Лизинговая компания В",
+          "amount": 3000000,
+          "openedAt": "2024-03-01",
+          "termMonths": 36,
+          "outstanding": 1300000,
+          "monthlyPayment": 95000,
+          "currentOverdue": 0,
+          "worstOverdueDays": 0,
+          "closed": false
+        }
+      ],
+      "inquiries30d": 1,
+      "inquiries180d": 2,
+      "rejections180d": 0
+    },
+    "monthlyTurnover": 7200000,
+    "bkiBehavior": "NORMAL",
+    "demo": true
+  },
+  {
+    "extract": {
+      "kind": "UL",
+      "inn": "0199100333",
+      "ogrn": "1210110004114",
+      "kpp": "019901001",
+      "fullName": "ОБЩЕСТВО С ОГРАНИЧЕННОЙ ОТВЕТСТВЕННОСТЬЮ \"ТРАССА\"",
+      "shortName": "ООО \"ТРАССА\"",
+      "registeredAt": "2021-08-02",
+      "status": "ACTIVE",
+      "statusText": null,
+      "regionCode": "01",
+      "regionName": "Республика Адыгея",
+      "locality": "Майкоп",
+      "head": {
+        "lastName": "ПЕРЕВОЗЧИКОВ",
+        "firstName": "СЕРГЕЙ",
+        "middleName": "АНДРЕЕВИЧ"
+      },
+      "headTitle": "ГЕНЕРАЛЬНЫЙ ДИРЕКТОР",
+      "gender": null,
+      "founders": [
+        {
+          "name": "ПЕРЕВОЗЧИКОВ СЕРГЕЙ АНДРЕЕВИЧ",
+          "inn": null,
+          "sharePercent": 60,
+          "nominalValue": 60000
+        },
+        {
+          "name": "ГРУЗОВА ОЛЬГА ПЕТРОВНА",
+          "inn": null,
+          "sharePercent": 40,
+          "nominalValue": 40000
+        }
+      ],
+      "authorizedCapital": 100000,
+      "mainActivity": {
+        "code": "49.41",
+        "name": "Деятельность автомобильного грузового транспорта"
+      },
+      "extraActivities": [
+        {
+          "code": "52.29",
+          "name": "Деятельность вспомогательная прочая, связанная с перевозками"
+        }
+      ],
+      "taxAuthorityCode": "0199",
+      "taxAuthorityName": null,
+      "extractDate": "2026-11-27"
+    },
+    "brand": "ООО «Трасса»",
+    "taxpayer": {
+      "employees": 22,
+      "taxRegime": "УСН",
+      "incomeLastYear": 31000000,
+      "expensesLastYear": 28600000,
+      "taxesPaidLastYear": 1300000,
+      "arrears": 0,
+      "penalties": 0,
+      "massAddress": false,
+      "massHead": false,
+      "unreliableInfo": false
+    },
+    "financials": {
+      "year": 2025,
+      "revenue": 31000000,
+      "costOfSales": 25500000,
+      "interestPayable": 1250000,
+      "netProfit": 1900000,
+      "totalAssets": 24000000,
+      "equity": 4100000,
+      "longTermBorrowings": 9000000,
+      "shortTermBorrowings": 6500000,
+      "payables": 3900000
+    },
+    "creditHistory": {
+      "obligations": [
+        {
+          "kind": "Лизинг грузовых автомобилей",
+          "creditor": "Лизинговая компания Г",
+          "amount": 7200000,
+          "openedAt": "2023-09-01",
+          "termMonths": 48,
+          "outstanding": 4100000,
+          "monthlyPayment": 240000,
+          "currentOverdue": 0,
+          "worstOverdueDays": 12,
+          "closed": false
+        },
+        {
+          "kind": "Овердрафт",
+          "creditor": "Банк Е",
+          "amount": 1500000,
+          "openedAt": "2025-04-01",
+          "termMonths": 12,
+          "outstanding": 1200000,
+          "monthlyPayment": 110000,
+          "currentOverdue": 0,
+          "worstOverdueDays": 0,
+          "closed": false
+        }
+      ],
+      "inquiries30d": 2,
+      "inquiries180d": 4,
+      "rejections180d": 1
+    },
+    "monthlyTurnover": 2400000,
+    "bkiBehavior": "NORMAL",
+    "demo": true
+  },
+  {
+    "extract": {
+      "kind": "IP",
+      "inn": "019910040431",
+      "ogrn": "325011000010840",
+      "kpp": null,
+      "fullName": "Индивидуальный предприниматель ТОРГОВЦЕВ МАКСИМ ОЛЕГОВИЧ",
+      "shortName": "ИП ТОРГОВЦЕВ М. О.",
+      "registeredAt": "2025-09-15",
+      "status": "ACTIVE",
+      "statusText": null,
+      "regionCode": null,
+      "regionName": null,
+      "locality": null,
+      "head": {
+        "lastName": "ТОРГОВЦЕВ",
+        "firstName": "МАКСИМ",
+        "middleName": "ОЛЕГОВИЧ"
+      },
+      "headTitle": "Индивидуальный предприниматель",
+      "gender": 1,
+      "founders": [],
+      "authorizedCapital": null,
+      "mainActivity": {
+        "code": "47.71",
+        "name": "Торговля розничная одеждой в специализированных магазинах"
+      },
+      "extraActivities": [],
+      "taxAuthorityCode": "0199",
+      "taxAuthorityName": null,
+      "extractDate": "2026-11-27"
+    },
+    "brand": "Магазин одежды «Лён»",
+    "taxpayer": {
+      "employees": 4,
+      "taxRegime": "УСН",
+      "incomeLastYear": 4200000,
+      "expensesLastYear": 3500000,
+      "taxesPaidLastYear": 126000,
+      "arrears": 0,
+      "penalties": 0,
+      "massAddress": false,
+      "massHead": false,
+      "unreliableInfo": false
+    },
+    "financials": null,
+    "creditHistory": {
+      "obligations": [],
+      "inquiries30d": 1,
+      "inquiries180d": 2,
+      "rejections180d": 0
+    },
+    "monthlyTurnover": null,
+    "bkiBehavior": "NORMAL",
+    "demo": true
+  },
+  {
+    "extract": {
+      "kind": "UL",
+      "inn": "0199100559",
+      "ogrn": "1190110006855",
+      "kpp": "019901001",
+      "fullName": "ОБЩЕСТВО С ОГРАНИЧЕННОЙ ОТВЕТСТВЕННОСТЬЮ \"ОПОРА СТРОЙ\"",
+      "shortName": "ООО \"ОПОРА СТРОЙ\"",
+      "registeredAt": "2019-11-20",
+      "status": "ACTIVE",
+      "statusText": null,
+      "regionCode": "01",
+      "regionName": "Республика Адыгея",
+      "locality": "Майкоп",
+      "head": {
+        "lastName": "СТРОИТЕЛЕВ",
+        "firstName": "ПАВЕЛ",
+        "middleName": "НИКОЛАЕВИЧ"
+      },
+      "headTitle": "ГЕНЕРАЛЬНЫЙ ДИРЕКТОР",
+      "gender": null,
+      "founders": [
+        {
+          "name": "СТРОИТЕЛЕВ ПАВЕЛ НИКОЛАЕВИЧ",
+          "inn": null,
+          "sharePercent": 100,
+          "nominalValue": 10000
+        }
+      ],
+      "authorizedCapital": 10000,
+      "mainActivity": {
+        "code": "43.21",
+        "name": "Производство электромонтажных работ"
+      },
+      "extraActivities": [
+        {
+          "code": "41.20",
+          "name": "Строительство жилых и нежилых зданий"
+        }
+      ],
+      "taxAuthorityCode": "0199",
+      "taxAuthorityName": null,
+      "extractDate": "2026-11-27"
+    },
+    "brand": "ООО «Опора Строй»",
+    "taxpayer": {
+      "employees": 35,
+      "taxRegime": "ОСНО",
+      "incomeLastYear": 58000000,
+      "expensesLastYear": 57400000,
+      "taxesPaidLastYear": 2100000,
+      "arrears": 840000,
+      "penalties": 2,
+      "massAddress": false,
+      "massHead": false,
+      "unreliableInfo": false
+    },
+    "financials": {
+      "year": 2025,
+      "revenue": 58000000,
+      "costOfSales": 51000000,
+      "interestPayable": 2900000,
+      "netProfit": 600000,
+      "totalAssets": 41000000,
+      "equity": 3200000,
+      "longTermBorrowings": 14000000,
+      "shortTermBorrowings": 11000000,
+      "payables": 12600000
+    },
+    "creditHistory": {
+      "obligations": [
+        {
+          "kind": "Кредит на исполнение контракта",
+          "creditor": "Банк Ж",
+          "amount": 15000000,
+          "openedAt": "2024-05-10",
+          "termMonths": 24,
+          "outstanding": 8400000,
+          "monthlyPayment": 720000,
+          "currentOverdue": 1150000,
+          "worstOverdueDays": 97,
+          "closed": false
+        }
+      ],
+      "inquiries30d": 5,
+      "inquiries180d": 11,
+      "rejections180d": 4
+    },
+    "monthlyTurnover": null,
+    "bkiBehavior": "NORMAL",
+    "demo": true
+  },
+  {
+    "extract": {
+      "kind": "UL",
+      "inn": "0199100661",
+      "ogrn": "1220110008227",
+      "kpp": "019901001",
+      "fullName": "ОБЩЕСТВО С ОГРАНИЧЕННОЙ ОТВЕТСТВЕННОСТЬЮ \"ЛОГОС СОФТ\"",
+      "shortName": "ООО \"ЛОГОС СОФТ\"",
+      "registeredAt": "2022-02-08",
+      "status": "ACTIVE",
+      "statusText": null,
+      "regionCode": "01",
+      "regionName": "Республика Адыгея",
+      "locality": "Майкоп",
+      "head": {
+        "lastName": "ПРОГРАММИСТОВА",
+        "firstName": "ЕЛЕНА",
+        "middleName": "ИГОРЕВНА"
+      },
+      "headTitle": "ГЕНЕРАЛЬНЫЙ ДИРЕКТОР",
+      "gender": null,
+      "founders": [
+        {
+          "name": "ПРОГРАММИСТОВА ЕЛЕНА ИГОРЕВНА",
+          "inn": null,
+          "sharePercent": 50,
+          "nominalValue": 10000
+        },
+        {
+          "name": "КОДОВ АРТЁМ ДМИТРИЕВИЧ",
+          "inn": null,
+          "sharePercent": 50,
+          "nominalValue": 10000
+        }
+      ],
+      "authorizedCapital": 20000,
+      "mainActivity": {
+        "code": "62.01",
+        "name": "Разработка компьютерного программного обеспечения"
+      },
+      "extraActivities": [
+        {
+          "code": "63.11",
+          "name": "Деятельность по обработке данных, предоставление услуг по размещению информации и связанная с этим деятельность"
+        }
+      ],
+      "taxAuthorityCode": "0199",
+      "taxAuthorityName": null,
+      "extractDate": "2026-11-27"
+    },
+    "brand": "ООО «Логос Софт»",
+    "taxpayer": {
+      "employees": 18,
+      "taxRegime": "УСН",
+      "incomeLastYear": 42000000,
+      "expensesLastYear": 33500000,
+      "taxesPaidLastYear": 2520000,
+      "arrears": 0,
+      "penalties": 0,
+      "massAddress": false,
+      "massHead": false,
+      "unreliableInfo": false
+    },
+    "financials": {
+      "year": 2025,
+      "revenue": 42000000,
+      "costOfSales": 27000000,
+      "interestPayable": 90000,
+      "netProfit": 6800000,
+      "totalAssets": 19000000,
+      "equity": 11500000,
+      "longTermBorrowings": 0,
+      "shortTermBorrowings": 900000,
+      "payables": 2300000
+    },
+    "creditHistory": {
+      "obligations": [],
+      "inquiries30d": 0,
+      "inquiries180d": 1,
+      "rejections180d": 0
+    },
+    "monthlyTurnover": 3100000,
+    "bkiBehavior": "TIMEOUT",
+    "demo": true
+  }
+]

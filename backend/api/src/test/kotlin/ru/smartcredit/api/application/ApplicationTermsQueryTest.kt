@@ -14,7 +14,7 @@ import ru.smartcredit.api.product.CalculationResult
 import ru.smartcredit.api.product.Collateral
 import ru.smartcredit.api.product.Product
 import ru.smartcredit.api.product.ProductRepository
-import ru.smartcredit.api.product.ProductService
+import ru.smartcredit.api.product.ProductCalculator
 import ru.smartcredit.api.product.Purpose
 import ru.smartcredit.api.product.Repayment
 import java.math.BigDecimal
@@ -30,7 +30,7 @@ class ApplicationTermsQueryTest {
         requiredDocuments = listOf("ОФР"), advantages = emptyList(), sortOrder = 0,
     )
     private val products = mockk<ProductRepository> { every { findById(product.id) } returns product }
-    private val calculator = mockk<ProductService>()
+    private val calculator = mockk<ProductCalculator>()
     private val query = ApplicationTermsQuery(products, ApplicationEstimateQuery(calculator))
 
     @Test

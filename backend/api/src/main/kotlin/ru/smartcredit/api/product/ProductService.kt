@@ -91,10 +91,7 @@ data class Recommendation(
 data class RecommendationResponse(val purpose: PurposeView, val items: List<Recommendation>)
 
 @Service
-class ProductService(private val products: ProductRepository, private val companies: CompanyRepository) {
-
-    fun purposes() = Purpose.entries.map { PurposeView(it, it.title, it.hint) }
-
+class ProductService(private val products: ProductRepository, private val calculator: ProductCalculator) {
     fun list() = products.findActive().map(::view)
 
     fun get(code: String) = view(find(code))
@@ -102,137 +99,8 @@ class ProductService(private val products: ProductRepository, private val compan
     fun find(code: String) = products.findByCode(code) ?: throw NotFoundException("Продукт $code не найден")
 
     fun calculate(code: String, amount: BigDecimal, termMonths: Int): CalculationResult =
-        calculate(find(code), amount, termMonths)
+        calculator.calculate(find(code), amount, termMonths)
 
-    fun calculate(product: Product, amount: BigDecimal, termMonths: Int): CalculationResult {
-        val rate = product.baseRate
-        return when (product.repayment) {
-            Repayment.ANNUITY -> {
-                val payment = LoanMath.annuityPayment(amount, rate, termMonths)
-                val schedule = LoanMath.schedule(amount, rate, termMonths, LocalDate.now())
-                val total = schedule.sumOf { it.payment }
-                CalculationResult(
-                    product.code, amount, termMonths, rate, product.repayment, payment, total, total - amount,
-                    "Расчёт по базовой ставке. Итоговая ставка зависит от оценки заявки.", schedule,
-                )
-            }
-            Repayment.INTEREST_ONLY -> {
-                val interest = LoanMath.monthlyInterest(amount, rate)
-                CalculationResult(
-                    product.code, amount, termMonths, rate, product.repayment, interest,
-                    amount + interest.multiply(BigDecimal(termMonths)), interest.multiply(BigDecimal(termMonths)),
-                    "Проценты начисляются только на использованную часть лимита. " +
-                        "Показан платёж при полном использовании лимита весь месяц.",
-                    emptyList(),
-                )
-            }
-        }
-    }
-
-    /** Подбор продуктов под задачу клиента: правила прозрачные, каждое решение объяснено. */
-    fun recommend(request: RecommendationRequest, current: CurrentUser?): RecommendationResponse {
-        val businessAge = current?.takeIf { it.role == Role.CLIENT }?.companyId
-            ?.let { companies.findById(it)?.registeredAt }
-            ?.let { Period.between(it, LocalDate.now()).toTotalMonths().toInt() }
-
-        val items = products.findActive()
-            .filter { request.purpose in it.purposes }
-            .map { evaluate(it, request, businessAge) }
-            .sortedWith(compareByDescending<Recommendation> { it.available }.thenByDescending { it.fit }.thenBy { it.monthlyPayment })
-
-        val best = items.firstOrNull { it.available }
-        return RecommendationResponse(
-            PurposeView(request.purpose, request.purpose.title, request.purpose.hint),
-            items.map { if (it === best) it.copy(recommended = true) else it },
-        )
-    }
-
-    private fun evaluate(p: Product, r: RecommendationRequest, businessAgeMonths: Int?): Recommendation {
-        val reasons = mutableListOf<String>()
-        val warnings = mutableListOf<String>()
-        var fit = 60
-
-        val amount = r.amount.coerceIn(p.minAmount, p.maxAmount)
-        when {
-            r.amount > p.maxAmount -> { fit -= 15; warnings += "Максимальная сумма по продукту — ${rub(p.maxAmount)}, расчёт показан для неё" }
-            r.amount < p.minAmount -> { fit -= 15; warnings += "Минимальная сумма по продукту — ${rub(p.minAmount)}, расчёт показан для неё" }
-            else -> { fit += 20; reasons += "Нужная сумма ${rub(r.amount)} входит в лимит продукта" }
-        }
-
-        val term = r.termMonths.coerceIn(p.minTermMonths, p.maxTermMonths)
-        if (term != r.termMonths) {
-            fit -= 5
-            warnings += "Срок по продукту — от ${p.minTermMonths} до ${p.maxTermMonths} мес., расчёт показан на $term мес."
-        } else {
-            fit += 10
-        }
-
-        when (p.collateral) {
-            Collateral.NONE -> { fit += 5; reasons += "Залог не нужен" }
-            Collateral.OPTIONAL -> reasons += "Залог не обязателен, но снижает ставку"
-            Collateral.REQUIRED -> { fit -= 5; warnings += "Нужен залог — обычно это приобретаемое имущество" }
-        }
-        if (p.guaranteeRequired) warnings += "Нужно поручительство собственника бизнеса"
-        if (p.repayment == Repayment.INTEREST_ONLY) reasons += "Проценты — только за использованные деньги"
-
-        val docs = p.documentsNeeded(amount)
-        if (docs.isEmpty()) {
-            fit += 5
-            reasons += "Документы не нужны — решение по данным из реестров"
-        } else {
-            warnings += "Понадобятся документы: ${docs.joinToString("; ") { it.replaceFirstChar(Char::lowercase) }}"
-        }
-        reasons += p.advantages.filterNot { adv -> reasons.any { it.contains(adv, ignoreCase = true) } }.take(2)
-
-        val unavailable = businessAgeMonths?.takeIf { it < p.minBusinessAgeMonths }?.let {
-            "Продукт доступен бизнесу старше ${p.minBusinessAgeMonths} мес., вашему — $it мес."
-        }
-
-        val calc = calculate(p, amount, term)
-        return Recommendation(
-            product = view(p),
-            recommended = false,
-            available = unavailable == null,
-            unavailableReason = unavailable,
-            fit = fit.coerceIn(0, 100),
-            amount = amount,
-            termMonths = term,
-            monthlyPayment = calc.monthlyPayment.setScale(0, RoundingMode.HALF_UP),
-            overpayment = calc.overpayment.setScale(0, RoundingMode.HALF_UP),
-            reasons = reasons.distinct(),
-            warnings = warnings,
-        )
-    }
 
     fun view(p: Product) = ProductViews.view(p)
-
-    private fun rub(value: BigDecimal) = "%,d ₽".format(value.setScale(0, RoundingMode.HALF_UP).toLong()).replace(',', ' ')
-}
-
-@RestController
-@RequestMapping("/api/v1/products")
-@Tag(name = "products", description = "Кредитные продукты: каталог, подбор под задачу, калькулятор")
-class ProductController(private val service: ProductService) {
-
-    @GetMapping
-    @Operation(summary = "Каталог продуктов", security = [])
-    fun list() = service.list()
-
-    @GetMapping("/purposes")
-    @Operation(summary = "Цели кредита для подбора", security = [])
-    fun purposes() = service.purposes()
-
-    @GetMapping("/{code}")
-    @Operation(summary = "Продукт", security = [])
-    fun get(@PathVariable code: String) = service.get(code)
-
-    @PostMapping("/recommendations")
-    @Operation(summary = "Подбор продуктов под задачу (с токеном клиента учитывается возраст бизнеса)", security = [])
-    fun recommend(@Valid @RequestBody request: RecommendationRequest, @AuthenticationPrincipal jwt: Jwt?) =
-        service.recommend(request, jwt?.let(CurrentUser::from))
-
-    @PostMapping("/{code}/calculation")
-    @Operation(summary = "Калькулятор платежа и график", security = [])
-    fun calculate(@PathVariable code: String, @Valid @RequestBody request: CalculationRequest) =
-        service.calculate(code, request.amount, request.termMonths)
 }

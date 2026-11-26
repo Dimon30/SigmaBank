@@ -1,5 +1,7 @@
 package ru.smartcredit.mocks
 
+import ru.smartcredit.fns.RegistryXmlSchemas
+import ru.smartcredit.fns.RegistryXmlReader
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -32,8 +34,8 @@ class EgrulControllerTest(
     @Test
     fun `выписка демо-компании валидна по XSD ФНС и содержит её сведения`() {
         val xml = extract("0199100220")
-        assertThat(RegistryXml.validate(xml, EntityKind.UL)).isEmpty()
-        val read = RegistryXml.read(xml)
+        assertThat(RegistryXmlSchemas.validate(xml, EntityKind.UL)).isEmpty()
+        val read = RegistryXmlReader.read(xml)
         assertThat(read.shortName).isEqualTo("ООО \"ПРОФИЛЬ-М\"")
         assertThat(read.mainActivity?.code).isEqualTo("25.62")
     }
@@ -41,16 +43,16 @@ class EgrulControllerTest(
     @Test
     fun `выписка ИП валидна по XSD ЕГРИП`() {
         val xml = extract("019910010109")
-        assertThat(RegistryXml.validate(xml, EntityKind.IP)).isEmpty()
-        assertThat(RegistryXml.read(xml).head?.lastName).isEqualTo("КОФЕЙНИКОВА")
+        assertThat(RegistryXmlSchemas.validate(xml, EntityKind.IP)).isEmpty()
+        assertThat(RegistryXmlReader.read(xml).head?.lastName).isEqualTo("КОФЕЙНИКОВА")
     }
 
     @Test
     fun `любой корректный ИНН получает детерминированные валидные сведения`() {
         val first = extract("7707083893")
         val second = extract("7707083893")
-        assertThat(RegistryXml.validate(first, EntityKind.UL)).isEmpty()
-        assertThat(RegistryXml.read(first)).isEqualTo(RegistryXml.read(second))
+        assertThat(RegistryXmlSchemas.validate(first, EntityKind.UL)).isEmpty()
+        assertThat(RegistryXmlReader.read(first)).isEqualTo(RegistryXmlReader.read(second))
     }
 
     @Test

@@ -68,7 +68,7 @@ class CompanyService(
     /** Сведения о компании; при первом обращении подтягиваются из ЕГРЮЛ/ЕГРИП. */
     fun view(id: UUID): CompanyView {
         val company = get(id)
-        if (company.registrySyncedAt != null) return toView(company, null)
+        if (company.registrySyncedAt != null) return CompanyViews.toView(company, null)
         return refresh(id)
     }
 
@@ -85,53 +85,7 @@ class CompanyService(
             log.warn("Реестр вернул некорректные данные для компании {}: {}", id, e.message)
             "Реестр вернул данные не по формату ФНС — сведения не обновлены"
         }
-        return toView(get(id), problem)
+        return CompanyViews.toView(get(id), problem)
     }
 
-    fun toView(c: Company, problem: String? = null) = CompanyView(
-        id = c.id,
-        inn = c.inn,
-        kind = c.kind,
-        kindTitle = if (c.kind == EntityKind.UL) "Юридическое лицо" else "Индивидуальный предприниматель",
-        displayName = c.displayName,
-        brand = c.brand,
-        fullName = c.fullName,
-        shortName = c.shortName,
-        ogrn = c.ogrn,
-        kpp = c.kpp,
-        registeredAt = c.registeredAt,
-        businessAgeMonths = c.registeredAt?.let { Period.between(it, LocalDate.now()).toTotalMonths().toInt() },
-        status = c.status,
-        statusTitle = when (c.status) {
-            EntityStatus.ACTIVE -> "Действующая"
-            EntityStatus.LIQUIDATING -> c.statusText ?: "В процессе ликвидации"
-            EntityStatus.TERMINATED -> c.statusText ?: "Деятельность прекращена"
-            null -> "Нет сведений"
-        },
-        region = c.regionName,
-        locality = c.locality,
-        headName = c.headName,
-        headTitle = c.headTitle,
-        founders = c.founders,
-        authorizedCapital = c.authorizedCapital,
-        mainActivity = c.okvedMain?.let { activity(Activity(it, c.okvedMainName.orEmpty())) },
-        extraActivities = c.okvedExtra.map(::activity),
-        taxAuthority = c.taxAuthority,
-        source = RegistrySource(
-            register = if (c.kind == EntityKind.UL) "ЕГРЮЛ" else "ЕГРИП",
-            format = if (c.kind == EntityKind.UL) {
-                "Формат сведений ЕГРЮЛ ${RegistryXml.EGRUL_FORMAT_VERSION} (ФНС России)"
-            } else {
-                "Формат сведений ЕГРИП ${RegistryXml.EGRIP_FORMAT_VERSION} (ФНС России)"
-            },
-            syncedAt = c.registrySyncedAt,
-            available = problem == null,
-            message = problem,
-        ),
-    )
-
-    private fun activity(a: Activity): ActivityView {
-        val section = Okved.sectionOf(a.code)
-        return ActivityView(a.code, a.name, section?.toString(), section?.let { Okved.SECTIONS[it] })
-    }
 }

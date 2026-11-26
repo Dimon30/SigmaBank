@@ -1,5 +1,6 @@
 package ru.smartcredit.mocks.accounting
 
+import ru.smartcredit.fns.reports.ReportScan
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.HttpStatus
@@ -54,7 +55,7 @@ class AccountingController(private val registry: CompanyRegistry) {
             ReportKind.USN_DECLARATION -> usnDeclaration(profile)
         }
         return when (format) {
-            "png" -> ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).body(ReportPdf.scan(pdf))
+            "png" -> ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).body(ReportScan.scan(pdf))
             else -> ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(pdf)
         }
     }

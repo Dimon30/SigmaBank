@@ -1,5 +1,7 @@
 package ru.smartcredit.api.integration
 
+import ru.smartcredit.fns.RegistryXmlSchemas
+import ru.smartcredit.fns.RegistryXmlReader
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatusCode
 import org.springframework.http.client.JdkClientHttpRequestFactory
@@ -56,12 +58,12 @@ class RegistryClient(private val http: IntegrationHttp) {
             throw SourceUnavailableException(SOURCE, "Реестр не ответил вовремя")
         }
 
-        val errors = RegistryXml.validate(xml, kind)
+        val errors = RegistryXmlSchemas.validate(xml, kind)
         if (errors.isNotEmpty()) {
             log.warn("Выписка по ИНН {} не прошла XSD ФНС: {}", inn.take(4) + "******", errors.take(3))
             throw SourceDataException(SOURCE, "Выписка не соответствует формату ФНС")
         }
-        return RegistryXml.read(xml)
+        return RegistryXmlReader.read(xml)
     }
 
     companion object {

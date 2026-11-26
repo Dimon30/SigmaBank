@@ -44,19 +44,19 @@ class RegistryXmlTest {
 
     @Test
     fun `выписка ЕГРЮЛ проходит официальную XSD 4_07`() {
-        val xml = RegistryXml.write(company)
-        assertThat(RegistryXml.validate(xml, EntityKind.UL)).isEmpty()
+        val xml = RegistryXmlWriter.write(company)
+        assertThat(RegistryXmlSchemas.validate(xml, EntityKind.UL)).isEmpty()
         assertThat(String(xml, charset("windows-1251"))).startsWith("<?xml version=\"1.0\" encoding=\"windows-1251\"")
     }
 
     @Test
     fun `выписка ЕГРИП проходит официальную XSD 4_06`() {
-        assertThat(RegistryXml.validate(RegistryXml.write(entrepreneur), EntityKind.IP)).isEmpty()
+        assertThat(RegistryXmlSchemas.validate(RegistryXmlWriter.write(entrepreneur), EntityKind.IP)).isEmpty()
     }
 
     @Test
     fun `чтение возвращает те же сведения о компании`() {
-        val read = RegistryXml.read(RegistryXml.write(company))
+        val read = RegistryXmlReader.read(RegistryXmlWriter.write(company))
         assertThat(read).usingRecursiveComparison()
             .ignoringFields("taxAuthorityName", "status", "statusText")
             .isEqualTo(company)
@@ -64,7 +64,7 @@ class RegistryXmlTest {
 
     @Test
     fun `чтение выписки ИП собирает наименование из ФИО`() {
-        val read = RegistryXml.read(RegistryXml.write(entrepreneur))
+        val read = RegistryXmlReader.read(RegistryXmlWriter.write(entrepreneur))
         assertThat(read.kind).isEqualTo(EntityKind.IP)
         assertThat(read.inn).isEqualTo("019910010109")
         assertThat(read.head?.full).isEqualTo("КОФЕЙНИКОВА АННА СЕРГЕЕВНА")
@@ -75,10 +75,10 @@ class RegistryXmlTest {
 
     @Test
     fun `ошибки формата находятся валидатором`() {
-        val broken = String(RegistryXml.write(company), charset("windows-1251"))
+        val broken = String(RegistryXmlWriter.write(company), charset("windows-1251"))
             .replace("ВерсФорм=\"4.07\"", "ВерсФорм=\"9.99\"")
             .toByteArray(charset("windows-1251"))
-        assertThat(RegistryXml.validate(broken, EntityKind.UL)).isNotEmpty()
+        assertThat(RegistryXmlSchemas.validate(broken, EntityKind.UL)).isNotEmpty()
     }
 
     @Test
@@ -105,7 +105,7 @@ class RegistryXmlTest {
               <СвУстКап СумКап="не число"/>
             </СвЮЛ></Документ></Файл>
         """.trimIndent()
-        val read = RegistryXml.read(xml.toByteArray())
+        val read = RegistryXmlReader.read(xml.toByteArray())
         assertThat(read.fullName).isEqualTo("Тест")
         assertThat(read.regionCode).isEqualTo("02")
         assertThat(read.regionName).isEqualTo("Другой регион")
@@ -132,7 +132,7 @@ class RegistryXmlTest {
             <НаселенПункт Наим="Чужой посёлок"/><ГородСелПоселен Наим="Чужой город"/>
             <Город НаимГород="Чужой город"/><СвНО КодНО="9999" НаимНО="Чужая инспекция"/></Неизвестное>"""
         for (address in listOf(modern + legacy, legacy + modern)) {
-            val read = RegistryXml.read(addressXml(unrelated + address + unrelated +
+            val read = RegistryXmlReader.read(addressXml(unrelated + address + unrelated +
                 """<СвУчетНО><СвНО КодНО="0200" НаимНО="Нужная инспекция"/></СвУчетНО>"""))
             assertThat(read.regionCode).isEqualTo("02")
             assertThat(read.regionName).isEqualTo("Новый регион")
@@ -152,7 +152,7 @@ class RegistryXmlTest {
                             <НаселенПункт Наим="Город $index"/></СвМНЮЛ>"""
                     else """<АдресРФ КодРегион="$index"><Регион НаимРегион="Регион $index"/>
                         <Город НаимГород="Город $index"/></АдресРФ>"""
-                    RegistryXml.read(addressXml(address + """
+                    RegistryXmlReader.read(addressXml(address + """
                         <СвНаимЮЛ НаимЮЛПолн="Компания $index"/>
                         <СвУчетНО><СвНО КодНО="$index" НаимНО="Инспекция $index"/></СвУчетНО>
                         <СведДолжнФЛ><СвФЛ Фамилия="РУКОВОДИТЕЛЬ$index" Имя="ИВАН"/></СведДолжнФЛ>
@@ -178,7 +178,7 @@ class RegistryXmlTest {
                     BigDecimal(index), BigDecimal(index)))
             }
         }
-        val empty = RegistryXml.read(addressXml(""))
+        val empty = RegistryXmlReader.read(addressXml(""))
         assertThat(empty.regionCode).isNull()
         assertThat(empty.regionName).isNull()
         assertThat(empty.locality).isNull()
@@ -198,7 +198,7 @@ class RegistryXmlTest {
     @Test
     fun `внешние сущности не обрабатываются`() {
         val xxe = """<?xml version="1.0"?><!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><Файл>&e;</Файл>"""
-        val result = runCatching { RegistryXml.read(xxe.toByteArray()) }
+        val result = runCatching { RegistryXmlReader.read(xxe.toByteArray()) }
         assertThat(result.isFailure).isTrue()
     }
 }

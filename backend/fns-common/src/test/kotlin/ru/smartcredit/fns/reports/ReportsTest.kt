@@ -82,7 +82,7 @@ class ReportsTest {
 
     @Test
     fun `скан — PNG страницы в оттенках серого`() {
-        val png = ReportPdf.scan(ReportPdf.incomeStatement(metal, "МЕТАЛЛОВ И. В.", "28 марта 2026 г."), dpi = 100f)
+        val png = ReportScan.scan(ReportPdf.incomeStatement(metal, "МЕТАЛЛОВ И. В.", "28 марта 2026 г."), dpi = 100f)
         val image = ImageIO.read(png.inputStream())
         assertThat(image.width).isBetween(800, 840)
         assertThat(png.size).isLessThan(3_000_000)

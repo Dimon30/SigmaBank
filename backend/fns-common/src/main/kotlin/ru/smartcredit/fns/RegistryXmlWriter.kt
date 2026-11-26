@@ -7,7 +7,7 @@ import javax.xml.stream.XMLOutputFactory
 import javax.xml.stream.XMLStreamWriter
 
 /** Запись открытых сведений ФНС в windows-1251. */
-internal object RegistryXmlWriter {
+object RegistryXmlWriter {
     private const val ENCODING = "windows-1251"
     private const val PROGRAM = "SmartCredit integration-mocks"
 

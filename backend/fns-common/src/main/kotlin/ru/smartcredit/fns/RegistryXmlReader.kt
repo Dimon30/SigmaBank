@@ -18,7 +18,7 @@ internal class RegistryElement(private val path: ArrayDeque<String>, private val
 }
 
 /** Потоковое чтение и маршрутизация элементов к обработчикам отдельных разделов выписки. */
-internal object RegistryXmlReader {
+object RegistryXmlReader {
     fun read(xml: ByteArray): RegistryExtract {
         val factory = XMLInputFactory.newInstance().apply {
             // Защита от XXE: внешние сущности и DTD запрещены

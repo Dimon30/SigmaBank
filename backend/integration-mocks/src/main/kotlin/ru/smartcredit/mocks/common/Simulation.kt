@@ -95,6 +95,10 @@ class MockErrorHandler {
     fun unavailable(e: SourceUnavailableException) =
         ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(MockError("SOURCE_UNAVAILABLE", e.message.orEmpty()))
 
+}
+
+@RestControllerAdvice
+class MockBadRequestHandler {
     @ExceptionHandler(SourceBadRequestException::class)
     fun badRequest(e: SourceBadRequestException) =
         ResponseEntity.status(HttpStatus.BAD_REQUEST).body(MockError(e.code, e.message.orEmpty()))

@@ -9,11 +9,11 @@ import javax.xml.validation.Schema
 import javax.xml.validation.SchemaFactory
 
 /** Валидация по официальным XSD с запретом внешних DTD и схем. */
-internal object RegistryXmlSchemas {
+object RegistryXmlSchemas {
     private const val EGRUL_XSD = "/fns/xsd/VO_RUGF_2_311_26_04_07_01.xsd"
     private const val EGRIP_XSD = "/fns/xsd/VO_RIGF_2_311_27_04_06_01.xsd"
-    private val egrulSchema: Schema by lazy { loadSchema(EGRUL_XSD) }
-    private val egripSchema: Schema by lazy { loadSchema(EGRIP_XSD) }
+    private val egrulSchema: Schema by lazy { RegistrySchemaLoader.loadSchema(EGRUL_XSD) }
+    private val egripSchema: Schema by lazy { RegistrySchemaLoader.loadSchema(EGRIP_XSD) }
 
     /** Проверка XML по официальной XSD ФНС. Возвращает список ошибок (пустой — документ валиден). */
     fun validate(xml: ByteArray, kind: EntityKind): List<String> {
@@ -30,7 +30,10 @@ internal object RegistryXmlSchemas {
         return errors
     }
 
-    private fun loadSchema(resource: String): Schema {
+}
+
+internal object RegistrySchemaLoader {
+    fun loadSchema(resource: String): Schema {
         val factory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI)
         factory.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "")
         factory.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")

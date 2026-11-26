@@ -1,5 +1,6 @@
 package ru.smartcredit.api
 
+import ru.smartcredit.fns.reports.ReportScan
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -209,7 +210,7 @@ class ConveyorFlowTest(@Autowired private val mapper: JsonMapper) {
 
         // Скан (PNG) — через Tesseract, если он установлен в окружении
         assumeTrue(ocrInstalled(), "tesseract не установлен — распознавание скана не проверяется")
-        val scan = upload(token, id, "скан декларации.png", ReportPdf.scan(marketDeclaration(income = 9_600_000)))
+        val scan = upload(token, id, "скан декларации.png", ReportScan.scan(marketDeclaration(income = 9_600_000)))
         assertThat(scan.get("method").asString()).isEqualTo("распознавание изображения (OCR)")
         assertThat(scan.get("status").asString()).isEqualTo("RECOGNIZED")
         assertThat(scan.get("revenue").decimalValue()).isEqualByComparingTo("9600000")

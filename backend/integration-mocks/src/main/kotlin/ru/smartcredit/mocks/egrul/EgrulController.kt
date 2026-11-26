@@ -1,5 +1,6 @@
 package ru.smartcredit.mocks.egrul
 
+import ru.smartcredit.fns.RegistryXmlWriter
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -31,7 +32,7 @@ class EgrulController(private val registry: CompanyRegistry, private val simulat
         val profile = registry.find(inn)
             ?: throw SourceBadRequestException("INVALID_INN", "ИНН $inn не прошёл проверку контрольных чисел")
         simulation.before(Source.EGRUL, inn)
-        val xml = RegistryXml.write(profile.extract.copy(extractDate = LocalDate.now()))
+        val xml = RegistryXmlWriter.write(profile.extract.copy(extractDate = LocalDate.now()))
         return ResponseEntity.ok()
             .contentType(MediaType.parseMediaType("application/xml;charset=windows-1251"))
             .body(xml)
