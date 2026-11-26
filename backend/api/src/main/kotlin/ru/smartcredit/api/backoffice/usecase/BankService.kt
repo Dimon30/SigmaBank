@@ -6,26 +6,20 @@ import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.backoffice.Dossier
 import ru.smartcredit.api.backoffice.EmployeeDecisionRequest
 import ru.smartcredit.api.backoffice.EmployeeInfoRequest
-import ru.smartcredit.api.backoffice.QueueGroup
-import ru.smartcredit.api.backoffice.QueueResponse
 import ru.smartcredit.api.backoffice.query.BankQueryService
-import java.math.BigDecimal
 import java.util.UUID
 
 /** Фасад рабочего места банка: команды и возвращаемое досье объединены транзакцией сценария. */
 @Service
-class BankService(
+class BankService internal constructor(
     private val queries: BankQueryService,
-    private val decisions: BankDecisionService,
+    private val assignment: BankAssignmentCommand,
+    private val decisions: BankDecisionCommand,
+    private val information: BankInformationCommand,
 ) {
-    fun queue(group: QueueGroup?, mine: Boolean, query: String?, user: CurrentUser): QueueResponse =
-        queries.queue(group, mine, query, user)
-
-    fun dossier(user: CurrentUser, id: UUID): Dossier = queries.dossier(user, id)
-
     @Transactional
     fun assign(user: CurrentUser, id: UUID): Dossier {
-        decisions.assign(user, id)
+        assignment.assign(user, id)
         return queries.dossier(user, id)
     }
 
@@ -37,12 +31,7 @@ class BankService(
 
     @Transactional
     fun requestInfo(user: CurrentUser, id: UUID, r: EmployeeInfoRequest): Dossier {
-        decisions.requestInfo(user, id, r)
+        information.requestInfo(user, id, r.question, r.requiredDocuments)
         return queries.dossier(user, id)
-    }
-
-    companion object {
-        /** Лимит решения кредитного аналитика; выше — только руководитель. */
-        val ANALYST_LIMIT: BigDecimal = BankDecisionService.ANALYST_LIMIT
     }
 }

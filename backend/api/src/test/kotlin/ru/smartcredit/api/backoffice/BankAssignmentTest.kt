@@ -17,14 +17,14 @@ import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.auth.UserRepository
-import ru.smartcredit.api.backoffice.usecase.BankDecisionService
+import ru.smartcredit.api.backoffice.usecase.BankService
 import java.util.UUID
 
 class BankAssignmentTest : ApiTest() {
     @Autowired private lateinit var applications: ApplicationRepository
     @Autowired private lateinit var events: EventRepository
     @Autowired private lateinit var users: UserRepository
-    @Autowired private lateinit var decisions: BankDecisionService
+    @Autowired private lateinit var bank: BankService
     @Autowired private lateinit var jdbc: JdbcClient
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
 
@@ -57,7 +57,7 @@ class BankAssignmentTest : ApiTest() {
 
         assertThatThrownBy {
             TransactionTemplate(transactionManager).executeWithoutResult {
-                decisions.assign(user, app.id)
+                bank.assign(user, app.id)
                 assertThat(applications.findById(app.id)!!.assigneeId).isEqualTo(analyst.id)
                 assertThat(events.listByApplication(app.id)).hasSize(before.size + 1)
                 throw IllegalStateException("следующая операция не удалась")
