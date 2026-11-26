@@ -18,8 +18,13 @@ class Jsonb(val mapper: JsonMapper) {
         if (json.isNullOrBlank()) emptyList()
         else mapper.readValue(json, mapper.typeFactory.constructCollectionType(List::class.java, type))
 
-    /** Глубокое слияние: поля patch перекрывают target; null в patch удаляет поле. */
-    fun merge(target: ObjectNode, patch: JsonNode): ObjectNode {
+    /** Обновление JSON-колонки: поля patch перекрывают сохранённые; null удаляет поле. */
+    fun patch(stored: String, patch: JsonNode?): String {
+        val current = tree(stored) as ObjectNode
+        return write(patch?.let { merge(current, it) } ?: current)
+    }
+
+    private fun merge(target: ObjectNode, patch: JsonNode): ObjectNode {
         patch.properties().forEach { (key, value) ->
             val current = target.get(key)
             when {

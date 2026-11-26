@@ -1,5 +1,7 @@
 package ru.smartcredit.api.integration
 
+import ru.smartcredit.fns.RegistryXmlSchemas
+import ru.smartcredit.fns.RegistryXmlReader
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatusCode
 import org.springframework.http.client.JdkClientHttpRequestFactory
@@ -8,8 +10,7 @@ import org.springframework.web.client.ResourceAccessException
 import org.springframework.web.client.RestClient
 import ru.smartcredit.api.config.AppProperties
 import ru.smartcredit.fns.RegistryExtract
-import ru.smartcredit.fns.RegistryXml
-import ru.smartcredit.fns.Requisites
+import ru.smartcredit.fns.TaxpayerId
 import java.net.http.HttpClient
 
 /** Внешний источник недоступен или ответил ошибкой — повод для ретрая или ручного рассмотрения. */
@@ -40,7 +41,7 @@ class RegistryClient(private val http: IntegrationHttp) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     fun extract(inn: String): RegistryExtract {
-        val kind = Requisites.kindOf(inn) ?: throw SourceDataException(SOURCE, "ИНН должен содержать 10 или 12 цифр")
+        val kind = TaxpayerId.kindOf(inn) ?: throw SourceDataException(SOURCE, "ИНН должен содержать 10 или 12 цифр")
         val xml = try {
             http.client.get().uri { it.path("/egrul/v1/extract").queryParam("inn", inn).build() }
                 .retrieve()
@@ -56,12 +57,12 @@ class RegistryClient(private val http: IntegrationHttp) {
             throw SourceUnavailableException(SOURCE, "Реестр не ответил вовремя")
         }
 
-        val errors = RegistryXml.validate(xml, kind)
+        val errors = RegistryXmlSchemas.validate(xml, kind)
         if (errors.isNotEmpty()) {
             log.warn("Выписка по ИНН {} не прошла XSD ФНС: {}", inn.take(4) + "******", errors.take(3))
             throw SourceDataException(SOURCE, "Выписка не соответствует формату ФНС")
         }
-        return RegistryXml.read(xml)
+        return RegistryXmlReader.read(xml)
     }
 
     companion object {

@@ -29,10 +29,10 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends tesseract-ocr tesseract-ocr-rus
       - name: Тесты (Testcontainers использует Docker раннера)
         run: python3 ../scripts/metrics/timed.py backend-tests -- ./gradlew test --console=plain
-      - name: Метрики архитектуры и связности (без запрета сборки)
-        continue-on-error: true
+      - name: Границы модулей и граф зависимостей
         run: |
-          ./gradlew metricsSelfTest codeMetrics --console=plain
+          python3 ../scripts/test_check_architecture.py
+          ./gradlew metricsSelfTest checkArchitecture --console=plain
           cp api/build/reports/jacoco/test/jacocoTestReport.xml ../.metrics/backend-coverage.xml
       - uses: actions/upload-artifact@v4
         if: always()

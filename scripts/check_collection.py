@@ -68,10 +68,12 @@ def run(item):
     status, ctype, body = send(item)
     targets = WAIT.get(item["name"])
     started = time.time()
-    while targets and status == 200 and json.loads(body).get("status") not in targets and time.time() - started < 90:
+    while targets and status == 200 and json.loads(body).get("details", {}).get("identity", {}).get("status") not in targets and time.time() - started < 90:
         time.sleep(1)
         status, ctype, body = send(item)
     ok = 200 <= status < 300 or status in ALLOWED.get(item["name"], set())
+    if targets and ok:
+        ok = json.loads(body).get("details", {}).get("identity", {}).get("status") in targets
     if ok and "json" in ctype and body:
         data = json.loads(body)
         for event in item.get("event", []):
@@ -87,8 +89,9 @@ def run(item):
     note = ""
     if ok and "json" in ctype and body:
         data = json.loads(body)
-        if isinstance(data, dict) and "status" in data and "number" in data:
-            note = f"{data['number']} → {data['status']}"
+        if isinstance(data, dict) and "details" in data and "credit" in data:
+            identity = data["details"]["identity"]
+            note = f"{identity['number']} → {identity['status']}"
         elif isinstance(data, dict) and data.get("kind") in ("USN_DECLARATION", "INCOME_STATEMENT"):
             note = f"{data['statusTitle']}, {data.get('method')}, выручка {data.get('revenue')}"
     elif not ok:

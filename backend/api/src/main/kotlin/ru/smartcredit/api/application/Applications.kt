@@ -96,6 +96,12 @@ class ApplicationRepository(private val jdbc: JdbcClient) {
         jdbc.sql("select * from applications where company_id = :company order by created_at desc")
             .param("company", companyId).query(mapper).list()
 
+    /** Назначение специалиста; выполняется в транзакции сценария вместе с событием истории. */
+    fun assign(id: UUID, assigneeId: UUID) {
+        jdbc.sql("update applications set assignee_id = :user, updated_at = now() where id = :id")
+            .param("user", assigneeId).param("id", id).update()
+    }
+
     /** Сохранение черновика с оптимистичной блокировкой. false — версия устарела. */
     fun updateDraft(id: UUID, expectedVersion: Long, c: DraftChanges): Boolean = jdbc.sql(
         """

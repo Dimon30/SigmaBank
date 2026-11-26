@@ -6,7 +6,7 @@ import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import ru.smartcredit.api.auth.RegistrationService
-import ru.smartcredit.fns.Requisites
+import ru.smartcredit.fns.TaxpayerId
 import tools.jackson.databind.JsonNode
 
 class RegistrationTest : ApiTest() {
@@ -22,11 +22,11 @@ class RegistrationTest : ApiTest() {
         content = json
     }
 
-    private fun json(s: String): JsonNode = mapper.readTree(s)
+    private fun json(s: String): JsonNode = apiJson(s)
 
     @Test
     fun `регистрация — компания из ЕГРЮЛ, учётка, сразу вход в кабинет`() {
-        val inn = Requisites.completeInnUl("770123456")
+        val inn = TaxpayerId.completeCompany("770123456")
         mvc.get("/api/v1/auth/registration/company") { param("inn", inn) }.andExpect {
             status { isOk() }
             jsonPath("$.kind") { value("UL") }
@@ -69,7 +69,7 @@ class RegistrationTest : ApiTest() {
         assertThat(fields).contains("inn", "lastName", "firstName", "position", "phone", "email", "login", "password",
             "personalDataConsent", "authorityConfirmed")
 
-        val valid = Requisites.completeInnUl("770765432")
+        val valid = TaxpayerId.completeCompany("770765432")
         val broken = valid.dropLast(1) + ((valid.last().digitToInt() + 1) % 10)
         mvc.get("/api/v1/auth/registration/company") { param("inn", broken) }.andExpect {
             status { isBadRequest() }
@@ -79,7 +79,7 @@ class RegistrationTest : ApiTest() {
 
     @Test
     fun `занятый логин и уже подключённая демо-компания`() {
-        register(body(Requisites.completeInnUl("770222333"), "analyst", "new@example.com")).andExpect {
+        register(body(TaxpayerId.completeCompany("770222333"), "analyst", "new@example.com")).andExpect {
             status { isConflict() }
             jsonPath("$.code") { value("LOGIN_TAKEN") }
         }
@@ -91,10 +91,10 @@ class RegistrationTest : ApiTest() {
 
     @Test
     fun `мобильный номер приводится к виду +79XXXXXXXXX`() {
-        assertThat(RegistrationService.phone("8 (912) 345-67-89")).isEqualTo("+79123456789")
-        assertThat(RegistrationService.phone("+7 912 345 67 89")).isEqualTo("+79123456789")
-        assertThat(RegistrationService.phone("9123456789")).isEqualTo("+79123456789")
-        assertThat(RegistrationService.phone("+7 495 123 45 67")).isNull()
-        assertThat(RegistrationService.phone("12345")).isNull()
+        assertThat(ru.smartcredit.api.auth.RegistrationValidation.phone("8 (912) 345-67-89")).isEqualTo("+79123456789")
+        assertThat(ru.smartcredit.api.auth.RegistrationValidation.phone("+7 912 345 67 89")).isEqualTo("+79123456789")
+        assertThat(ru.smartcredit.api.auth.RegistrationValidation.phone("9123456789")).isEqualTo("+79123456789")
+        assertThat(ru.smartcredit.api.auth.RegistrationValidation.phone("+7 495 123 45 67")).isNull()
+        assertThat(ru.smartcredit.api.auth.RegistrationValidation.phone("12345")).isNull()
     }
 }

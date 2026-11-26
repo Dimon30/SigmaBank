@@ -37,7 +37,6 @@ export function DashboardPage() {
 }
 
 function Content({ d }: { d: DashboardData }) {
-  const first = d.funnel[0]?.count ?? 0;
   const maxReason = Math.max(1, ...d.reasons.map((r) => r.count));
   return (
     <div className='sc-stack'>
@@ -57,7 +56,7 @@ function Content({ d }: { d: DashboardData }) {
         <Kpi
           title='Ждут специалиста'
           value={formatNumber(d.now.waitingSpecialist)}
-          note={d.now.overdue > 0 ? `просрочено по SLA (8 ч): ${d.now.overdue}` : 'SLA 8 часов — просрочек нет'}
+          note={d.now.overdue > 0 ? `просрочено по SLA (${d.now.specialistSlaHours} ч): ${d.now.overdue}` : `SLA ${d.now.specialistSlaHours} ч — просрочек нет`}
           tone={d.now.overdue > 0 ? 'warn' : 'ok'}
         />
         <Kpi title='В конвейере сейчас' value={formatNumber(d.now.inConveyor)} note={`ждут ответа клиента — ${d.now.waitingClient}`} />
@@ -95,15 +94,15 @@ function Content({ d }: { d: DashboardData }) {
       <Card title='Воронка'>
         <ul className='sc-funnel'>
           {d.funnel.map((s) => {
-            const share = first > 0 ? s.count / first : 0;
+            const share = s.share;
             return (
               <li key={s.title} className='sc-funnel__row'>
                 <span className='sc-funnel__title'>{s.title}</span>
                 <span className='sc-funnel__bar'>
-                  <span style={{ width: `${Math.max(share * 100, s.count > 0 ? 2 : 0)}%` }} />
+                  <span style={{ width: `${Math.max((share ?? 0) * 100, s.count > 0 ? 2 : 0)}%` }} />
                 </span>
                 <span className='sc-funnel__count'>{formatNumber(s.count)}</span>
-                <span className='sc-funnel__share'>{first > 0 ? pct(share) : '—'}</span>
+                <span className='sc-funnel__share'>{pct(share)}</span>
               </li>
             );
           })}

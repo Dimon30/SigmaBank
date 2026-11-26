@@ -10,7 +10,7 @@ import { useSign } from '../api';
 export function SignCard({ app }: { app: ApplicationView }) {
   const sign = useSign(app.id);
   const [password, setPassword] = useState('');
-  if (app.status !== 'OFFER_ACCEPTED' || !app.offer) return null;
+  if (!app.offer?.presentation.canSign) return null;
   const o = app.offer;
   return (
     <Card className='sc-sign-card'>

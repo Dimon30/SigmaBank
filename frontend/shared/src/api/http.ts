@@ -1,3 +1,5 @@
+import { apiPayload } from './viewModels';
+
 /** Ошибка API в едином формате сервера: { code, message, details } */
 export class ApiError extends Error {
   constructor(
@@ -35,11 +37,11 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   const response = await fetch(`${API_BASE}${path}`, { ...init, headers });
   if (!response.ok) throw await errorOf(response);
   if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  return apiPayload((await response.json()) as T) as T;
 }
 
 /** Ошибка из ответа сервера; 413 от прокси приходит без JSON — сообщение подставляем сами. */
-async function errorOf(response: Response): Promise<ApiError> {
+async function errorOf(response: Response, fallback?: string): Promise<ApiError> {
   let body: { code?: string; message?: string } | null = null;
   try {
     body = await response.json();
@@ -47,7 +49,7 @@ async function errorOf(response: Response): Promise<ApiError> {
     body = null;
   }
   if (response.status === 413 && !body) return new ApiError(413, 'FILE_TOO_LARGE', 'Файл больше 10 МБ');
-  return new ApiError(response.status, body?.code ?? `HTTP_${response.status}`, body?.message ?? response.statusText, body);
+  return new ApiError(response.status, body?.code ?? `HTTP_${response.status}`, body?.message ?? fallback ?? response.statusText, body);
 }
 
 const authHeaders = (token: string | null): HeadersInit => (token ? { Authorization: `Bearer ${token}` } : {});
@@ -57,8 +59,10 @@ export async function uploadFile<T>(path: string, file: File, token: string | nu
   const body = new FormData();
   body.append('file', file);
   const response = await fetch(`${API_BASE}${path}`, { method: 'POST', headers: authHeaders(token), body });
-  if (!response.ok) throw await errorOf(response);
-  return (await response.json()) as T;
+  if (!response.ok) throw await errorOf(response, response.status >= 500
+    ? 'Сервис загрузки временно недоступен — попробуйте ещё раз'
+    : 'Не удалось загрузить файл — проверьте формат и попробуйте ещё раз');
+  return apiPayload((await response.json()) as T) as T;
 }
 
 /** Скачивание с авторизацией: обычная ссылка не передаст Bearer-токен, поэтому файл берём через blob. */

@@ -6,6 +6,8 @@
 из бухгалтерии; скан распознаётся OCR внутри контейнера api, выручка подтверждается, решение — по существу.
 Использование: python3 scripts/demo_scenarios.py [--api http://localhost:8080] [--only demo-coffee]
 """
+from api_views import response_view
+
 import argparse
 import json
 import sys
@@ -46,7 +48,7 @@ def raw(api, method, path, token=None, data=None, content_type="application/json
 
 def request(api, method, path, token=None, body=None, headers=None):
     data = json.dumps(body).encode() if body is not None else None
-    return json.loads(raw(api, method, path, token, data, headers=headers) or b"null")
+    return response_view(json.loads(raw(api, method, path, token, data, headers=headers) or b"null"))
 
 
 def upload(api, path, token, filename, content, content_type):

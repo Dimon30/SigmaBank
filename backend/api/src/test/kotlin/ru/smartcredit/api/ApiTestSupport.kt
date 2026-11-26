@@ -1,5 +1,6 @@
 package ru.smartcredit.api
 
+import ru.smartcredit.fns.RegistryXmlWriter
 import com.sun.net.httpserver.HttpServer
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -19,7 +20,7 @@ import ru.smartcredit.fns.EntityKind
 import ru.smartcredit.fns.PersonName
 import ru.smartcredit.fns.RegistryExtract
 import ru.smartcredit.fns.RegistryXml
-import ru.smartcredit.fns.Requisites
+import ru.smartcredit.fns.TaxpayerId
 import tools.jackson.databind.json.JsonMapper
 import java.net.InetSocketAddress
 import java.time.LocalDate
@@ -36,7 +37,7 @@ object FakeRegistry {
     private val server: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/egrul/v1/extract") { exchange ->
             val inn = exchange.requestURI.query.substringAfter("inn=")
-            val bytes = RegistryXml.write(extract(inn))
+            val bytes = RegistryXmlWriter.write(extract(inn))
             exchange.responseHeaders.add("Content-Type", "application/xml;charset=windows-1251")
             exchange.sendResponseHeaders(200, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }
@@ -95,7 +96,7 @@ object FakeRegistry {
         exchange.responseBody.use { it.write(bytes) }
     }
 
-    fun extract(inn: String): RegistryExtract = when (Requisites.kindOf(inn)) {
+    fun extract(inn: String): RegistryExtract = when (TaxpayerId.kindOf(inn)) {
         EntityKind.IP -> RegistryExtract(
             kind = EntityKind.IP, inn = inn, ogrn = "323011000002711",
             fullName = "Индивидуальный предприниматель ТЕСТОВА АННА СЕРГЕЕВНА",
@@ -121,6 +122,8 @@ abstract class ApiTest {
 
     @Autowired
     protected lateinit var mapper: JsonMapper
+
+    protected fun apiJson(body: String) = apiContractView(mapper.readTree(body), mapper)
 
     /** Вход демо-персоны, возвращает Bearer-токен. */
     protected fun tokenFor(login: String): String {

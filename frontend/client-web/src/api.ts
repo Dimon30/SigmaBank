@@ -47,6 +47,11 @@ export function useProducts() {
   return useQuery({ queryKey: ['products'], queryFn: () => unwrap(api.GET('/api/v1/products')), staleTime: Infinity });
 }
 
+export function useCreditInputOptions() {
+  const { api } = useAuth();
+  return useQuery({ queryKey: ['credit-input-options'], queryFn: () => unwrap(api.GET('/api/v1/products/input-options')), staleTime: Infinity });
+}
+
 export function useRecommendations() {
   const { api } = useAuth();
   return useMutation({
@@ -70,7 +75,7 @@ export function useApplication(id: string) {
     queryFn: () =>
       unwrap(api.GET('/api/v1/client/applications/{id}', { params: { path: { id } } })) as Promise<ApplicationView>,
     // Основной канал обновлений — SSE; опрос раз в 10 с — страховка на случай обрыва потока
-    refetchInterval: (query) => (query.state.data && IN_PROGRESS.has(query.state.data.status) ? 10_000 : false),
+    refetchInterval: (query) => (query.state.data && (IN_PROGRESS.has(query.state.data.status) || query.state.data.offer?.presentation.canAccept) ? 10_000 : false),
   });
 }
 

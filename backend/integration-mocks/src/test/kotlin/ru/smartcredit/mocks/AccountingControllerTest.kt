@@ -10,7 +10,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
-import ru.smartcredit.fns.Requisites
+import ru.smartcredit.fns.TaxpayerId
 import ru.smartcredit.fns.reports.ReportKind
 import ru.smartcredit.fns.reports.ReportText
 
@@ -59,7 +59,7 @@ class AccountingControllerTest(@Autowired private val mvc: MockMvc) {
 
     @Test
     fun `для произвольного ИНН документов нет — правдоподобный документ на чужой ИНН не формируется`() {
-        val inn = Requisites.completeInnUl("770123456")
+        val inn = TaxpayerId.completeCompany("770123456")
         mvc.get("/accounting/v1/documents") { param("inn", inn) }.andExpect {
             status { isOk() }
             jsonPath("$.length()") { value(0) }

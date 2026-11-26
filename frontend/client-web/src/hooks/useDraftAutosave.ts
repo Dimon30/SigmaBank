@@ -1,0 +1,138 @@
+import { useEffect, useRef, useState } from 'react';
+import { ApiError, type ApplicationForm, type ApplicationView, type PurposeCode } from '@smartcredit/shared';
+import { useSaveDraft, type DraftPatch } from '../api';
+
+export interface LocalDraft {
+  productCode: string | null;
+  amount: number | null;
+  termMonths: number | null;
+  purpose: PurposeCode | null;
+  purposeDescription: string;
+  form: ApplicationForm;
+  bkiConsent: boolean;
+}
+
+function draftOf(app: ApplicationView): LocalDraft {
+  return {
+    productCode: app.product?.code ?? null,
+    amount: app.amount,
+    termMonths: app.termMonths,
+    purpose: app.purpose?.code ?? null,
+    purposeDescription: app.purposeDescription ?? '',
+    form: app.form ?? {},
+    bkiConsent: app.bkiConsent,
+  };
+}
+
+/** Пути изменённых полей (form.finance.annualRevenue и т. п.) — для снятия ошибок только с них. */
+function changedFields(patch: DraftPatch): string[] {
+  const out: string[] = [];
+  const walk = (prefix: string, value: unknown) => {
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      for (const [k, v] of Object.entries(value)) walk(`${prefix}.${k}`, v);
+    } else {
+      out.push(prefix);
+    }
+  };
+  for (const [k, v] of Object.entries(patch)) {
+    if (k === 'form') walk('form', v);
+    else out.push(k);
+  }
+  return out;
+}
+
+/** Слияние частичных изменений формы для очереди автосохранения. */
+function mergeForm(a: ApplicationForm = {}, b: ApplicationForm = {}): ApplicationForm {
+  const out: Record<string, unknown> = { ...a };
+  for (const [k, v] of Object.entries(b)) {
+    const prev = out[k];
+    out[k] = v && typeof v === 'object' && prev && typeof prev === 'object' ? { ...prev, ...v } : v;
+  }
+  return out as ApplicationForm;
+}
+
+/** Локальный черновик и последовательное автосохранение с версией из последнего ответа сервера. */
+export function useDraftAutosave(app: ApplicationView, onFieldsChanged: (fields: string[]) => void) {
+  const save = useSaveDraft(app.id);
+  const [draft, setDraft] = useState<LocalDraft>(() => draftOf(app));
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const version = useRef(app.version);
+  const pending = useRef<DraftPatch>({});
+  const timer = useRef<number | undefined>(undefined);
+  const inflight = useRef<Promise<boolean> | null>(null);
+
+  /** Отправка накопленных изменений: строго по одной, включая правки во время запроса. */
+  const flush = async (): Promise<boolean> => {
+    window.clearTimeout(timer.current);
+    while (inflight.current) {
+      if (!await inflight.current) return false;
+    }
+    const patch = pending.current;
+    if (Object.keys(patch).length === 0) return true;
+    pending.current = {};
+    setSaveState('saving');
+    const run = save
+      .mutateAsync({ version: version.current, patch })
+      .then((res) => {
+        version.current = res.version;
+        setSaveState('saved');
+        setSaveError(null);
+        return true;
+      })
+      .catch((e: unknown) => {
+        pending.current = {
+          ...patch,
+          ...pending.current,
+          ...(patch.form || pending.current.form ? { form: mergeForm(patch.form, pending.current.form) } : {}),
+        };
+        setSaveState('error');
+        setSaveError(e instanceof ApiError ? e.message : 'Не удалось сохранить');
+        return false;
+      })
+      .finally(() => {
+        inflight.current = null;
+      });
+    inflight.current = run;
+    return await run && await flush();
+  };
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+
+  useEffect(() => {
+    if (app.version <= version.current || inflight.current || Object.keys(pending.current).length) return;
+    version.current = app.version;
+    setDraft(draftOf(app));
+  }, [app]);
+
+  const change = (local: Partial<LocalDraft>, patch: DraftPatch) => {
+    setDraft((d) => ({ ...d, ...local, form: local.form ? mergeForm(d.form, local.form) : d.form }));
+    pending.current = {
+      ...pending.current,
+      ...patch,
+      form: patch.form ? mergeForm(pending.current.form, patch.form) : pending.current.form,
+    };
+    if (!pending.current.form) delete pending.current.form;
+    onFieldsChanged(changedFields(patch));
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => void flush(), 700);
+  };
+
+  const setForm = (form: ApplicationForm) => change({ form }, { form });
+
+  const discardPending = () => {
+    window.clearTimeout(timer.current);
+    pending.current = {};
+  };
+
+  useEffect(() => {
+    const persist = () => { void flushRef.current(); };
+    window.addEventListener('pagehide', persist);
+    return () => {
+      window.removeEventListener('pagehide', persist);
+      persist();
+    };
+  }, []);
+
+  return { draft, saveState, saveError, change, setForm, flush, discardPending };
+}

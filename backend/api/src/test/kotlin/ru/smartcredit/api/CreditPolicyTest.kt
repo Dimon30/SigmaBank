@@ -7,7 +7,8 @@ import ru.smartcredit.api.assessment.CreditPolicy
 import ru.smartcredit.api.assessment.Grade
 import ru.smartcredit.api.assessment.Outcome
 import ru.smartcredit.api.assessment.Scorecard
-import ru.smartcredit.api.document.DocumentRevenue
+import ru.smartcredit.api.assessment.ScoreResult
+import ru.smartcredit.api.assessment.model.DocumentRevenue
 import ru.smartcredit.api.integration.BkiObligationData
 import ru.smartcredit.api.integration.BkiReportData
 import ru.smartcredit.api.integration.BkiSummaryData
@@ -63,6 +64,60 @@ class CreditPolicyTest {
 
     private fun decide(i: AssessmentInput, p: Product) =
         CreditPolicy.decide(i, p, Scorecard.score(i, LoanMath.annuityPayment(i.amount, p.baseRate, i.termMonths)))
+
+    @Test
+    fun `стоп-факторы сохраняют порядок и имеют приоритет над недоступным БКИ и документами`() {
+        val i = input(express, 5_000_000, 24, 14_000_000, 1_200_000, 38_000,
+            bki = bki(38_000, overdue = 1000, worst = 97), bkiAvailable = false)
+            .copy(companyStatus = EntityStatus.TERMINATED)
+        val result = CreditPolicy.decide(i, express, grade(Grade.E))
+        assertThat(result.outcome).isEqualTo(Outcome.REJECTED)
+        assertThat(result.reasons.map { it.code }).containsExactly("COMPANY_NOT_ACTIVE", "CURRENT_OVERDUE", "OVERDUE_90", "LOW_SCORE")
+        assertThat(result.offer).isNull()
+        assertThat(result.infoRequest).isNull()
+        assertThat(result.recommendation).isNull()
+        assertThat(result.metrics).doesNotContainKeys("requestedPayment", "debtLoad")
+    }
+
+    @Test
+    fun `недоступный БКИ останавливает рассмотрение до запроса документов и расчёта предложения`() {
+        val i = input(express, 5_000_000, 24, 14_000_000, 1_200_000, 0, bkiAvailable = false)
+        val result = CreditPolicy.decide(i, express.copy(autoDecisionLimit = rub(1_000_000)), grade(Grade.D))
+        assertThat(result.outcome).isEqualTo(Outcome.MANUAL_REVIEW)
+        assertThat(result.reasons.map { it.code }).containsExactly("SOURCE_UNAVAILABLE")
+        assertThat(result.infoRequest).isNull()
+        assertThat(result.recommendation).isNull()
+        assertThat(result.metrics).doesNotContainKeys("requestedPayment", "debtLoad")
+    }
+
+    @Test
+    fun `документы запрашиваются до оснований для ручного рассмотрения`() {
+        val i = input(express, 5_000_000, 24, 14_000_000, 1_200_000, 0)
+            .copy(taxpayer = clean().copy(massAddress = true))
+        val product = express.copy(autoDecisionLimit = rub(1_000_000))
+        val result = CreditPolicy.decide(i, product, grade(Grade.D))
+        assertThat(result.outcome).isEqualTo(Outcome.INFO_REQUESTED)
+        assertThat(result.reasons.map { it.code }).containsExactly("DOCUMENTS_REQUIRED")
+        assertThat(result.infoRequest!!.requiredDocuments).containsExactlyElementsOf(product.requiredDocuments)
+        assertThat(result.recommendation).isNull()
+        assertThat(result.metrics).doesNotContainKeys("requestedPayment", "debtLoad")
+    }
+
+    @Test
+    fun `основания ручного рассмотрения сохраняют порядок и рекомендацию рассчитанного решения`() {
+        val i = input(express, 1_500_000, 24, 9_600_000, 1_450_000, 38_000).copy(
+            documentsProvided = true, documentInnMismatch = true,
+            taxpayer = clean().copy(massAddress = true, massHead = true, unreliableInfo = true),
+        )
+        val result = CreditPolicy.decide(i, express.copy(autoDecisionLimit = rub(1_000_000)), grade(Grade.D))
+        assertThat(result.outcome).isEqualTo(Outcome.MANUAL_REVIEW)
+        assertThat(result.recommendation).isEqualTo(Outcome.APPROVED)
+        assertThat(result.offer!!.amount).isEqualByComparingTo(i.amount)
+        assertThat(result.reasons.map { it.code }).containsExactly("ABOVE_AUTO_LIMIT", "GRADE_D", "FNS_FLAGS",
+            "REVENUE_NOT_CONFIRMED", "DOCUMENT_INN_MISMATCH", "AFFORDABLE")
+    }
+
+    private fun grade(grade: Grade) = ScoreResult("test", grade.minScore, grade, emptyList(), BigDecimal.ZERO)
 
     @Test
     fun `кофейня — небольшая сумма, клиент банка, чистая история — одобрение`() {

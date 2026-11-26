@@ -21,6 +21,7 @@ sealed interface StageOutcome {
 class ConveyorWorker(
     private val tasks: TaskRepository,
     private val stages: ConveyorStages,
+    private val failureHandler: ConveyorFailureHandler,
     private val props: ConveyorProperties,
     private val metrics: RuntimeMetrics,
 ) {
@@ -70,7 +71,7 @@ class ConveyorWorker(
             log.error("Этап {} заявки {} упал (попытка {})", task.stage, task.applicationId, task.attempts, e)
             if (task.attempts >= props.maxTaskAttempts) {
                 tasks.fail(task.id, e.message)
-                runCatching { stages.escalate(task, e.message ?: e.javaClass.simpleName) }
+                runCatching { failureHandler.escalate(task, e.message ?: e.javaClass.simpleName) }
                     .onFailure { log.error("Не удалось передать заявку {} специалисту", task.applicationId, it) }
             } else {
                 val delay = props.retryBackoff.multipliedBy(task.attempts.toLong())

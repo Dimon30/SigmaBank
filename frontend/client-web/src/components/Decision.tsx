@@ -14,18 +14,27 @@ const reasonsOf = (app: ApplicationView) => app.decision?.reasons.filter((r) => 
 
 /** Предложение банка: условия, чем отличаются от запроса, почему так — и действия клиента. */
 export function OfferCard({ app }: { app: ApplicationView }) {
-  const { token } = useAuth();
-  const [showDecline, setShowDecline] = useState(false);
-  const [reason, setReason] = useState('');
-  const accept = useAcceptOffer(app.id);
-  const decline = useDeclineOffer(app.id);
   const offer = app.offer;
   if (!offer) return null;
-  const active = offer.state === 'ACTIVE' && (app.status === 'APPROVED' || app.status === 'COUNTER_OFFER');
-  const counter = app.status === 'COUNTER_OFFER' || offer.changes.some((c) => !c.startsWith('Ставка'));
+  const active = offer.presentation.canAccept;
+  const counter = offer.presentation.isCounterOffer;
 
   return (
     <Card className={`sc-offer-card ${counter ? 'sc-offer-card--counter' : ''}`}>
+      <OfferHeader app={app} offer={offer} active={active} counter={counter} />
+      {offer.presentation.expired && <Plate view='attention' title='Срок действия предложения истёк'>Принять его уже нельзя. Подберите кредит заново.</Plate>}
+      <OfferTerms offer={offer} />
+      <OfferReasons app={app} counter={counter} />
+      <OfferActions appId={app.id} canAccept={offer.presentation.canAccept} canDecline={offer.presentation.canDecline} />
+    </Card>
+  );
+}
+
+type Offer = NonNullable<ApplicationView['offer']>;
+
+function OfferHeader({ app, offer, active, counter }: { app: ApplicationView; offer: Offer; active: boolean; counter: boolean }) {
+  return (
+    <>
       <div className='sc-card__head'>
         <Typography.Title tag='h2' view='small' font='system' weight='bold'>
           {active ? (counter ? 'Банк предлагает другие условия' : 'Кредит одобрен') : 'Условия кредита'}
@@ -37,6 +46,13 @@ export function OfferCard({ app }: { app: ApplicationView }) {
           {app.decision.message}
         </Typography.Text>
       )}
+    </>
+  );
+}
+
+function OfferTerms({ offer }: { offer: Offer }) {
+  return (
+    <>
       <div className='sc-offer-terms'>
         <Fact label='Сумма'>{formatMoney(offer.amount)}</Fact>
         <Fact label='Срок'>{formatMonths(offer.termMonths)}</Fact>
@@ -54,40 +70,57 @@ export function OfferCard({ app }: { app: ApplicationView }) {
           </ul>
         </Plate>
       )}
-      {reasonsOf(app).length > 0 && (
-        <div>
-          <Typography.Text view='primary-medium' weight='medium' tag='div'>
-            Почему такое решение
-          </Typography.Text>
-          <ul className='sc-checklist'>
-            {reasonsOf(app).map((r) => (
-              <li key={r} className={counter ? 'sc-checklist__warn' : 'sc-checklist__ok'}>
-                {r}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {active && (
+    </>
+  );
+}
+
+function OfferReasons({ app, counter }: { app: ApplicationView; counter: boolean }) {
+  const reasons = reasonsOf(app);
+  if (reasons.length === 0) return null;
+  return (
+    <div>
+      <Typography.Text view='primary-medium' weight='medium' tag='div'>
+        Почему такое решение
+      </Typography.Text>
+      <ul className='sc-checklist'>
+        {reasons.map((r) => (
+          <li key={r} className={counter ? 'sc-checklist__warn' : 'sc-checklist__ok'}>
+            {r}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function OfferActions({ appId, canAccept, canDecline }: { appId: string; canAccept: boolean; canDecline: boolean }) {
+  const { token } = useAuth();
+  const [showDecline, setShowDecline] = useState(false);
+  const [reason, setReason] = useState('');
+  const accept = useAcceptOffer(appId);
+  const decline = useDeclineOffer(appId);
+  return (
+    <>
+      {(canAccept || canDecline) && (
         <div className='sc-row'>
-          <Button view='accent' loading={accept.isPending} disabled={decline.isPending} onClick={() => accept.mutate()}>
+          {canAccept && <Button view='accent' loading={accept.isPending} disabled={decline.isPending} onClick={() => accept.mutate()}>
             Принять предложение
-          </Button>
-          <Button
+          </Button>}
+          {canDecline && <Button
             view='secondary'
             loading={decline.isPending}
             disabled={accept.isPending}
             onClick={() => setShowDecline(true)}
           >
             Отказаться
-          </Button>
+          </Button>}
         </div>
       )}
-      {active && showDecline && (
+      {canDecline && showDecline && (
         <div className='sc-stack'>
           <Plate view='attention' title='Отказаться от предложения?'>Заявка будет закрыта. Причину можно не указывать.</Plate>
-          <label className='sc-muted' htmlFor={`decline-reason-${app.id}`}>Что не подошло?</label>
-          <select id={`decline-reason-${app.id}`} value={reason} onChange={(e) => setReason(e.target.value)}>
+          <label className='sc-muted' htmlFor={`decline-reason-${appId}`}>Что не подошло?</label>
+          <select id={`decline-reason-${appId}`} value={reason} onChange={(e) => setReason(e.target.value)}>
             <option value=''>Не указывать</option>
             <option value='amount'>Сумма</option>
             <option value='rate'>Ставка</option>
@@ -98,26 +131,22 @@ export function OfferCard({ app }: { app: ApplicationView }) {
           <div className='sc-row'>
             <Button view='secondary' onClick={() => setShowDecline(false)}>Вернуться</Button>
             <Button view='accent' loading={decline.isPending} onClick={() => decline.mutate(undefined, {
-              onSuccess: () => { if (reason) trackProductEvent(token, 'OFFER_DECLINE_REASON', app.id, reason); },
+              onSuccess: () => { if (reason) trackProductEvent(token, 'OFFER_DECLINE_REASON', appId, reason); },
             })}>Закрыть заявку</Button>
           </div>
         </div>
       )}
       {accept.error && <ErrorPlate error={accept.error} />}
       {decline.error && <ErrorPlate error={decline.error} />}
-    </Card>
+    </>
   );
 }
 
 /** Запрос банка: вопрос, нужные документы и ответ клиента — без звонков и писем. */
 export function InfoRequestCard({ app }: { app: ApplicationView }) {
-  const answer = useAnswerInfo(app.id);
-  const [text, setText] = useState('');
   const request = app.infoRequest;
   if (!request) return null;
-  const open = app.status === 'INFO_REQUESTED' && request.state === 'OPEN';
-  // Документы, приложенные уже после запроса, — сами по себе ответ
-  const attached = app.documents.filter((d) => Date.parse(d.uploadedAt) >= Date.parse(request.createdAt));
+  const open = request.response.open;
 
   return (
     <Card className='sc-request-card'>
@@ -138,31 +167,7 @@ export function InfoRequestCard({ app }: { app: ApplicationView }) {
         </Plate>
       )}
       {open ? (
-        <>
-          <DocumentUpload appId={app.id} />
-          <DocumentList app={app} />
-          <Textarea
-            label={attached.length > 0 ? 'Комментарий (необязательно)' : 'Ваш ответ'}
-            aria-label={attached.length > 0 ? 'Комментарий (необязательно)' : 'Ваш ответ'}
-            block
-            minRows={3}
-            maxLength={2000}
-            value={text}
-            onChange={(_, { value }) => setText(value)}
-          />
-          <div className='sc-row'>
-            <Button
-              view='accent'
-              disabled={text.trim().length < 2 && attached.length === 0}
-              loading={answer.isPending}
-              onClick={() => answer.mutate(text)}
-            >
-              {attached.length > 0 ? 'Отправить документы' : 'Отправить ответ'}
-            </Button>
-            <span className='sc-muted'>После ответа заявка снова пройдёт проверку автоматически</span>
-          </div>
-          {answer.error && <ErrorPlate error={answer.error} />}
-        </>
+        <InfoResponseForm app={app} request={request} />
       ) : (
         request.answer && (
           <Typography.Text view='primary-medium' color='secondary' tag='p'>
@@ -171,6 +176,41 @@ export function InfoRequestCard({ app }: { app: ApplicationView }) {
         )
       )}
     </Card>
+  );
+}
+
+function InfoResponseForm({ app, request }: { app: ApplicationView; request: NonNullable<ApplicationView['infoRequest']> }) {
+  const answer = useAnswerInfo(app.id);
+  const [text, setText] = useState('');
+  // Сервер определяет документы, которые могут быть ответом на этот запрос.
+  const attachedCount = request.response.attachedDocumentCount;
+
+  return (
+    <>
+      <DocumentUpload appId={app.id} />
+      <DocumentList app={app} />
+      <Textarea
+        label={attachedCount > 0 ? 'Комментарий (необязательно)' : 'Ваш ответ'}
+        aria-label={attachedCount > 0 ? 'Комментарий (необязательно)' : 'Ваш ответ'}
+        block
+        minRows={3}
+        maxLength={request.response.maxAnswerLength}
+        value={text}
+        onChange={(_, { value }) => setText(value)}
+      />
+      <div className='sc-row'>
+        <Button
+          view='accent'
+          disabled={text.trim().length < request.response.minAnswerLength && attachedCount === 0}
+          loading={answer.isPending}
+          onClick={() => answer.mutate(text)}
+        >
+          {attachedCount > 0 ? 'Отправить документы' : 'Отправить ответ'}
+        </Button>
+        <span className='sc-muted'>После ответа заявка снова пройдёт проверку автоматически</span>
+      </div>
+      {answer.error && <ErrorPlate error={answer.error} />}
+    </>
   );
 }
 

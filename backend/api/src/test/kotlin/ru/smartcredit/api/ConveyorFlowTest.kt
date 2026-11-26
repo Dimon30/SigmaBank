@@ -1,5 +1,6 @@
 package ru.smartcredit.api
 
+import ru.smartcredit.fns.reports.ReportScan
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -13,7 +14,7 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.springframework.core.io.ByteArrayResource
 import org.springframework.util.LinkedMultiValueMap
 import org.springframework.web.client.RestClient
-import ru.smartcredit.api.document.DocumentService
+import ru.smartcredit.api.document.DocumentEvidencePolicy
 import ru.smartcredit.fns.reports.ReportPdf
 import ru.smartcredit.fns.reports.UsnDeclarationForm
 import java.math.BigDecimal
@@ -60,7 +61,7 @@ class ConveyorFlowTest(@Autowired private val mapper: JsonMapper) {
         val spec = http.method(org.springframework.http.HttpMethod.valueOf(method)).uri(path)
             .header("Authorization", "Bearer $token").apply { headers.forEach { (k, v) -> header(k, v) } }
         if (body != null) spec.contentType(MediaType.APPLICATION_JSON).body(body)
-        return spec.retrieve().body(JsonNode::class.java)!!
+        return apiContractView(spec.retrieve().body(JsonNode::class.java)!!, mapper)
     }
 
     private fun prepare(token: String, amount: Long, revenue: Long): String {
@@ -129,7 +130,7 @@ class ConveyorFlowTest(@Autowired private val mapper: JsonMapper) {
     }
 
     private fun marketDeclaration(income: Long = 14_000_000, inn: String = MARKET_INN): ByteArray = ReportPdf.usnDeclaration(
-        UsnDeclarationForm(inn, "Индивидуальный предприниматель ТЕСТОВА АННА СЕРГЕЕВНА", DocumentService.latestYear(),
+        UsnDeclarationForm(inn, "Индивидуальный предприниматель ТЕСТОВА АННА СЕРГЕЕВНА", DocumentEvidencePolicy.latestYear(),
             listOf(income / 4, income / 2, income * 3 / 4, income), BigDecimal("6.0")),
         "ТЕСТОВА А. С.", "20.04.2026",
     )
@@ -162,7 +163,7 @@ class ConveyorFlowTest(@Autowired private val mapper: JsonMapper) {
         val analyst = token("analyst")
         val dossier = call(analyst, "GET", "/bank/applications/$id")
         val metrics = dossier.get("decisions").items().last().get("metrics")
-        assertThat(metrics.get("verifiedRevenueSource").asString()).isEqualTo("декларация по УСН за ${DocumentService.latestYear()} г., стр. 113")
+        assertThat(metrics.get("verifiedRevenueSource").asString()).isEqualTo("декларация по УСН за ${DocumentEvidencePolicy.latestYear()} г., стр. 113")
         assertThat(dossier.get("documents").items().single().get("usedAsEvidence").asBoolean()).isTrue()
     }
 
@@ -209,7 +210,7 @@ class ConveyorFlowTest(@Autowired private val mapper: JsonMapper) {
 
         // Скан (PNG) — через Tesseract, если он установлен в окружении
         assumeTrue(ocrInstalled(), "tesseract не установлен — распознавание скана не проверяется")
-        val scan = upload(token, id, "скан декларации.png", ReportPdf.scan(marketDeclaration(income = 9_600_000)))
+        val scan = upload(token, id, "скан декларации.png", ReportScan.scan(marketDeclaration(income = 9_600_000)))
         assertThat(scan.get("method").asString()).isEqualTo("распознавание изображения (OCR)")
         assertThat(scan.get("status").asString()).isEqualTo("RECOGNIZED")
         assertThat(scan.get("revenue").decimalValue()).isEqualByComparingTo("9600000")

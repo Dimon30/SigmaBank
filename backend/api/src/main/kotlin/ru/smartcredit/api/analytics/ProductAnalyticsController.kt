@@ -20,8 +20,15 @@ data class ProductEventRequest(val type: String, val step: String? = null)
 @RestController
 @RequestMapping("/api/v1/client/analytics")
 class ProductAnalyticsController(private val jdbc: JdbcClient) {
-    private val allowed = setOf("CREDIT_OPENED", "RECOMMENDATIONS_VIEWED", "DRAFT_OPENED", "FORM_STEP_VIEWED", "FORM_VALIDATION_FAILED", "OFFER_DECLINE_REASON")
-    private val steps = setOf("terms", "finance", "collateral", "review", "amount", "rate", "term", "no_need", "other")
+    private data class EventRule(val applicationRequired: Boolean, val steps: Set<String?> = setOf(null))
+    private val rules = mapOf(
+        "CREDIT_OPENED" to EventRule(false),
+        "RECOMMENDATIONS_VIEWED" to EventRule(false),
+        "DRAFT_OPENED" to EventRule(true),
+        "FORM_VALIDATION_FAILED" to EventRule(true),
+        "FORM_STEP_VIEWED" to EventRule(true, setOf("terms", "finance", "collateral", "review")),
+        "OFFER_DECLINE_REASON" to EventRule(true, setOf("amount", "rate", "term", "no_need", "other")),
+    )
 
     @PostMapping("/events")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -34,12 +41,8 @@ class ProductAnalyticsController(private val jdbc: JdbcClient) {
     private fun insert(jwt: Jwt, applicationId: UUID?, event: ProductEventRequest) {
         val user = CurrentUser.from(jwt)
         val companyId = user.requireCompany()
-        if (event.type !in allowed || (event.step != null && event.step !in steps) ||
-            (event.type == "FORM_STEP_VIEWED" && (applicationId == null || event.step !in setOf("terms", "finance", "collateral", "review"))) ||
-            (event.type !in setOf("FORM_STEP_VIEWED", "OFFER_DECLINE_REASON") && event.step != null) ||
-            (event.type in setOf("DRAFT_OPENED", "FORM_VALIDATION_FAILED") && applicationId == null) ||
-            (event.type in setOf("CREDIT_OPENED", "RECOMMENDATIONS_VIEWED") && applicationId != null) ||
-            (event.type == "OFFER_DECLINE_REASON" && (applicationId == null || event.step !in setOf("amount", "rate", "term", "no_need", "other")))) {
+        val rule = rules[event.type]
+        if (rule == null || rule.applicationRequired != (applicationId != null) || event.step !in rule.steps) {
             throw ApiException(HttpStatus.BAD_REQUEST, "INVALID_PRODUCT_EVENT", "Недопустимое событие")
         }
         if (applicationId != null) {

@@ -23,7 +23,7 @@ class AuthAndCompanyTest : ApiTest() {
             contentType = MediaType.APPLICATION_JSON
             content = """{"login":"demo-metal","password":"demo1234"}"""
         }.andExpect { status { isOk() } }.andReturn().response.contentAsString
-        val token = mapper.readTree(body).get("accessToken").asString()
+        val token = apiJson(body).get("accessToken").asString()
 
         mvc.get("/api/v1/auth/me") { header("Authorization", "Bearer $token") }.andExpect {
             status { isOk() }
