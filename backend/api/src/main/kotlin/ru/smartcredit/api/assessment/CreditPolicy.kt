@@ -3,7 +3,7 @@ package ru.smartcredit.api.assessment
 import ru.smartcredit.api.common.MoneyFormat
 import ru.smartcredit.api.product.LoanMath
 import ru.smartcredit.api.product.Product
-import ru.smartcredit.fns.EntityStatus
+import ru.smartcredit.api.assessment.CreditDecisionText.percent as pct
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
@@ -68,7 +68,7 @@ object CreditPolicy {
         )
 
         // 1. Стоп-факторы
-        val stops = stopReasons(i, score)
+        val stops = CreditDecisionReasons.stops(i, score)
         if (stops.isNotEmpty()) {
             return PolicyDecision(Outcome.REJECTED, stops,
                 "К сожалению, сейчас банк не может выдать кредит. Причины отказа указаны ниже.",
@@ -106,7 +106,7 @@ object CreditPolicy {
         val candidate: PolicyDecision = if (load <= MAX_DEBT_LOAD) {
             PolicyDecision(Outcome.APPROVED,
                 listOf(Reason("AFFORDABLE", "Нагрузка с новым платежом ${pct(load)} выручки при пороге ${pct(MAX_DEBT_LOAD)}",
-                    "Платёж по кредиту комфортен для бизнеса: вместе с текущими кредитами — ${pct(load)} выручки")) + strengths(score),
+                    "Платёж по кредиту комфортен для бизнеса: вместе с текущими кредитами — ${pct(load)} выручки")) + CreditDecisionReasons.strengths(score),
                 "Кредит одобрен на запрошенных условиях.",
                 OfferTerms(product.code, i.amount, i.termMonths, rate, requestedPayment), null, null, metrics)
         } else {
@@ -115,7 +115,7 @@ object CreditPolicy {
         if (candidate.outcome == Outcome.REJECTED) return candidate
 
         // 5. Основания для ручного рассмотрения: система рекомендует, решает специалист
-        val triggers = manualReviewReasons(i, product, score)
+        val triggers = CreditDecisionReasons.manualReview(i, product, score)
         if (triggers.isNotEmpty()) {
             return candidate.copy(
                 outcome = Outcome.MANUAL_REVIEW,
@@ -126,54 +126,6 @@ object CreditPolicy {
         }
         return candidate
     }
-
-    private fun stopReasons(i: AssessmentInput, score: ScoreResult): List<Reason> = buildList {
-            if (i.companyStatus != null && i.companyStatus != EntityStatus.ACTIVE) {
-                add(Reason("COMPANY_NOT_ACTIVE", "Компания не действует по данным реестра",
-                    "По данным реестра компания ликвидируется или прекратила деятельность"))
-            }
-            i.bki?.summary?.let { s ->
-                if (s.currentOverdue > BigDecimal.ZERO) {
-                    add(Reason("CURRENT_OVERDUE", "Текущая просроченная задолженность ${rub(s.currentOverdue)}",
-                        "Есть непогашенная просрочка по действующему кредиту — ${rub(s.currentOverdue)}"))
-                }
-                if (s.worstOverdueDays24m >= 90) {
-                    add(Reason("OVERDUE_90", "Просрочка ${s.worstOverdueDays24m} дней за последние 24 месяца",
-                        "За последние два года была просрочка больше 90 дней"))
-                }
-            }
-            if (score.grade == Grade.E) {
-                add(Reason("LOW_SCORE", "Грейд E (балл ${score.score})", "Оценка риска по заявке сейчас слишком высокая"))
-            }
-        }
-
-    private fun manualReviewReasons(i: AssessmentInput, product: Product, score: ScoreResult): List<Reason> = buildList {
-            if (i.amount > product.autoDecisionLimit) {
-                add(Reason("ABOVE_AUTO_LIMIT", "Сумма ${rub(i.amount)} больше лимита автоматического решения ${rub(product.autoDecisionLimit)}",
-                    "Сумма больше лимита автоматического решения — условия подтвердит специалист"))
-            }
-            if (score.grade == Grade.D) {
-                add(Reason("GRADE_D", "Грейд D (балл ${score.score}) — нужна экспертиза", "Заявке нужна экспертная оценка специалиста"))
-            }
-            i.taxpayer?.let { t ->
-                if (t.unreliableInfo || t.massAddress || t.massHead) {
-                    add(Reason("FNS_FLAGS", "Признаки риска по данным ФНС", "Специалисту нужно уточнить сведения из реестра"))
-                }
-            }
-            i.revenueDiscrepancy?.takeIf { it > BigDecimal("0.5") }?.let {
-                add(Reason("REVENUE_DISCREPANCY", "Заявленная выручка расходится с подтверждённой на ${pct(it)}",
-                    "Специалисту нужно сверить выручку"))
-            }
-            // Клиент ответил на запрос документов, но выручку подтвердить нечем: ответ проверяет человек
-            if (i.documentsProvided && i.verifiedRevenue == null) {
-                add(Reason("REVENUE_NOT_CONFIRMED", "Ответ на запрос документов не подтверждает выручку: документ не приложен или не распознан",
-                    "Специалист проверит ваш ответ на запрос документов"))
-            }
-            if (i.documentInnMismatch) {
-                add(Reason("DOCUMENT_INN_MISMATCH", "Среди документов есть выписанный на другой ИНН",
-                    "Специалисту нужно проверить приложенные документы"))
-            }
-        }
 
     private fun counterOffer(
         i: AssessmentInput, product: Product, rate: BigDecimal, monthlyRevenue: BigDecimal,
@@ -219,14 +171,11 @@ object CreditPolicy {
             best, null, null, metrics)
     }
 
-    private fun strengths(score: ScoreResult): List<Reason> =
-        score.factors.filter { it.points >= 30 }.take(2).map { Reason("STRENGTH_${it.code}", it.explanation, it.explanation) }
-
     private fun load(existing: BigDecimal, payment: BigDecimal, monthlyRevenue: BigDecimal): BigDecimal =
         if (monthlyRevenue.signum() <= 0) BigDecimal.ONE
         else existing.add(payment).divide(monthlyRevenue, 4, RoundingMode.HALF_UP)
 
-    private fun pct(x: BigDecimal) = "${x.multiply(BigDecimal(100)).setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()}%"
+
 
     fun rub(x: BigDecimal) = MoneyFormat.rub(x)
 }
