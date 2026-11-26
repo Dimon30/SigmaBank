@@ -1,7 +1,7 @@
 import { Button } from '@alfalab/core-components-button';
 import { Plate } from '@alfalab/core-components-plate';
 import { Typography } from '@alfalab/core-components-typography';
-import { Card, ErrorPlate, Fact, formatAge, formatDate, formatDateTime, formatMoney, Loading, Page } from '@smartcredit/shared';
+import { Card, ErrorPlate, Fact, formatAge, formatDate, formatDateTime, formatMoney, Loading, Page, type CompanyView } from '@smartcredit/shared';
 import { useCompany, useRefreshCompany } from '../api';
 
 export function CompanyPage() {
@@ -25,49 +25,60 @@ export function CompanyPage() {
           {c.source.message ?? `${c.source.format}. Получены ${formatDateTime(c.source.syncedAt)}.`}
         </Plate>
 
-        <Card title='Регистрация'>
-          <div className='sc-facts'>
-            <Fact label={c.kindTitle === 'Юридическое лицо' ? 'ИНН / КПП' : 'ИНН'}>{c.kpp ? `${c.inn} / ${c.kpp}` : c.inn}</Fact>
-            <Fact label={c.kind === 'UL' ? 'ОГРН' : 'ОГРНИП'}>{c.ogrn}</Fact>
-            <Fact label='Дата регистрации'>{formatDate(c.registeredAt)}</Fact>
-            <Fact label='В бизнесе'>{formatAge(c.businessAgeMonths)}</Fact>
-            <Fact label='Статус'>{c.statusTitle}</Fact>
-            <Fact label='Регион'>{[c.region, c.locality].filter(Boolean).join(', ') || '—'}</Fact>
-            <Fact label='Налоговый орган'>{c.taxAuthority}</Fact>
-            {c.authorizedCapital != null && <Fact label='Уставный капитал'>{formatMoney(c.authorizedCapital)}</Fact>}
-          </div>
-        </Card>
-
-        <div className='sc-grid sc-grid--2'>
-          <Card title='Руководство и собственники'>
-            <Fact label={c.headTitle ?? 'Руководитель'}>{c.headName}</Fact>
-            {c.founders.map((f) => (
-              <Fact key={f.name} label='Учредитель'>
-                {f.name}
-                {f.sharePercent != null ? ` — ${f.sharePercent}%` : ''}
-              </Fact>
-            ))}
-            {c.kind === 'IP' && (
-              <Typography.Text view='primary-small' color='secondary'>
-                У индивидуального предпринимателя нет учредителей — он сам ведёт бизнес.
-              </Typography.Text>
-            )}
-          </Card>
-          <Card title='Виды деятельности (ОКВЭД 2)'>
-            {c.mainActivity && (
-              <Fact label={`Основной · раздел ${c.mainActivity.section ?? '—'}`}>
-                {c.mainActivity.code} — {c.mainActivity.name}
-              </Fact>
-            )}
-            {c.extraActivities.map((a) => (
-              <Fact key={a.code} label='Дополнительный'>
-                {a.code} — {a.name}
-              </Fact>
-            ))}
-          </Card>
-        </div>
+        <CompanyRegistration c={c} />
+        <CompanyOwnership c={c} />
         {refresh.error && <ErrorPlate error={refresh.error} />}
       </div>
     </Page>
+  );
+}
+
+function CompanyRegistration({ c }: { c: CompanyView }) {
+  return (
+    <Card title='Регистрация'>
+      <div className='sc-facts'>
+        <Fact label={c.kindTitle === 'Юридическое лицо' ? 'ИНН / КПП' : 'ИНН'}>{c.kpp ? `${c.inn} / ${c.kpp}` : c.inn}</Fact>
+        <Fact label={c.kind === 'UL' ? 'ОГРН' : 'ОГРНИП'}>{c.ogrn}</Fact>
+        <Fact label='Дата регистрации'>{formatDate(c.registeredAt)}</Fact>
+        <Fact label='В бизнесе'>{formatAge(c.businessAgeMonths)}</Fact>
+        <Fact label='Статус'>{c.statusTitle}</Fact>
+        <Fact label='Регион'>{[c.region, c.locality].filter(Boolean).join(', ') || '—'}</Fact>
+        <Fact label='Налоговый орган'>{c.taxAuthority}</Fact>
+        {c.authorizedCapital != null && <Fact label='Уставный капитал'>{formatMoney(c.authorizedCapital)}</Fact>}
+      </div>
+    </Card>
+  );
+}
+
+function CompanyOwnership({ c }: { c: CompanyView }) {
+  return (
+    <div className='sc-grid sc-grid--2'>
+      <Card title='Руководство и собственники'>
+        <Fact label={c.headTitle ?? 'Руководитель'}>{c.headName}</Fact>
+        {c.founders.map((f) => (
+          <Fact key={f.name} label='Учредитель'>
+            {f.name}
+            {f.sharePercent != null ? ` — ${f.sharePercent}%` : ''}
+          </Fact>
+        ))}
+        {c.kind === 'IP' && (
+          <Typography.Text view='primary-small' color='secondary'>
+            У индивидуального предпринимателя нет учредителей — он сам ведёт бизнес.
+          </Typography.Text>
+        )}
+      </Card>
+      <Card title='Виды деятельности (ОКВЭД 2)'>
+        {c.mainActivity && (
+          <Fact label={`Основной · раздел ${c.mainActivity.section ?? '—'}`}>
+            {c.mainActivity.code} — {c.mainActivity.name}
+          </Fact>
+        )}
+        {c.extraActivities.map((a) => (
+          <Fact key={a.code} label='Дополнительный'>
+            {a.code} — {a.name}
+          </Fact>
+        ))}
+      </Card>
+    </div>
   );
 }

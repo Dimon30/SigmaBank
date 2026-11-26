@@ -143,7 +143,7 @@ export function RegisterPage() {
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
-    if (!API_AVAILABLE) return;
+                  if (!API_AVAILABLE) return;
                   void lookup();
                 }
               }}
@@ -152,32 +152,7 @@ export function RegisterPage() {
               Найти
             </Button>
           </div>
-          {company && (
-            <div className='sc-register__company'>
-              <div className='sc-row'>
-                <span className='sc-strong'>{company.name}</span>
-                <span className='sc-muted'>{company.kindTitle}</span>
-              </div>
-              <div className='sc-facts'>
-                <Fact label={company.kind === 'UL' ? 'ОГРН' : 'ОГРНИП'}>{company.ogrn}</Fact>
-                <Fact label='Зарегистрирована'>{formatDate(company.registeredAt)}</Fact>
-                <Fact label='Статус'>{company.statusTitle}</Fact>
-                {company.headName && <Fact label={company.headTitle ?? 'Руководитель'}>{company.headName}</Fact>}
-                {company.address && <Fact label='Адрес'>{company.address}</Fact>}
-                {company.mainActivity && <Fact label='Основной вид деятельности'>{company.mainActivity}</Fact>}
-              </div>
-              {company.alreadyRegistered && (
-                <Plate view='attention' title='Компания уже подключена к кабинету'>
-                  Войдите под учётной записью, созданной при подключении. <Link to='/login'>Перейти ко входу</Link>
-                </Plate>
-              )}
-              {!company.active && (
-                <Plate view='negative' title='Компания не действует'>
-                  По данным реестра компания прекратила деятельность — подключить её нельзя.
-                </Plate>
-              )}
-            </div>
-          )}
+          <RegistrationCompanyPreview company={company} />
         </section>
 
         {canSubmit && (
@@ -295,6 +270,36 @@ export function RegisterPage() {
           Уже подключены? <Link to='/login'>Войти</Link>
         </Typography.Text>
       </form>
+    </div>
+  );
+}
+
+function RegistrationCompanyPreview({ company }: { company: RegistrationCompany | null }) {
+  if (!company) return null;
+  return (
+    <div className='sc-register__company'>
+      <div className='sc-row'>
+        <span className='sc-strong'>{company.name}</span>
+        <span className='sc-muted'>{company.kindTitle}</span>
+      </div>
+      <div className='sc-facts'>
+        <Fact label={company.kind === 'UL' ? 'ОГРН' : 'ОГРНИП'}>{company.ogrn}</Fact>
+        <Fact label='Зарегистрирована'>{formatDate(company.registeredAt)}</Fact>
+        <Fact label='Статус'>{company.statusTitle}</Fact>
+        {company.headName && <Fact label={company.headTitle ?? 'Руководитель'}>{company.headName}</Fact>}
+        {company.address && <Fact label='Адрес'>{company.address}</Fact>}
+        {company.mainActivity && <Fact label='Основной вид деятельности'>{company.mainActivity}</Fact>}
+      </div>
+      {company.alreadyRegistered && (
+        <Plate view='attention' title='Компания уже подключена к кабинету'>
+          Войдите под учётной записью, созданной при подключении. <Link to='/login'>Перейти ко входу</Link>
+        </Plate>
+      )}
+      {!company.active && (
+        <Plate view='negative' title='Компания не действует'>
+          По данным реестра компания прекратила деятельность — подключить её нельзя.
+        </Plate>
+      )}
     </div>
   );
 }

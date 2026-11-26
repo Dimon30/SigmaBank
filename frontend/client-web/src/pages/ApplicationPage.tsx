@@ -231,35 +231,21 @@ function DraftWizard({ app }: { app: ApplicationView }) {
             <ErrorPlate error={submitError} title='Не удалось отправить' />
           )}
 
-          <div className='sc-row sc-wizard__nav'>
-            {step > 0 && (
-              <Button view='secondary' onClick={() => setStep(step - 1)}>
-                Назад
-              </Button>
-            )}
-            {step < STEPS.length - 1 ? (
-              <Button view='accent' loading={saveState === 'saving'} onClick={async () => { if (await flush()) setStep(step + 1); }}>
-                Далее
-              </Button>
-            ) : (
-              <Button view='accent' loading={submit.isPending || saveState === 'saving'} onClick={() => void send()}>
-                Отправить заявку
-              </Button>
-            )}
-            <span className='sc-spacer' />
-            <Button
-              view='text'
-              loading={cancel.isPending}
-              onClick={() => {
+          <DraftNavigation
+            step={step}
+            saving={saveState === 'saving'}
+            submitting={submit.isPending}
+            cancelling={cancel.isPending}
+            onPrevious={() => setStep(step - 1)}
+            onNext={async () => { if (await flush()) setStep(step + 1); }}
+            onSubmit={() => void send()}
+              onDelete={() => {
                 if (window.confirm('Удалить черновик заявки?')) cancel.mutate(undefined, { onSuccess: () => {
                   discardPending();
                   navigate('/applications');
                 } });
               }}
-            >
-              Удалить черновик
-            </Button>
-          </div>
+          />
         </div>
       </div>
     </Page>
@@ -317,5 +303,43 @@ function StatusView({ app }: { app: ApplicationView }) {
         </div>
       </div>
     </Page>
+  );
+}
+
+function DraftNavigation({ step, saving, submitting, cancelling, onPrevious, onNext, onSubmit, onDelete }: {
+  step: number;
+  saving: boolean;
+  submitting: boolean;
+  cancelling: boolean;
+  onPrevious: () => void;
+  onNext: () => Promise<void>;
+  onSubmit: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className='sc-row sc-wizard__nav'>
+      {step > 0 && (
+        <Button view='secondary' onClick={() => onPrevious()}>
+          Назад
+        </Button>
+      )}
+      {step < STEPS.length - 1 ? (
+        <Button view='accent' loading={saving} onClick={onNext}>
+          Далее
+        </Button>
+      ) : (
+        <Button view='accent' loading={submitting || saving} onClick={onSubmit}>
+          Отправить заявку
+        </Button>
+      )}
+      <span className='sc-spacer' />
+      <Button
+        view='text'
+        loading={cancelling}
+        onClick={onDelete}
+      >
+        Удалить черновик
+      </Button>
+    </div>
   );
 }

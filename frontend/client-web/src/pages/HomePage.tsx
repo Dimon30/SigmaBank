@@ -8,9 +8,8 @@ export function HomePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const company = useCompany();
-  const applications = useApplications();
   const firstName = user?.fullName.split(' ')[1] ?? '';
-  const active = (applications.data ?? []).filter((a) => !['DECLINED', 'CANCELLED'].includes(a.status)).slice(0, 3);
+
 
   return (
     <div className='sigma-home-page'>
@@ -35,45 +34,59 @@ export function HomePage() {
             </div>
           </Card>
 
-          <Card title='Мои заявки' aside={<Link to='/applications'>Все заявки</Link>}>
-            {applications.isLoading && <Loading />}
-            {applications.error && <ErrorPlate error={applications.error} />}
-            {applications.data && active.length === 0 && (
-              <Typography.Text view='primary-medium' color='secondary'>
-                Заявок пока нет. Подберите кредит — заявка сохранится как черновик, и к ней можно вернуться в любой момент.
-              </Typography.Text>
-            )}
-            {active.map((a) => (
-              <button key={a.id} className='sc-app-row' onClick={() => navigate(`/applications/${a.id}`)}>
-                <div className='sc-app-row__main'>
-                  <span className='sc-app-row__title'>
-                    {a.productName ?? 'Продукт не выбран'} · {formatMoney(a.amount)}
-                  </span>
-                  <span className='sc-muted'>
-                    {a.number} · {a.stage.nextStep ?? a.stage.description}
-                  </span>
-                </div>
-                <StatusBadge status={a.status} title={a.stage.title} />
-              </button>
-            ))}
-          </Card>
-
-          <Card title='Компания' className='sigma-home-company' aside={<Link to='/company'>Подробнее</Link>}>
-            {company.isLoading && <Loading />}
-            {company.error && <ErrorPlate error={company.error} />}
-            {company.data && (
-              <div className='sc-facts'>
-                <Fact label='ИНН'>{company.data.inn}</Fact>
-                <Fact label='В бизнесе'>{formatAge(company.data.businessAgeMonths)}</Fact>
-                <Fact label='Основной вид деятельности'>
-                  {company.data.mainActivity ? `${company.data.mainActivity.code} — ${company.data.mainActivity.name}` : '—'}
-                </Fact>
-                <Fact label='Источник'>{company.data.source.register} (по формату ФНС)</Fact>
-              </div>
-            )}
-          </Card>
+          <HomeApplications />
+          <HomeCompany company={company} />
         </div>
       </Page>
     </div>
+  );
+}
+
+function HomeApplications() {
+  const applications = useApplications();
+  const navigate = useNavigate();
+  const active = (applications.data ?? []).filter((a) => !['DECLINED', 'CANCELLED'].includes(a.status)).slice(0, 3);
+  return (
+    <Card title='Мои заявки' aside={<Link to='/applications'>Все заявки</Link>}>
+      {applications.isLoading && <Loading />}
+      {applications.error && <ErrorPlate error={applications.error} />}
+      {applications.data && active.length === 0 && (
+        <Typography.Text view='primary-medium' color='secondary'>
+          Заявок пока нет. Подберите кредит — заявка сохранится как черновик, и к ней можно вернуться в любой момент.
+        </Typography.Text>
+      )}
+      {active.map((a) => (
+        <button key={a.id} className='sc-app-row' onClick={() => navigate(`/applications/${a.id}`)}>
+          <div className='sc-app-row__main'>
+            <span className='sc-app-row__title'>
+              {a.productName ?? 'Продукт не выбран'} · {formatMoney(a.amount)}
+            </span>
+            <span className='sc-muted'>
+              {a.number} · {a.stage.nextStep ?? a.stage.description}
+            </span>
+          </div>
+          <StatusBadge status={a.status} title={a.stage.title} />
+        </button>
+      ))}
+    </Card>
+  );
+}
+
+function HomeCompany({ company }: { company: ReturnType<typeof useCompany> }) {
+  return (
+    <Card title='Компания' className='sigma-home-company' aside={<Link to='/company'>Подробнее</Link>}>
+      {company.isLoading && <Loading />}
+      {company.error && <ErrorPlate error={company.error} />}
+      {company.data && (
+        <div className='sc-facts'>
+          <Fact label='ИНН'>{company.data.inn}</Fact>
+          <Fact label='В бизнесе'>{formatAge(company.data.businessAgeMonths)}</Fact>
+          <Fact label='Основной вид деятельности'>
+            {company.data.mainActivity ? `${company.data.mainActivity.code} — ${company.data.mainActivity.name}` : '—'}
+          </Fact>
+          <Fact label='Источник'>{company.data.source.register} (по формату ФНС)</Fact>
+        </div>
+      )}
+    </Card>
   );
 }

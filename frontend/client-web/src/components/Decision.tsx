@@ -143,13 +143,9 @@ function OfferActions({ appId, active }: { appId: string; active: boolean }) {
 
 /** Запрос банка: вопрос, нужные документы и ответ клиента — без звонков и писем. */
 export function InfoRequestCard({ app }: { app: ApplicationView }) {
-  const answer = useAnswerInfo(app.id);
-  const [text, setText] = useState('');
   const request = app.infoRequest;
   if (!request) return null;
   const open = app.status === 'INFO_REQUESTED' && request.state === 'OPEN';
-  // Документы, приложенные уже после запроса, — сами по себе ответ
-  const attached = app.documents.filter((d) => Date.parse(d.uploadedAt) >= Date.parse(request.createdAt));
 
   return (
     <Card className='sc-request-card'>
@@ -170,31 +166,7 @@ export function InfoRequestCard({ app }: { app: ApplicationView }) {
         </Plate>
       )}
       {open ? (
-        <>
-          <DocumentUpload appId={app.id} />
-          <DocumentList app={app} />
-          <Textarea
-            label={attached.length > 0 ? 'Комментарий (необязательно)' : 'Ваш ответ'}
-            aria-label={attached.length > 0 ? 'Комментарий (необязательно)' : 'Ваш ответ'}
-            block
-            minRows={3}
-            maxLength={2000}
-            value={text}
-            onChange={(_, { value }) => setText(value)}
-          />
-          <div className='sc-row'>
-            <Button
-              view='accent'
-              disabled={text.trim().length < 2 && attached.length === 0}
-              loading={answer.isPending}
-              onClick={() => answer.mutate(text)}
-            >
-              {attached.length > 0 ? 'Отправить документы' : 'Отправить ответ'}
-            </Button>
-            <span className='sc-muted'>После ответа заявка снова пройдёт проверку автоматически</span>
-          </div>
-          {answer.error && <ErrorPlate error={answer.error} />}
-        </>
+        <InfoResponseForm app={app} request={request} />
       ) : (
         request.answer && (
           <Typography.Text view='primary-medium' color='secondary' tag='p'>
@@ -203,6 +175,41 @@ export function InfoRequestCard({ app }: { app: ApplicationView }) {
         )
       )}
     </Card>
+  );
+}
+
+function InfoResponseForm({ app, request }: { app: ApplicationView; request: NonNullable<ApplicationView['infoRequest']> }) {
+  const answer = useAnswerInfo(app.id);
+  const [text, setText] = useState('');
+  // Документы, приложенные уже после запроса, — сами по себе ответ
+  const attached = app.documents.filter((d) => Date.parse(d.uploadedAt) >= Date.parse(request.createdAt));
+
+  return (
+    <>
+      <DocumentUpload appId={app.id} />
+      <DocumentList app={app} />
+      <Textarea
+        label={attached.length > 0 ? 'Комментарий (необязательно)' : 'Ваш ответ'}
+        aria-label={attached.length > 0 ? 'Комментарий (необязательно)' : 'Ваш ответ'}
+        block
+        minRows={3}
+        maxLength={2000}
+        value={text}
+        onChange={(_, { value }) => setText(value)}
+      />
+      <div className='sc-row'>
+        <Button
+          view='accent'
+          disabled={text.trim().length < 2 && attached.length === 0}
+          loading={answer.isPending}
+          onClick={() => answer.mutate(text)}
+        >
+          {attached.length > 0 ? 'Отправить документы' : 'Отправить ответ'}
+        </Button>
+        <span className='sc-muted'>После ответа заявка снова пройдёт проверку автоматически</span>
+      </div>
+      {answer.error && <ErrorPlate error={answer.error} />}
+    </>
   );
 }
 

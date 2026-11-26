@@ -228,7 +228,6 @@ function ApplicationCard({ d }: { d: Dossier }) {
 
 function CompanyCard({ d }: { d: Dossier }) {
   const c = d.company;
-  const t = d.taxpayer;
   return (
     <Card title='Компания' aside={<span className='sc-muted sc-small'>{c.source.format}</span>}>
       <div className='sc-facts'>
@@ -238,19 +237,24 @@ function CompanyCard({ d }: { d: Dossier }) {
         <Fact label='ОКВЭД'>{c.mainActivity ? `${c.mainActivity.code} — ${c.mainActivity.name}` : '—'}</Fact>
         <Fact label={c.headTitle ?? 'Руководитель'}>{c.headName}</Fact>
         {c.founders.length > 0 && <Fact label='Учредители'>{c.founders.map((x) => `${x.name}${x.sharePercent ? ` (${x.sharePercent}%)` : ''}`).join(', ')}</Fact>}
-        {t && (
-          <>
-            <Fact label='Численность (ФНС)'>{t.averageHeadcount}</Fact>
-            <Fact label='Режим налогообложения'>{t.taxRegimes.join(', ')}</Fact>
-            <Fact label='Категория МСП'>{t.smbCategory ?? '—'}</Fact>
-            <Fact label='Недоимка'>{formatMoney(t.arrears)}</Fact>
-            <Fact label='Признаки риска ФНС'>
-              {[t.massAddress && 'массовый адрес', t.massHead && 'массовый руководитель', t.unreliableInfo && 'недостоверность'].filter(Boolean).join(', ') || 'нет'}
-            </Fact>
-          </>
-        )}
+        <TaxpayerFacts t={d.taxpayer} />
       </div>
     </Card>
+  );
+}
+
+function TaxpayerFacts({ t }: { t: Dossier['taxpayer'] }) {
+  if (!t) return null;
+  return (
+    <>
+      <Fact label='Численность (ФНС)'>{t.averageHeadcount}</Fact>
+      <Fact label='Режим налогообложения'>{t.taxRegimes.join(', ')}</Fact>
+      <Fact label='Категория МСП'>{t.smbCategory ?? '—'}</Fact>
+      <Fact label='Недоимка'>{formatMoney(t.arrears)}</Fact>
+      <Fact label='Признаки риска ФНС'>
+        {[t.massAddress && 'массовый адрес', t.massHead && 'массовый руководитель', t.unreliableInfo && 'недостоверность'].filter(Boolean).join(', ') || 'нет'}
+      </Fact>
+    </>
   );
 }
 
@@ -378,24 +382,39 @@ function ClientSideCard({ d }: { d: Dossier }) {
   if (!d.offer && !d.infoRequest && !d.contract) return null;
   return (
     <Card title='У клиента'>
-      {d.offer && (
-        <Fact label={`Предложение (${d.offer.state === 'ACTIVE' ? 'ждёт ответа' : d.offer.state === 'ACCEPTED' ? 'принято' : d.offer.state})`}>
-          {d.offer.productName}: {formatMoney(d.offer.amount)} на {d.offer.termMonths} мес. под {d.offer.rate}%, платёж {formatMoney(d.offer.monthlyPayment)}
-        </Fact>
-      )}
-      {d.infoRequest && (
-        <Fact label={`Запрос информации (${d.infoRequest.requestedBy}, ${d.infoRequest.state === 'OPEN' ? 'ждёт ответа' : 'отвечен'})`}>
-          {d.infoRequest.question}
-          {d.infoRequest.answer && <div className='sc-small'>Ответ клиента: {d.infoRequest.answer}</div>}
-        </Fact>
-      )}
-      {d.contract && (
-        <Fact label={`Договор ${d.contract.number}`}>
-          подписан {formatDateTime(d.contract.signedAt)} ({d.contract.signatureId})
-          {d.contract.disbursedAt && `, выдан ${formatDateTime(d.contract.disbursedAt)} на счёт ${d.contract.loanAccount}`}
-        </Fact>
-      )}
+      <ClientOffer offer={d.offer} />
+      <ClientInfoRequest request={d.infoRequest} />
+      <ClientContract contract={d.contract} />
     </Card>
+  );
+}
+
+function ClientOffer({ offer }: { offer: Dossier['offer'] }) {
+  if (!offer) return null;
+  return (
+    <Fact label={`Предложение (${offer.state === 'ACTIVE' ? 'ждёт ответа' : offer.state === 'ACCEPTED' ? 'принято' : offer.state})`}>
+      {offer.productName}: {formatMoney(offer.amount)} на {offer.termMonths} мес. под {offer.rate}%, платёж {formatMoney(offer.monthlyPayment)}
+    </Fact>
+  );
+}
+
+function ClientInfoRequest({ request }: { request: Dossier['infoRequest'] }) {
+  if (!request) return null;
+  return (
+    <Fact label={`Запрос информации (${request.requestedBy}, ${request.state === 'OPEN' ? 'ждёт ответа' : 'отвечен'})`}>
+      {request.question}
+      {request.answer && <div className='sc-small'>Ответ клиента: {request.answer}</div>}
+    </Fact>
+  );
+}
+
+function ClientContract({ contract }: { contract: Dossier['contract'] }) {
+  if (!contract) return null;
+  return (
+    <Fact label={`Договор ${contract.number}`}>
+      подписан {formatDateTime(contract.signedAt)} ({contract.signatureId})
+      {contract.disbursedAt && `, выдан ${formatDateTime(contract.disbursedAt)} на счёт ${contract.loanAccount}`}
+    </Fact>
   );
 }
 
