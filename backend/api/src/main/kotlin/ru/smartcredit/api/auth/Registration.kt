@@ -158,14 +158,28 @@ class RegistrationService(
     )
 
     private fun validate(r: RegistrationRequest): List<FieldProblem> = buildList {
+        checkIdentity(r, this)
+        checkContacts(r, this)
+        checkCredentials(r, this)
+        if (!r.personalDataConsent) add(FieldProblem("personalDataConsent", "Без согласия на обработку персональных данных подключить кабинет нельзя"))
+        if (!r.authorityConfirmed) add(FieldProblem("authorityConfirmed", "Подтвердите, что представляете компанию"))
+    }
+
+    private fun checkIdentity(r: RegistrationRequest, problems: MutableList<FieldProblem>) = with(problems) {
         innProblem(r.inn.filter(Char::isDigit))?.let { add(FieldProblem("inn", it)) }
         nameProblem(r.lastName, "фамилию")?.let { add(FieldProblem("lastName", it)) }
         nameProblem(r.firstName, "имя")?.let { add(FieldProblem("firstName", it)) }
         r.middleName?.takeIf { it.isNotBlank() }?.let { m -> nameProblem(m, "отчество")?.let { add(FieldProblem("middleName", it)) } }
         if (r.position.isBlank()) add(FieldProblem("position", "Укажите должность"))
         else if (r.position.trim().length > 100) add(FieldProblem("position", "Не длиннее 100 символов"))
+    }
+
+    private fun checkContacts(r: RegistrationRequest, problems: MutableList<FieldProblem>) = with(problems) {
         if (phone(r.phone) == null) add(FieldProblem("phone", "Мобильный номер: +7 9XX XXX-XX-XX"))
         if (!EMAIL.matches(r.email.trim()) || r.email.length > 254) add(FieldProblem("email", "Проверьте email"))
+    }
+
+    private fun checkCredentials(r: RegistrationRequest, problems: MutableList<FieldProblem>) = with(problems) {
         if (!LOGIN.matches(r.login.trim().lowercase())) {
             add(FieldProblem("login", "3–32 символа: латинские буквы, цифры, точка, дефис или подчёркивание"))
         }
@@ -176,8 +190,6 @@ class RegistrationService(
             !p.any(Char::isLetter) || !p.any(Char::isDigit) -> add(FieldProblem("password", "Нужны и буквы, и цифры"))
             p.equals(r.login.trim(), ignoreCase = true) -> add(FieldProblem("password", "Пароль не должен совпадать с логином"))
         }
-        if (!r.personalDataConsent) add(FieldProblem("personalDataConsent", "Без согласия на обработку персональных данных подключить кабинет нельзя"))
-        if (!r.authorityConfirmed) add(FieldProblem("authorityConfirmed", "Подтвердите, что представляете компанию"))
     }
 
     private fun innProblem(inn: String): String? = when {

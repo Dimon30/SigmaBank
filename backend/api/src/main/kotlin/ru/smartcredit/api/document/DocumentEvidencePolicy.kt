@@ -60,16 +60,7 @@ class DocumentEvidencePolicy {
             }
             DocumentStatus.RECOGNIZED -> Unit
         }
-        when (d.docInn) {
-            null -> add(DocumentCheck(false, "ИНН в документе не найден"))
-            companyInn -> add(DocumentCheck(true, "ИНН ${d.docInn} совпадает с ИНН компании"))
-            else -> add(DocumentCheck(false, "ИНН в документе (${d.docInn}) не совпадает с ИНН компании $companyInn"))
-        }
-        when {
-            d.docYear == null -> add(DocumentCheck(false, "Отчётный год не найден"))
-            d.docYear >= latestYear -> add(DocumentCheck(true, "Отчётный период — ${d.docYear} год"))
-            else -> add(DocumentCheck(false, "Документ за ${d.docYear} год устарел — нужен за $latestYear год"))
-        }
+        addAll(requisiteChecks(d, companyInn, latestYear))
         val revenue = revenue(d) ?: return@buildList
         add(DocumentCheck(null, "${if (d.kind == ReportKind.USN_DECLARATION) "Доходы" else "Выручка"} по документу: " +
             "${MoneyFormat.rub(revenue)} (стр. ${revenueLine(d.kind!!)})"))
@@ -81,6 +72,19 @@ class DocumentEvidencePolicy {
         val yearly = annual?.amount ?: revenue
         declared?.let { add(compare(yearly, it, "с выручкой, указанной в заявке")) }
         girbo?.let { add(compare(yearly, it, "с отчётностью в ГИР БО (стр. 2110)")) }
+    }
+
+    private fun requisiteChecks(d: StoredDocument, companyInn: String, latestYear: Int): List<DocumentCheck> = buildList {
+        when (d.docInn) {
+            null -> add(DocumentCheck(false, "ИНН в документе не найден"))
+            companyInn -> add(DocumentCheck(true, "ИНН ${d.docInn} совпадает с ИНН компании"))
+            else -> add(DocumentCheck(false, "ИНН в документе (${d.docInn}) не совпадает с ИНН компании $companyInn"))
+        }
+        when {
+            d.docYear == null -> add(DocumentCheck(false, "Отчётный год не найден"))
+            d.docYear >= latestYear -> add(DocumentCheck(true, "Отчётный период — ${d.docYear} год"))
+            else -> add(DocumentCheck(false, "Документ за ${d.docYear} год устарел — нужен за $latestYear год"))
+        }
     }
 
     fun revenue(d: StoredDocument): BigDecimal? = d.kind?.let { d.lines[revenueLine(it)] }

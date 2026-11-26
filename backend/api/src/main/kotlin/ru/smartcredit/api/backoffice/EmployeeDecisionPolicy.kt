@@ -25,12 +25,7 @@ object EmployeeDecisionPolicy {
         role: Role,
     ): OfferTerms {
         val rate = requestedRate ?: product.baseRate.add(grade?.ratePremium ?: BigDecimal.ZERO)
-        val problems = buildList {
-            if (amount < product.minAmount || amount > product.maxAmount) add("Сумма вне лимитов продукта: ${MoneyFormat.rub(product.minAmount)} — ${MoneyFormat.rub(product.maxAmount)}")
-            if (termMonths < product.minTermMonths || termMonths > product.maxTermMonths) add("Срок вне лимитов продукта: ${product.minTermMonths}–${product.maxTermMonths} мес.")
-            if (rate < product.baseRate) add("Ставка не может быть ниже базовой ставки продукта ${product.baseRate}%")
-        }
-        if (problems.isNotEmpty()) throw UnprocessableException("BAD_TERMS", problems.joinToString("; "))
+        checkTerms(product, amount, termMonths, rate)
         if (role != Role.HEAD && amount > ANALYST_LIMIT) {
             throw ApiException(HttpStatus.FORBIDDEN, "ABOVE_ANALYST_LIMIT",
                 "Сумма выше лимита аналитика ${MoneyFormat.rub(ANALYST_LIMIT)} — нужно решение руководителя")
@@ -38,4 +33,14 @@ object EmployeeDecisionPolicy {
         return OfferTerms(product.code, amount, termMonths, rate.setScale(2, RoundingMode.HALF_UP),
             LoanMath.annuityPayment(amount, rate, termMonths))
     }
+
+    private fun checkTerms(product: Product, amount: BigDecimal, termMonths: Int, rate: BigDecimal) {
+        val problems = buildList {
+            if (amount < product.minAmount || amount > product.maxAmount) add("Сумма вне лимитов продукта: ${MoneyFormat.rub(product.minAmount)} — ${MoneyFormat.rub(product.maxAmount)}")
+            if (termMonths < product.minTermMonths || termMonths > product.maxTermMonths) add("Срок вне лимитов продукта: ${product.minTermMonths}–${product.maxTermMonths} мес.")
+            if (rate < product.baseRate) add("Ставка не может быть ниже базовой ставки продукта ${product.baseRate}%")
+        }
+        if (problems.isNotEmpty()) throw UnprocessableException("BAD_TERMS", problems.joinToString("; "))
+    }
+
 }

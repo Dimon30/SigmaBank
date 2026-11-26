@@ -19,6 +19,18 @@ class ApplicationSubmissionPolicy {
         } else {
             checkTerms(product, app, problems)
         }
+        checkFinance(form, problems)
+        checkSecurity(product, form, problems)
+        if (app.bkiConsentAt == null) {
+            problems += FieldProblem("bkiConsent", "Нужно согласие на запрос в бюро кредитных историй")
+        }
+        if (!form.at("/confirmations/dataAccurate").asBoolean(false)) {
+            problems += FieldProblem("form.confirmations.dataAccurate", "Подтвердите достоверность сведений")
+        }
+        return problems
+    }
+
+    private fun checkFinance(form: JsonNode, problems: MutableList<FieldProblem>) {
         val revenue = form.at("/finance/annualRevenue")
         if (!revenue.isNumber || revenue.decimalValue() <= BigDecimal.ZERO) {
             problems += FieldProblem("form.finance.annualRevenue", "Укажите выручку за последний год")
@@ -27,6 +39,9 @@ class ApplicationSubmissionPolicy {
         if (!payments.isNumber || payments.decimalValue() < BigDecimal.ZERO) {
             problems += FieldProblem("form.finance.monthlyLoanPayments", "Укажите платежи по текущим кредитам (0, если их нет)")
         }
+    }
+
+    private fun checkSecurity(product: Product?, form: JsonNode, problems: MutableList<FieldProblem>) {
         if (product?.collateral == Collateral.REQUIRED) {
             if (form.at("/collateral/type").asString("").isBlank()) {
                 problems += FieldProblem("form.collateral.type", "Выберите, что будет в залоге")
@@ -39,13 +54,6 @@ class ApplicationSubmissionPolicy {
         if (product?.guaranteeRequired == true && !form.at("/guarantee/ownerGuarantee").asBoolean(false)) {
             problems += FieldProblem("form.guarantee.ownerGuarantee", "Для этого продукта нужно поручительство собственника")
         }
-        if (app.bkiConsentAt == null) {
-            problems += FieldProblem("bkiConsent", "Нужно согласие на запрос в бюро кредитных историй")
-        }
-        if (!form.at("/confirmations/dataAccurate").asBoolean(false)) {
-            problems += FieldProblem("form.confirmations.dataAccurate", "Подтвердите достоверность сведений")
-        }
-        return problems
     }
 
     private fun checkTerms(product: Product, app: Application, problems: MutableList<FieldProblem>) {
