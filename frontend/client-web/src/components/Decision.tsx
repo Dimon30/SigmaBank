@@ -22,7 +22,7 @@ export function OfferCard({ app }: { app: ApplicationView }) {
   return (
     <Card className={`sc-offer-card ${counter ? 'sc-offer-card--counter' : ''}`}>
       <OfferHeader app={app} offer={offer} active={active} counter={counter} />
-      {offer.presentation.expired && <Plate view='attention' title='Срок действия предложения истёк'>Принять его уже нельзя. Подберите кредит заново или закройте заявку.</Plate>}
+      {offer.presentation.expired && <Plate view='attention' title='Срок действия предложения истёк'>Принять его уже нельзя. Подберите кредит заново.</Plate>}
       <OfferTerms offer={offer} />
       <OfferReasons app={app} counter={counter} />
       <OfferActions appId={app.id} canAccept={offer.presentation.canAccept} canDecline={offer.presentation.canDecline} />

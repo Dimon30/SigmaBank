@@ -19,17 +19,20 @@ for (const reason of ['', 'rate']) {
       id: 1, productCode: 'INVESTMENT', productName: 'Инвестиционный кредит', amount: 20_000_000,
       termMonths: 60, rate: 20, monthlyPayment: 530_000, totalPayment: 31_800_000, overpayment: 11_800_000,
       state: 'ACTIVE', expiresAt: '2030-01-01T00:00:00Z', changes: [],
+      presentation: { isCounterOffer: false, canAccept: true, canDecline: true, canSign: false, expired: false },
     };
     const app = { ...draft, status: 'APPROVED', statusTitle: 'Одобрена', canEdit: false, canCancel: false, offer,
       decision: { outcome: 'APPROVED', message: 'Кредит одобрен', reasons: ['Кредит одобрен'], decidedAt: draft.createdAt } };
     const path = `/api/v1/client/applications/${draft.id}`;
-    await page.route(url => url.pathname === path, route => route.fulfill({ json: app }));
+    let current = app;
+    await page.route(url => url.pathname === path, route => route.fulfill({ json: current }));
     let attempts = 0;
     await page.route(url => url.pathname === `${path}/offer/decline`, route => {
       attempts++;
       if (attempts === 1) return route.fulfill({ status: 503, json: { message: 'Повторите отказ позже' } });
-      return route.fulfill({ json: { ...app, status: 'DECLINED', statusTitle: 'Клиент отказался от предложения',
-        offer: { ...offer, state: 'DECLINED' } } });
+      current = { ...app, status: 'DECLINED', statusTitle: 'Клиент отказался от предложения',
+        offer: { ...offer, state: 'DECLINED', presentation: { ...offer.presentation, canAccept: false, canDecline: false } } };
+      return route.fulfill({ json: current });
     });
     const reasons: unknown[] = [];
     await page.route(url => url.pathname === `/api/v1/client/analytics/applications/${draft.id}/events`, route => {
