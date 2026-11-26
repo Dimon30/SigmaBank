@@ -14,6 +14,7 @@ import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.assessment.AssessmentRepository
 import ru.smartcredit.api.assessment.InfoRequestDraft
 import ru.smartcredit.api.company.CompanyRepository
+import ru.smartcredit.api.document.query.DocumentQueryService
 import ru.smartcredit.api.integration.SourceCode
 import ru.smartcredit.api.integration.StatementsData
 import ru.smartcredit.fns.reports.ReportKind

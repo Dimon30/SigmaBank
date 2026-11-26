@@ -5,7 +5,7 @@ import ru.smartcredit.api.application.Transitions
 import ru.smartcredit.api.assessment.AssessmentRepository
 import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.common.ConflictException
-import ru.smartcredit.api.document.DocumentQueryService
+import ru.smartcredit.api.document.query.DocumentQueryService
 import org.springframework.stereotype.Component
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.ApplicationAccess

@@ -1,4 +1,4 @@
-package ru.smartcredit.api.document
+package ru.smartcredit.api.document.web
 
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -24,6 +24,14 @@ import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.common.NotFoundException
 import ru.smartcredit.api.company.CompanyRepository
 import ru.smartcredit.api.config.AppProperties
+import ru.smartcredit.api.document.AccountingClient
+import ru.smartcredit.api.document.DemoDocument
+import ru.smartcredit.api.document.DocumentEvidencePolicy
+import ru.smartcredit.api.document.DocumentFile
+import ru.smartcredit.api.document.DocumentView
+import ru.smartcredit.api.document.FileType
+import ru.smartcredit.api.document.query.DocumentQueryService
+import ru.smartcredit.api.document.usecase.DocumentService
 import java.nio.charset.StandardCharsets
 import java.util.UUID
 

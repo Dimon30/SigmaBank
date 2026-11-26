@@ -1,6 +1,6 @@
 import unittest
 
-from check_architecture import API, BANK, CORE, violations
+from check_architecture import API, BANK, CORE, DOCUMENT, violations
 
 
 def report(*edges, cycles=()):
@@ -69,6 +69,34 @@ class ArchitectureRulesTest(unittest.TestCase):
         data = report()
         data['details']['violations'] = [{'from': 'fns-common:x', 'to': CORE, 'rule': 'backend-module-boundaries'}]
         self.assertTrue(violations(data))
+
+    def test_documents_can_be_read_without_access_to_upload_commands(self):
+        self.assertEqual([], violations(report(
+            (DOCUMENT + '.web', DOCUMENT + '.usecase'),
+            (DOCUMENT + '.web', DOCUMENT + '.query'),
+            (DOCUMENT + '.usecase', DOCUMENT + '.query'),
+            (DOCUMENT + '.query', DOCUMENT),
+            (DOCUMENT + '.usecase', DOCUMENT),
+            (CORE + '.query', DOCUMENT + '.query'),
+            (CORE + '.usecase', DOCUMENT + '.query'),
+            (BANK + '.query', DOCUMENT + '.query'),
+            (API + 'conveyor', DOCUMENT + '.query'),
+        )))
+
+    def test_document_layers_reject_reverse_dependencies(self):
+        for edge in [
+            (DOCUMENT, DOCUMENT + '.query'),
+            (DOCUMENT, DOCUMENT + '.usecase'),
+            (DOCUMENT + '.query', DOCUMENT + '.usecase'),
+            (DOCUMENT + '.query', API + 'conveyor'),
+            (CORE + '.query', DOCUMENT + '.usecase'),
+            (CORE + '.usecase', DOCUMENT + '.usecase'),
+            (BANK + '.query', DOCUMENT + '.usecase'),
+            (API + 'conveyor', DOCUMENT + '.usecase'),
+            (DOCUMENT + '.usecase', DOCUMENT + '.web'),
+        ]:
+            with self.subTest(edge=edge):
+                self.assertTrue(violations(report(edge)))
 
 
 if __name__ == '__main__':

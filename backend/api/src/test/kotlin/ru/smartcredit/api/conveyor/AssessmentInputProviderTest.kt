@@ -19,7 +19,7 @@ import ru.smartcredit.api.company.Company
 import ru.smartcredit.api.company.CompanyRepository
 import ru.smartcredit.api.document.DocumentEvidence
 import ru.smartcredit.api.assessment.model.DocumentRevenue
-import ru.smartcredit.api.document.DocumentQueryService
+import ru.smartcredit.api.document.query.DocumentQueryService
 import ru.smartcredit.api.integration.BkiReportData
 import ru.smartcredit.api.integration.BkiSummaryData
 import ru.smartcredit.api.integration.SourceCode

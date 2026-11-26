@@ -8,7 +8,7 @@ import ru.smartcredit.api.backoffice.Dossier
 import ru.smartcredit.api.backoffice.DossierActionPolicy
 import ru.smartcredit.api.common.NotFoundException
 import ru.smartcredit.api.company.CompanyService
-import ru.smartcredit.api.document.DocumentQueryService
+import ru.smartcredit.api.document.query.DocumentQueryService
 import java.util.UUID
 
 /** Собирает досье из независимых проекций; вызывающая команда сохраняет свою транзакцию. */

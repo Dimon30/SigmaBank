@@ -10,7 +10,7 @@ import ru.smartcredit.api.application.Transitions
 import org.springframework.stereotype.Service
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.common.Jsonb
-import ru.smartcredit.api.document.DocumentQueryService
+import ru.smartcredit.api.document.query.DocumentQueryService
 import java.util.UUID
 
 /** Представления заявки для клиента; может вызываться внутри транзакции команды. */

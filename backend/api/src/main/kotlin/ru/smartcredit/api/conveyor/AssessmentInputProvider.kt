@@ -7,7 +7,7 @@ import ru.smartcredit.api.assessment.AssessmentRepository
 import ru.smartcredit.api.assessment.query.AssessmentSourceQueryService
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.company.CompanyRepository
-import ru.smartcredit.api.document.DocumentQueryService
+import ru.smartcredit.api.document.query.DocumentQueryService
 import ru.smartcredit.api.product.ProductRepository
 import ru.smartcredit.fns.Okved
 import java.math.BigDecimal

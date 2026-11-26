@@ -10,6 +10,8 @@ CORE = API + 'application'
 LAYERS = {CORE + suffix for suffix in ('.query', '.usecase', '.web')}
 BANK = API + 'backoffice'
 BANK_LAYERS = {BANK + suffix for suffix in ('.query', '.usecase', '.web')}
+DOCUMENT = API + 'document'
+DOCUMENT_LAYERS = {DOCUMENT + suffix for suffix in ('.query', '.usecase', '.web')}
 BUSINESS = {API + name for name in ('assessment', 'contract', 'conveyor', 'document')}
 
 
@@ -28,12 +30,18 @@ def violations(report):
             reason = 'другой модуль зависит от клиентских команд'
         elif target == BANK + '.usecase' and source != BANK + '.web':
             reason = 'другой модуль зависит от команд рабочего места банка'
+        elif target == DOCUMENT + '.usecase' and source != DOCUMENT + '.web':
+            reason = 'другой модуль зависит от команд загрузки и удаления документов'
         elif source == BANK and target in BANK_LAYERS:
             reason = 'модели и правила рабочего места зависят от прикладных слоёв'
+        elif source == DOCUMENT and target in DOCUMENT_LAYERS:
+            reason = 'модели и правила документов зависят от прикладных слоёв'
         elif source == CORE + '.query' and (target in {CORE + '.usecase', API + 'conveyor', BANK} or target.startswith(BANK + '.')):
             reason = 'чтение заявки зависит от команд или конвейера'
         elif source == BANK + '.query' and target in {CORE + '.usecase', BANK + '.usecase', API + 'conveyor'}:
             reason = 'чтение рабочего места зависит от команд или конвейера'
+        elif source == DOCUMENT + '.query' and target == API + 'conveyor':
+            reason = 'чтение документов зависит от конвейера'
         elif any(source == module or source.startswith(module + '.') for module in BUSINESS) and target in (LAYERS | BANK_LAYERS):
             reason = 'бизнес-модуль зависит от прикладного слоя заявки или рабочего места банка'
         elif source.startswith(API + 'assessment') and target.startswith(API + 'document'):
