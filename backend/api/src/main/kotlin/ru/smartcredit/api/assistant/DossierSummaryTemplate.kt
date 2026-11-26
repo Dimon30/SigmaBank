@@ -55,7 +55,6 @@ internal object DossierSummaryTemplate {
         }.take(3)
     }
 
-
     private val REVIEW_CODES = setOf("ABOVE_AUTO_LIMIT", "GRADE_D", "FNS_FLAGS", "REVENUE_DISCREPANCY", "REVENUE_NOT_CONFIRMED",
         "DOCUMENT_INN_MISMATCH", "SOURCE_UNAVAILABLE", "TECHNICAL", "DEBT_LOAD", "CURRENT_OVERDUE", "OVERDUE_90", "LOW_SCORE")
     private val OUTCOMES = mapOf("APPROVED" to "одобрить", "COUNTER_OFFER" to "одобрить на других условиях", "REJECTED" to "отказать")

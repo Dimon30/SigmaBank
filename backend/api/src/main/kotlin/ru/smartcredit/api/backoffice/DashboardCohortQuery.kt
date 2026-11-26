@@ -3,7 +3,6 @@ package ru.smartcredit.api.backoffice
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.OffsetDateTime
 
 internal data class DashboardDecisions(

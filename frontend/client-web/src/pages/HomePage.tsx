@@ -10,7 +10,6 @@ export function HomePage() {
   const company = useCompany();
   const firstName = user?.fullName.split(' ')[1] ?? '';
 
-
   return (
     <div className='sigma-home-page'>
       <Page title={`Здравствуйте${firstName ? `, ${firstName}` : ''}!`} subtitle={company.data?.displayName}>

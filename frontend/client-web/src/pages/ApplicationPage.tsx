@@ -239,12 +239,12 @@ function DraftWizard({ app }: { app: ApplicationView }) {
             onPrevious={() => setStep(step - 1)}
             onNext={async () => { if (await flush()) setStep(step + 1); }}
             onSubmit={() => void send()}
-              onDelete={() => {
-                if (window.confirm('Удалить черновик заявки?')) cancel.mutate(undefined, { onSuccess: () => {
-                  discardPending();
-                  navigate('/applications');
-                } });
-              }}
+            onDelete={() => {
+              if (window.confirm('Удалить черновик заявки?')) cancel.mutate(undefined, { onSuccess: () => {
+                discardPending();
+                navigate('/applications');
+              } });
+            }}
           />
         </div>
       </div>
@@ -319,7 +319,7 @@ function DraftNavigation({ step, saving, submitting, cancelling, onPrevious, onN
   return (
     <div className='sc-row sc-wizard__nav'>
       {step > 0 && (
-        <Button view='secondary' onClick={() => onPrevious()}>
+        <Button view='secondary' onClick={onPrevious}>
           Назад
         </Button>
       )}
