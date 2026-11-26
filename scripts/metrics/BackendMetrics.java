@@ -29,6 +29,7 @@ class BackendMetrics {
     static final List<Map<String,Object>> measurements = new ArrayList<>();
     static final Map<String,Integer> sourceWmc = new TreeMap<>();
     static final Map<String,Set<String>> sourceMethods = new TreeMap<>();
+    static final Map<String,Set<String>> objectFields = new TreeMap<>();
     static final Map<String,Object> locations = new TreeMap<>();
     static int[] sourceComplexity(PsiElement node, PsiElement root, int depth) {
         if (node != root && node instanceof KtNamedFunction) return new int[]{0,0};
@@ -75,6 +76,13 @@ class BackendMetrics {
                                 sourceMethods.computeIfAbsent(owner.getFqName().asString(),k->new TreeSet<>()).add(fn.getName());
                             }
                         }
+                        for(KtProperty property:PsiTreeUtil.collectElementsOfType(file,KtProperty.class)) {
+                            var owner=PsiTreeUtil.getParentOfType(property,KtClassOrObject.class);
+                            if(owner instanceof KtObjectDeclaration object && !object.isCompanion()
+                                && owner.getFqName()!=null && property.getParent() instanceof KtClassBody
+                                && !property.hasModifier(KtTokens.CONST_KEYWORD))
+                                objectFields.computeIfAbsent(owner.getFqName().asString(),k->new TreeSet<>()).add(property.getName());
+                        }
                     }
                 }
             }
@@ -116,6 +124,9 @@ class BackendMetrics {
                     public void visitFieldInsn(int op, String owner, String field, String d) {
                         c.deps.add(owner); type(c, Type.getType(d));
                         if (owner.equals(c.name) && (op == Opcodes.GETFIELD || op == Opcodes.PUTFIELD)) m.fields.add(field);
+                        if (owner.equals(c.name) && op == Opcodes.GETSTATIC
+                            && objectFields.getOrDefault(c.name.replace('/','.'),Set.of()).contains(field.replaceFirst("\\$delegate$","")))
+                            m.fields.add(field);
                     }
                     public void visitMethodInsn(int op, String owner, String n, String d, boolean itf) {
                         c.deps.add(owner); type(c, Type.getMethodType(d));
@@ -323,6 +334,32 @@ class BackendMetrics {
         lambda.methods.remove("independent()V");
         if(lcom(lambda)!=1) throw new AssertionError("Two functions sharing state through a lambda must have LCOM4=1");
         if(declared(lambda,"values") || declared(lambda,"getEntries")) throw new AssertionError("Enum support is not source behavior");
+        String objectName="example/Singleton";
+        sourceMethods.put(objectName.replace('/','.'),Set.of("first","second","independent"));
+        objectFields.put(objectName.replace('/','.'),Set.of("state"));
+        ClassWriter objectWriter=new ClassWriter(0);
+        objectWriter.visit(Opcodes.V21,Opcodes.ACC_PUBLIC,objectName,null,"java/lang/Object",null);
+        objectWriter.visitField(Opcodes.ACC_PRIVATE|Opcodes.ACC_STATIC,"state","I",null,null).visitEnd();
+        objectWriter.visitField(Opcodes.ACC_PUBLIC|Opcodes.ACC_STATIC|Opcodes.ACC_FINAL,"VERSION","I",null,1).visitEnd();
+        for(String name:List.of("first","second","independent")) {
+            var method=objectWriter.visitMethod(Opcodes.ACC_PUBLIC,name,"()V",null,null);
+            method.visitCode();
+            if(!name.equals("independent")) {
+                method.visitFieldInsn(Opcodes.GETSTATIC,objectName,"state","I");method.visitInsn(Opcodes.POP);
+            }
+            method.visitFieldInsn(Opcodes.GETSTATIC,objectName,"VERSION","I");method.visitInsn(Opcodes.POP);
+            method.visitInsn(Opcodes.RETURN);method.visitMaxs(1,1);method.visitEnd();
+        }
+        objectWriter.visitEnd();
+        Path objectFile=Files.createTempFile("sigma-object-fixture-",".class");
+        try {
+            Files.write(objectFile,objectWriter.toByteArray());read(objectFile,"fixture");
+            Cls object=classes.remove(objectName);
+            if(lcom(object)!=2 || object.methods.get("independent()V").fields.contains("VERSION"))
+                throw new AssertionError("Singleton state must connect methods; a constant must not connect independent behavior");
+        } finally {
+            Files.deleteIfExists(objectFile);sourceMethods.remove(objectName.replace('/','.'));objectFields.remove(objectName.replace('/','.'));
+        }
         Method helper=new Method("helper()V"); helper.fields.add("a"); helper.calls.add(c.name+"#helper()V");
         c.bodies.put(helper.name,helper);a.calls.add(c.name+"#helper()V");
         if(!effective(c,a).fields.contains("a")) throw new AssertionError("Recursive helpers must terminate and retain fields");

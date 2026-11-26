@@ -131,7 +131,7 @@ def package_code(upload=True):
         config.update((ROOT / file).read_bytes())
     data = envelope('code', measurements, {'analyzer': config.hexdigest(), 'scope': 'all'},
                     {**details, 'missing': missing}, 'partial' if missing else 'ok')
-    data['methodology'] = 'sigma-code-v2'
+    data['methodology'] = 'sigma-code-v3'
     persist(data, 'code-run.json', upload)
     stages = [json.loads(p.read_text()) for p in sorted((OUT/'timings').glob('*.json'))]
     if stages:
