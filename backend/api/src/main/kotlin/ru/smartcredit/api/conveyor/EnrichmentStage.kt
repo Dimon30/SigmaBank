@@ -2,6 +2,8 @@ package ru.smartcredit.api.conveyor
 
 import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionTemplate
+import ru.smartcredit.api.application.Application
+import ru.smartcredit.api.assessment.StoredSourceResult
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.application.ApplicationTransitions
@@ -18,6 +20,7 @@ import ru.smartcredit.api.integration.SourceResult
 import ru.smartcredit.api.integration.SourceUnavailableException
 import ru.smartcredit.api.observability.RuntimeMetrics
 import ru.smartcredit.fns.EntityKind
+import java.time.OffsetDateTime
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -41,7 +44,7 @@ class EnrichmentStage(
         if (app.status != ApplicationStatus.ENRICHMENT) return StageOutcome.Done
         val company = companies.findById(app.companyId)!!
         val cached = assessments.sources(app.id).associateBy { it.source }
-        val consent = app.bkiConsentAt?.atZoneSameInstant(ZoneId.systemDefault())?.toLocalDate() ?: LocalDate.now()
+        val consent = consentDate(app.bkiConsentAt)
 
         fun fetch(source: SourceCode, call: () -> SourceResult<Any>) {
             if (cached[source]?.status in setOf("OK", "NOT_FOUND")) return
@@ -81,17 +84,7 @@ class EnrichmentStage(
         fetch(SourceCode.ABS) { sources.turnover(company.inn) }
 
         val stored = assessments.sources(app.id)
-        val unavailable = stored.filter { it.status == "UNAVAILABLE" }
-        if (unavailable.isNotEmpty() && task.attempts < props.sourceAttempts) {
-            val delay = props.retryBackoff.multipliedBy(task.attempts.toLong())
-            inTx {
-                events.append(app, EventTypes.SOURCE_RETRY, ActorType.SYSTEM, null, null, payload = mapOf(
-                    "sources" to unavailable.map { it.source.title },
-                    "attempt" to task.attempts, "maxAttempts" to props.sourceAttempts, "nextInSeconds" to delay.toSeconds(),
-                ))
-            }
-            return StageOutcome.RetryLater("Недоступны: ${unavailable.joinToString { it.source.name }}", delay)
-        }
+        retryUnavailable(task, app, stored)?.let { return it }
 
         return inTx {
             val fresh = load(task)
@@ -104,6 +97,25 @@ class EnrichmentStage(
             StageOutcome.Done
         }
     }
+
+    /** Решение о повторе и запись его параметров должны оставаться согласованными. */
+    private fun retryUnavailable(task: ConveyorTask, app: Application, stored: List<StoredSourceResult>): StageOutcome? {
+        val unavailable = stored.filter { it.status == "UNAVAILABLE" }
+        if (unavailable.isNotEmpty() && task.attempts < props.sourceAttempts) {
+            val delay = props.retryBackoff.multipliedBy(task.attempts.toLong())
+            inTx {
+                events.append(app, EventTypes.SOURCE_RETRY, ActorType.SYSTEM, null, null, payload = mapOf(
+                    "sources" to unavailable.map { it.source.title },
+                    "attempt" to task.attempts, "maxAttempts" to props.sourceAttempts, "nextInSeconds" to delay.toSeconds(),
+                ))
+            }
+            return StageOutcome.RetryLater("Недоступны: ${unavailable.joinToString { it.source.name }}", delay)
+        }
+        return null
+    }
+
+    private fun consentDate(at: OffsetDateTime?): LocalDate =
+        at?.atZoneSameInstant(ZoneId.systemDefault())?.toLocalDate() ?: LocalDate.now()
 
     private fun load(task: ConveyorTask) = applications.findById(task.applicationId)
         ?: throw IllegalStateException("Заявка ${task.applicationId} не найдена")

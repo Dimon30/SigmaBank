@@ -61,20 +61,11 @@ object Okved {
     /** Раздел по коду: известный код — из справочника, иначе по первым двум цифрам (класс). */
     fun sectionOf(code: String): Char? = BY_CODE[code]?.section ?: sectionByClass(code.take(2).toIntOrNull())
 
-    private fun sectionByClass(cls: Int?): Char? = when (cls) {
-        null -> null
-        in 1..3 -> 'A'
-        in 10..33 -> 'C'
-        in 41..43 -> 'F'
-        in 45..47 -> 'G'
-        in 49..53 -> 'H'
-        in 55..56 -> 'I'
-        in 58..63 -> 'J'
-        68 -> 'L'
-        in 69..75 -> 'M'
-        85 -> 'P'
-        in 86..88 -> 'Q'
-        in 94..96 -> 'S'
-        else -> null
-    }
+    private val SECTIONS_BY_CLASS = listOf(
+        1..3 to 'A', 10..33 to 'C', 41..43 to 'F', 45..47 to 'G',
+        49..53 to 'H', 55..56 to 'I', 58..63 to 'J', 68..68 to 'L',
+        69..75 to 'M', 85..85 to 'P', 86..88 to 'Q', 94..96 to 'S',
+    ).flatMap { (classes, section) -> classes.map { it to section } }.toMap()
+
+    private fun sectionByClass(cls: Int?): Char? = cls?.let(SECTIONS_BY_CLASS::get)
 }

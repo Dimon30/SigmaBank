@@ -17,12 +17,7 @@ class BrowserMetrics(private val registry: MeterRegistry) {
     @PostMapping("/api/v1/telemetry/vitals")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun record(@RequestBody value: VitalRequest) {
-        if (value.app !in setOf("client-web", "bank-web") ||
-            value.screen !in setOf("login", "applications", "products", "home") ||
-            value.name !in setOf("LCP", "INP", "CLS", "ERROR") ||
-            !value.value.isFinite() || value.value < 0 || value.value > 3_600_000) {
-            throw ApiException(HttpStatus.BAD_REQUEST, "INVALID_VITAL", "Некорректные параметры измерения")
-        }
+        validate(value)
         // Ограниченный общий бюджет приёма, без хранения IP пользователей.
         val now = System.currentTimeMillis() / 60_000
         if (minute.getAndSet(now) != now) count.set(0)
@@ -32,4 +27,14 @@ class BrowserMetrics(private val registry: MeterRegistry) {
             .publishPercentileHistogram().maximumExpectedValue(if (value.name == "CLS") 10.0 else 60_000.0)
             .register(registry).record(value.value)
     }
+
+    private fun validate(value: VitalRequest) {
+        if (value.app !in setOf("client-web", "bank-web") ||
+            value.screen !in setOf("login", "applications", "products", "home") ||
+            value.name !in setOf("LCP", "INP", "CLS", "ERROR") ||
+            !value.value.isFinite() || value.value < 0 || value.value > 3_600_000) {
+            throw ApiException(HttpStatus.BAD_REQUEST, "INVALID_VITAL", "Некорректные параметры измерения")
+        }
+    }
+
 }
