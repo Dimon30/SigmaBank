@@ -56,6 +56,8 @@ class ArchitectureRulesTest(unittest.TestCase):
             (CORE + '.query', BANK + '.usecase'),
             (API + 'assistant', BANK + '.usecase'),
             (API + 'document', BANK + '.query'),
+            (API + 'document.model', CORE + '.query'),
+            (API + 'assessment.query', BANK + '.query'),
             (API + 'assessment', BANK + '.usecase'),
             (API + 'contract', BANK + '.web'),
         ]
