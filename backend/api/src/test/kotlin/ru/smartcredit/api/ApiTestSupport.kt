@@ -19,7 +19,7 @@ import ru.smartcredit.fns.EntityKind
 import ru.smartcredit.fns.PersonName
 import ru.smartcredit.fns.RegistryExtract
 import ru.smartcredit.fns.RegistryXml
-import ru.smartcredit.fns.Requisites
+import ru.smartcredit.fns.TaxpayerId
 import tools.jackson.databind.json.JsonMapper
 import java.net.InetSocketAddress
 import java.time.LocalDate
@@ -95,7 +95,7 @@ object FakeRegistry {
         exchange.responseBody.use { it.write(bytes) }
     }
 
-    fun extract(inn: String): RegistryExtract = when (Requisites.kindOf(inn)) {
+    fun extract(inn: String): RegistryExtract = when (TaxpayerId.kindOf(inn)) {
         EntityKind.IP -> RegistryExtract(
             kind = EntityKind.IP, inn = inn, ogrn = "323011000002711",
             fullName = "Индивидуальный предприниматель ТЕСТОВА АННА СЕРГЕЕВНА",

@@ -1,6 +1,6 @@
 package ru.smartcredit.fns.reports
 
-import ru.smartcredit.fns.Requisites
+import ru.smartcredit.fns.TaxpayerId
 import java.math.BigDecimal
 
 /**
@@ -63,10 +63,10 @@ object ReportText {
             val digits = text.substring(m.range.last + 1).trimStart(' ', ':', '№', '.')
                 .takeWhile { it.isDigit() || it == ' ' }.replace(" ", "")
             listOf(12, 10).forEach { len ->
-                if (digits.length >= len && Requisites.isValidInn(digits.take(len))) return digits.take(len)
+                if (digits.length >= len && TaxpayerId.isValid(digits.take(len))) return digits.take(len)
             }
         }
-        return Regex("(?<!\\d)(\\d{12}|\\d{10})(?!\\d)").findAll(text).map { it.value }.firstOrNull(Requisites::isValidInn)
+        return Regex("(?<!\\d)(\\d{12}|\\d{10})(?!\\d)").findAll(text).map { it.value }.firstOrNull(TaxpayerId::isValid)
     }
 
     private fun year(lower: String, kind: ReportKind?): Int? {

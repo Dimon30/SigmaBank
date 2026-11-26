@@ -7,7 +7,8 @@ import ru.smartcredit.fns.Founder
 import ru.smartcredit.fns.Okved
 import ru.smartcredit.fns.PersonName
 import ru.smartcredit.fns.RegistryExtract
-import ru.smartcredit.fns.Requisites
+import ru.smartcredit.fns.RegistrationNumber
+import ru.smartcredit.fns.TaxpayerId
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
@@ -22,13 +23,13 @@ import java.util.zip.CRC32
 class CompanyRegistry {
 
     fun find(inn: String): CompanyProfile? {
-        if (!Requisites.isValidInn(inn)) return null
+        if (!TaxpayerId.isValid(inn)) return null
         return DemoPersonas.find(inn) ?: generate(inn)
     }
 
     private fun generate(inn: String): CompanyProfile {
         val rnd = Random(CRC32().apply { update(inn.toByteArray()) }.value)
-        val kind = Requisites.kindOf(inn)!!
+        val kind = TaxpayerId.kindOf(inn)!!
         val region = inn.take(2)
         // Опорная дата фиксирована, чтобы сведения не «плыли» со временем
         val registered = BASE_DATE.minusDays(400L + rnd.nextInt(4_000))
@@ -46,7 +47,7 @@ class CompanyRegistry {
                 val capital = listOf(10_000L, 20_000L, 50_000L, 100_000L, 500_000L)[rnd.nextInt(5)]
                 RegistryExtract(
                     kind = kind, inn = inn,
-                    ogrn = Requisites.completeOgrn("1" + yy(registered) + region + digits(rnd, 7)),
+                    ogrn = RegistrationNumber.complete("1" + yy(registered) + region + digits(rnd, 7)),
                     kpp = inn.take(4) + "01001",
                     fullName = "ОБЩЕСТВО С ОГРАНИЧЕННОЙ ОТВЕТСТВЕННОСТЬЮ \"$word\"",
                     shortName = "ООО \"$word\"",
@@ -61,7 +62,7 @@ class CompanyRegistry {
                 val head = person(rnd, female)
                 RegistryExtract(
                     kind = kind, inn = inn,
-                    ogrn = Requisites.completeOgrn("3" + yy(registered) + region + digits(rnd, 9)),
+                    ogrn = RegistrationNumber.complete("3" + yy(registered) + region + digits(rnd, 9)),
                     fullName = "Индивидуальный предприниматель ${head.full}",
                     shortName = "ИП ${head.lastName} ${head.firstName.first()}. ${head.middleName?.first()}.",
                     registeredAt = registered, head = head, headTitle = "Индивидуальный предприниматель",

@@ -1,7 +1,7 @@
 package ru.smartcredit.api.auth
 
 import ru.smartcredit.api.common.FieldProblem
-import ru.smartcredit.fns.Requisites
+import ru.smartcredit.fns.TaxpayerId
 
 /** Проверка введённых данных без реестра, БД и создания пользователя. */
 internal object RegistrationValidation {
@@ -42,7 +42,7 @@ internal object RegistrationValidation {
 
     fun innProblem(inn: String): String? = when {
         inn.length != 10 && inn.length != 12 -> "ИНН — 10 цифр у организации или 12 у ИП"
-        !Requisites.isValidInn(inn) -> "Проверьте ИНН: не сходятся контрольные цифры"
+        !TaxpayerId.isValid(inn) -> "Проверьте ИНН: не сходятся контрольные цифры"
         else -> null
     }
 
