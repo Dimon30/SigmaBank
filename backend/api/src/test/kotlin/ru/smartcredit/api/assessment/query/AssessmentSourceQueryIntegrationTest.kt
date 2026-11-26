@@ -70,7 +70,7 @@ class AssessmentSourceQueryIntegrationTest : ApiTest() {
             contentType = MediaType.APPLICATION_JSON
             content = "{}"
         }.andExpect { status { isCreated() } }.andReturn().response
-        return UUID.fromString(mapper.readTree(response.contentAsString).get("id").asString())
+        return UUID.fromString(apiJson(response.contentAsString).get("id").asString())
     }
 
     private fun statements(revenue: String) = StatementsData("0199100220", 2025,

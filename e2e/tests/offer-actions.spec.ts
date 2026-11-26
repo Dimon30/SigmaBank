@@ -1,3 +1,4 @@
+import { apiPayload } from '../../frontend/shared/src/api/viewModels';
 import { expect, test } from '@playwright/test';
 
 const CLIENT_URL = process.env.CLIENT_URL ?? 'http://localhost:3000';
@@ -13,7 +14,7 @@ for (const reason of ['', 'rate']) {
       data: { productCode: 'INVESTMENT', amount: 20_000_000, termMonths: 60, purpose: 'EQUIPMENT' },
     });
     expect(created.ok()).toBeTruthy();
-    const draft = await created.json();
+    const draft = apiPayload(await created.json());
     const offer = {
       id: 1, productCode: 'INVESTMENT', productName: 'Инвестиционный кредит', amount: 20_000_000,
       termMonths: 60, rate: 20, monthlyPayment: 530_000, totalPayment: 31_800_000, overpayment: 11_800_000,

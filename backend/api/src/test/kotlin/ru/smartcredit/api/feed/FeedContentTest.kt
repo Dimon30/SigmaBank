@@ -74,7 +74,7 @@ class FeedContentTest : ApiTest() {
     private fun card(token: String, key: String): JsonNode {
         val body = mvc.get("/api/v1/client/feed") { header("Authorization", "Bearer $token") }
             .andExpect { status { isOk() } }.andReturn().response.contentAsString
-        val cards = mapper.readTree(body).get("cards")
+        val cards = apiJson(body).get("cards")
         return (0 until cards.size()).map { cards.get(it) }.single { it.get("key").asString() == key }
     }
 }

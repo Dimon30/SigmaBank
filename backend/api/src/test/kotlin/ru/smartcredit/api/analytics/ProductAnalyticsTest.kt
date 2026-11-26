@@ -89,6 +89,6 @@ class ProductAnalyticsTest : ApiTest() {
             contentType = MediaType.APPLICATION_JSON
             content = "{}"
         }.andExpect { status { isCreated() } }.andReturn().response
-        return UUID.fromString(mapper.readTree(response.contentAsString).get("id").asString())
+        return UUID.fromString(apiJson(response.contentAsString).get("id").asString())
     }
 }

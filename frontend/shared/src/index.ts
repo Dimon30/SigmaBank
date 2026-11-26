@@ -1,3 +1,4 @@
+export { apiPayload, applicationView, dossierView } from './api/viewModels';
 export * from './api/http';
 export * from './api/client';
 export type * from './api/types';

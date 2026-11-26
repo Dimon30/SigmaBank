@@ -29,7 +29,7 @@ class FeedSourcesTest : ApiTest() {
             contentType = MediaType.APPLICATION_JSON
             content = "{}"
         }.andExpect { status { isCreated() } }.andReturn().response
-        val id = UUID.fromString(mapper.readTree(response.contentAsString).get("id").asString())
+        val id = UUID.fromString(apiJson(response.contentAsString).get("id").asString())
         // Временная дата делает эту заявку последней среди общих демо-фикстур; тест откатывает изменения.
         jdbc.sql("update applications set status = 'SUBMITTED', updated_at = '2099-01-01T00:00:00Z' where id = :id")
             .param("id", id).update()
@@ -56,7 +56,7 @@ class FeedSourcesTest : ApiTest() {
         val response = mvc.get("/api/v1/client/feed") {
             header("Authorization", "Bearer $token")
         }.andExpect { status { isOk() } }.andReturn().response
-        val array = mapper.readTree(response.contentAsString).get("profile").get("segments")
+        val array = apiJson(response.contentAsString).get("profile").get("segments")
         return (0 until array.size()).map { array.get(it).asString() }
     }
 }

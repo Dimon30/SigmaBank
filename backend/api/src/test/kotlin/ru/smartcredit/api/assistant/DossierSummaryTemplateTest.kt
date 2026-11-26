@@ -27,10 +27,14 @@ class DossierSummaryTemplateTest : ApiTest() {
         val original = dossier()
         val now = OffsetDateTime.now()
         val d = original.copy(
-            company = original.company.copy(mainActivity = null, businessAgeMonths = null),
-            application = original.application.copy(amount = null, termMonths = null, productName = null,
-                form = mapper.readTree("""{"collateral":{"type":"EQUIPMENT"}}""")),
-            sources = SourceCode.entries.map { SourceView(it, it.title, "UNAVAILABLE", "Нет ответа", null, null, now) },
+            context = original.context.copy(
+                company = original.company.copy(mainActivity = null, businessAgeMonths = null),
+                application = original.context.application.copy(details = original.application.copy(amount = null,
+                    termMonths = null, productName = null, form = apiJson("""{"collateral":{"type":"EQUIPMENT"}}"""))),
+            ),
+            sourcesSection = original.sourcesSection.copy(states = SourceCode.entries.map {
+                SourceView(it, it.title, "UNAVAILABLE", "Нет ответа", null, null, now)
+            }),
         )
         val empty = DossierSummaryTemplate.render(d)
         assertThat(empty.summary).isEqualTo("${d.company.kindTitle}, вид деятельности не указан. Запрошено — на — мес. (продукт не выбран).")
@@ -47,8 +51,8 @@ class DossierSummaryTemplateTest : ApiTest() {
             Reason("UNKNOWN", "Неизвестная причина", ""),
         )
         val decision = DecisionBankView(1, Outcome.MANUAL_REVIEW, "SYSTEM", null, "test", Outcome.COUNTER_OFFER,
-            reasons, "Решение", mapper.readTree("{}"), null, now)
-        val result = DossierSummaryTemplate.render(d.copy(decisions = listOf(decision)))
+            reasons, "Решение", apiJson("{}"), null, now)
+        val result = DossierSummaryTemplate.render(d.copy(credit = d.credit.copy(assessment = d.credit.assessment.copy(decisions = listOf(decision)))))
         assertThat(result.summary).endsWith(" Система рекомендует: одобрить на других условиях.")
         assertThat(result.risks).containsExactly("Источник недоступен", "Выручка не подтверждена", "Выше автоматического лимита", "Признаки риска ФНС")
         assertThat(result.questions).containsExactly(
@@ -65,7 +69,7 @@ class DossierSummaryTemplateTest : ApiTest() {
             contentType = MediaType.APPLICATION_JSON
             content = """{"productCode":"EXPRESS","amount":1000000,"termMonths":12,"purpose":"WORKING_CAPITAL"}"""
         }.andExpect { status { isCreated() } }.andReturn().response.contentAsString
-        val id = UUID.fromString(mapper.readTree(created).get("id").asString())
+        val id = UUID.fromString(apiJson(created).get("id").asString())
         jdbc.sql("update applications set status = 'MANUAL_REVIEW' where id = :id").param("id", id).update()
         val body = mvc.get("/api/v1/bank/applications/$id") {
             header("Authorization", "Bearer ${tokenFor("analyst")}")

@@ -22,7 +22,7 @@ class RegistrationTest : ApiTest() {
         content = json
     }
 
-    private fun json(s: String): JsonNode = mapper.readTree(s)
+    private fun json(s: String): JsonNode = apiJson(s)
 
     @Test
     fun `регистрация — компания из ЕГРЮЛ, учётка, сразу вход в кабинет`() {

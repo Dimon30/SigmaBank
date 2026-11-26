@@ -84,6 +84,6 @@ class PostgresApplicationProcessQueueIntegrationTest : ApiTest() {
             contentType = MediaType.APPLICATION_JSON
             content = "{}"
         }.andExpect { status { isCreated() } }.andReturn().response.contentAsString
-        return UUID.fromString(mapper.readTree(body).get("id").asString())
+        return UUID.fromString(apiJson(body).get("id").asString())
     }
 }

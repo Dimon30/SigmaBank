@@ -60,12 +60,12 @@ class DocumentQueryTest : ApiTest() {
         val denied = mvc.get("/api/v1/client/applications/${app.id}/documents") {
             header("Authorization", "Bearer $stranger")
         }.andExpect { status { isNotFound() } }.andReturn().response
-        assertThat(mapper.readTree(denied.contentAsString).get("message").asString()).isEqualTo("Заявка не найдена")
+        assertThat(apiJson(denied.contentAsString).get("message").asString()).isEqualTo("Заявка не найдена")
         for ((token, id) in listOf(stranger to app.id, owner to another.id, owner to UUID.randomUUID())) {
             val response = mvc.get("/api/v1/client/applications/$id/documents/${doc.id}/file") {
                 header("Authorization", "Bearer $token")
             }.andExpect { status { isNotFound() } }.andReturn().response
-            assertThat(mapper.readTree(response.contentAsString).get("message").asString()).isEqualTo("Документ не найден")
+            assertThat(apiJson(response.contentAsString).get("message").asString()).isEqualTo("Документ не найден")
         }
     }
 
@@ -139,7 +139,7 @@ class DocumentQueryTest : ApiTest() {
             contentType = MediaType.APPLICATION_JSON
             content = "{}"
         }.andExpect { status { isCreated() } }.andReturn().response
-        return applications.findById(UUID.fromString(mapper.readTree(response.contentAsString).get("id").asString()))!!
+        return applications.findById(UUID.fromString(apiJson(response.contentAsString).get("id").asString()))!!
     }
 
     private fun document(
@@ -163,7 +163,7 @@ class DocumentQueryTest : ApiTest() {
         val response = mvc.get("/api/v1/client/applications/$id/documents") {
             header("Authorization", "Bearer $token")
         }.andExpect { status { isOk() } }.andReturn().response
-        val array = mapper.readTree(response.contentAsString)
+        val array = apiJson(response.contentAsString)
         return (0 until array.size()).map { array.get(it) }
     }
 

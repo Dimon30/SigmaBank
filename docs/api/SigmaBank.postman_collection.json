@@ -205,7 +205,7 @@
           ]
         },
         {
-          "name": "Вход аналитика",
+          "name": "Вход analytics",
           "request": {
             "method": "POST",
             "header": [
@@ -471,8 +471,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('applicationId', pm.response.json().id);",
-                  "pm.collectionVariables.set('version', pm.response.json().version);",
+                  "pm.collectionVariables.set('applicationId', pm.response.json().details.identity.id);",
+                  "pm.collectionVariables.set('version', pm.response.json().details.lifecycle.version);",
                   "pm.test('2xx', () => pm.expect(pm.response.code).to.be.below(300));"
                 ]
               }
@@ -516,7 +516,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('version', pm.response.json().version);",
+                  "pm.collectionVariables.set('version', pm.response.json().details.lifecycle.version);",
                   "pm.test('2xx', () => pm.expect(pm.response.code).to.be.below(300));"
                 ]
               }
@@ -661,8 +661,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('marketApplicationId', pm.response.json().id);",
-                  "pm.collectionVariables.set('marketVersion', pm.response.json().version);",
+                  "pm.collectionVariables.set('marketApplicationId', pm.response.json().details.identity.id);",
+                  "pm.collectionVariables.set('marketVersion', pm.response.json().details.lifecycle.version);",
                   "pm.test('2xx', () => pm.expect(pm.response.code).to.be.below(300));"
                 ]
               }
@@ -873,8 +873,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('metalApplicationId', pm.response.json().id);",
-                  "pm.collectionVariables.set('metalVersion', pm.response.json().version);",
+                  "pm.collectionVariables.set('metalApplicationId', pm.response.json().details.identity.id);",
+                  "pm.collectionVariables.set('metalVersion', pm.response.json().details.lifecycle.version);",
                   "pm.test('2xx', () => pm.expect(pm.response.code).to.be.below(300));"
                 ]
               }

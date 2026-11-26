@@ -25,7 +25,7 @@ class ApplicationFlowTest : ApiTest() {
             contentType = MediaType.APPLICATION_JSON
             content = """{"productCode":"EXPRESS","amount":1500000,"termMonths":24,"purpose":"WORKING_CAPITAL"}"""
         }.andExpect { status { isCreated() } }.andReturn().response.contentAsString
-        val node = mapper.readTree(body)
+        val node = apiJson(body)
         return node.get("id").asString() to node.get("version").asLong()
     }
 
@@ -64,11 +64,11 @@ class ApplicationFlowTest : ApiTest() {
             """.trimIndent()
         }.andExpect {
             status { isOk() }
-            jsonPath("$.version") { value(version + 1) }
-            jsonPath("$.form.finance.annualRevenue") { value(9600000) }
-            jsonPath("$.estimate.monthlyPayment") { exists() }
+            jsonPath("$.details.lifecycle.version") { value(version + 1) }
+            jsonPath("$.details.form.form.finance.annualRevenue") { value(9600000) }
+            jsonPath("$.terms.estimate.monthlyPayment") { exists() }
         }.andReturn().response.contentAsString
-        assertThat(mapper.readTree(saved).get("bkiConsent").asBoolean()).isTrue()
+        assertThat(apiJson(saved).get("bkiConsent").asBoolean()).isTrue()
 
         // Отправка идемпотентна: повтор с тем же ключом не создаёт второго события
         val key = UUID.randomUUID().toString()
@@ -78,8 +78,8 @@ class ApplicationFlowTest : ApiTest() {
                 header("Idempotency-Key", key)
             }.andExpect {
                 status { isOk() }
-                jsonPath("$.status") { value("SUBMITTED") }
-                jsonPath("$.stage.title") { value("Проверяем данные") }
+                jsonPath("$.details.identity.status") { value("SUBMITTED") }
+                jsonPath("$.details.lifecycle.stage.title") { value("Проверяем данные") }
             }
         }
         val submittedEvents = jdbc.sql("select count(*) from application_events where application_id = :id and type = 'SUBMITTED'")
@@ -96,7 +96,7 @@ class ApplicationFlowTest : ApiTest() {
 
         mvc.post("/api/v1/client/applications/$id/cancel") { header("Authorization", "Bearer $token") }.andExpect {
             status { isOk() }
-            jsonPath("$.status") { value("CANCELLED") }
+            jsonPath("$.details.identity.status") { value("CANCELLED") }
             jsonPath("$.timeline.length()") { value(3) }
         }
     }
@@ -112,15 +112,15 @@ class ApplicationFlowTest : ApiTest() {
             content = """{"clearAmount":true}"""
         }.andExpect {
             status { isOk() }
-            jsonPath("$.amount") { doesNotExist() }
-            jsonPath("$.estimate") { doesNotExist() }
+            jsonPath("$.details.form.amount") { doesNotExist() }
+            jsonPath("$.terms.estimate") { doesNotExist() }
         }
         mvc.patch("/api/v1/client/applications/$id") {
             header("Authorization", "Bearer $token")
             header("If-Match", (version + 1).toString())
             contentType = MediaType.APPLICATION_JSON
             content = """{"purposeDescription":"Покупка сырья"}"""
-        }.andExpect { status { isOk() }; jsonPath("$.amount") { doesNotExist() } }
+        }.andExpect { status { isOk() }; jsonPath("$.details.form.amount") { doesNotExist() } }
         mvc.post("/api/v1/client/applications/$id/submit") {
             header("Authorization", "Bearer $token")
             header("Idempotency-Key", UUID.randomUUID().toString())
@@ -133,7 +133,7 @@ class ApplicationFlowTest : ApiTest() {
             header("If-Match", (version + 2).toString())
             contentType = MediaType.APPLICATION_JSON
             content = """{"amount":2000000}"""
-        }.andExpect { status { isOk() }; jsonPath("$.amount") { value(2000000) } }
+        }.andExpect { status { isOk() }; jsonPath("$.details.form.amount") { value(2000000) } }
     }
 
     @Test

@@ -57,7 +57,7 @@ class ApplicationTransitionsIntegrationTest : ApiTest() {
         assertThat(event.toStatus).isEqualTo(ApplicationStatus.SUBMITTED)
         assertThat(event.actorId).isEqualTo(user.id)
         assertThat(event.actorName).isEqualTo(user.name)
-        assertThat(mapper.readTree(event.payload).get("source").asString()).isEqualTo("test")
+        assertThat(apiJson(event.payload).get("source").asString()).isEqualTo("test")
         assertThat(count("conveyor.status.residence", "DRAFT")).isEqualTo(1)
     }
 
@@ -153,7 +153,7 @@ class ApplicationTransitionsIntegrationTest : ApiTest() {
             contentType = MediaType.APPLICATION_JSON
             content = "{}"
         }.andExpect { status { isCreated() } }.andReturn().response.contentAsString
-        val id = UUID.fromString(mapper.readTree(body).get("id").asString())
+        val id = UUID.fromString(apiJson(body).get("id").asString())
         return applications.findById(id)!!
     }
 }

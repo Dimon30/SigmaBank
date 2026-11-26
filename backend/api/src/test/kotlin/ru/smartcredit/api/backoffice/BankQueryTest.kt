@@ -205,7 +205,7 @@ class BankQueryTest : ApiTest() {
             contentType = MediaType.APPLICATION_JSON
             content = """{"productCode":"EXPRESS","amount":2000000,"termMonths":24,"purpose":"WORKING_CAPITAL"}"""
         }.andExpect { status { isCreated() } }.andReturn().response.contentAsString
-        val id = UUID.fromString(mapper.readTree(body).get("id").asString())
+        val id = UUID.fromString(apiJson(body).get("id").asString())
         jdbc.sql("update applications set number = :number, status = :status, submitted_at = now() where id = :id")
             .param("number", "$prefix-$suffix").param("status", status.name).param("id", id).update()
         return id
@@ -218,10 +218,10 @@ class BankQueryTest : ApiTest() {
             param("mine", mine.toString())
             if (group != null) param("group", group)
         }.andExpect { status { isOk() } }.andReturn().response.contentAsString
-        return mapper.readTree(body)
+        return apiJson(body)
     }
 
-    private fun dossier(token: String, id: UUID): JsonNode = mapper.readTree(mvc.get("/api/v1/bank/applications/$id") {
+    private fun dossier(token: String, id: UUID): JsonNode = apiJson(mvc.get("/api/v1/bank/applications/$id") {
         header("Authorization", "Bearer $token")
     }.andExpect { status { isOk() } }.andReturn().response.contentAsString)
 

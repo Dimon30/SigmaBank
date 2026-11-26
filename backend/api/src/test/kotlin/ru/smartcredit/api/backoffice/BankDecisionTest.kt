@@ -39,11 +39,11 @@ class BankDecisionTest : ApiTest() {
             content = """{"outcome":"APPROVED","amount":$amount,"clientMessage":"Одобрено"}"""
         }.andExpect {
             status { isOk() }
-            jsonPath("$.application.status") { value("APPROVED") }
+            jsonPath("$.context.application.details.status") { value("APPROVED") }
         }.andReturn().response.contentAsString
 
-        val first = mapper.readTree(approve(30_000_000))
-        val repeated = mapper.readTree(approve(29_000_000))
+        val first = apiJson(approve(30_000_000))
+        val repeated = apiJson(approve(29_000_000))
         assertThat(first.get("offer").get("amount").decimalValue()).isEqualByComparingTo("30000000")
         assertThat(repeated.get("offer").get("amount").decimalValue()).isEqualByComparingTo("30000000")
         assertThat(decisionCount(id)).isEqualTo(1)
@@ -61,10 +61,10 @@ class BankDecisionTest : ApiTest() {
             content = """{"outcome":"APPROVED","clientMessage":"Одобрено руководителем"}"""
         }.andExpect {
             status { isOk() }
-            jsonPath("$.application.status") { value("APPROVED") }
+            jsonPath("$.context.application.details.status") { value("APPROVED") }
         }.andReturn().response.contentAsString
 
-        val dossier = mapper.readTree(body)
+        val dossier = apiJson(body)
         assertThat(dossier.get("offer").get("amount").decimalValue()).isEqualByComparingTo("31000000")
         assertThat(dossier.get("actions").get("decisionLimit").isNull).isTrue()
     }
@@ -80,8 +80,8 @@ class BankDecisionTest : ApiTest() {
             content = """{"outcome":"REJECTED","amount":999999999,"termMonths":0,"rate":0,"clientMessage":"Отказ по результатам проверки"}"""
         }.andExpect {
             status { isOk() }
-            jsonPath("$.application.status") { value("REJECTED") }
-            jsonPath("$.offer") { doesNotExist() }
+            jsonPath("$.context.application.details.status") { value("REJECTED") }
+            jsonPath("$.credit.assessment.offer") { doesNotExist() }
         }
         assertThat(decisionCount(id)).isEqualTo(1)
         assertThat(jdbc.sql("select count(*) from offers where application_id = :id")
@@ -110,11 +110,11 @@ class BankDecisionTest : ApiTest() {
             content = """{"question":"  Пришлите отчётность  ","requiredDocuments":["","ОФР","  "]}"""
         }.andExpect {
             status { isOk() }
-            jsonPath("$.application.status") { value("INFO_REQUESTED") }
-            jsonPath("$.infoRequest.question") { value("Пришлите отчётность") }
-            jsonPath("$.infoRequest.requiredDocuments.length()") { value(1) }
-            jsonPath("$.infoRequest.requiredDocuments[0]") { value("ОФР") }
-            jsonPath("$.infoRequest.requestedBy") { value("Специалист") }
+            jsonPath("$.context.application.details.status") { value("INFO_REQUESTED") }
+            jsonPath("$.credit.assessment.infoRequest.question") { value("Пришлите отчётность") }
+            jsonPath("$.credit.assessment.infoRequest.requiredDocuments.length()") { value(1) }
+            jsonPath("$.credit.assessment.infoRequest.requiredDocuments[0]") { value("ОФР") }
+            jsonPath("$.credit.assessment.infoRequest.requestedBy") { value("Специалист") }
         }
     }
 
@@ -126,7 +126,7 @@ class BankDecisionTest : ApiTest() {
             contentType = MediaType.APPLICATION_JSON
             content = """{"productCode":"INVESTMENT","amount":31000000,"termMonths":60,"purpose":"EQUIPMENT"}"""
         }.andExpect { status { isCreated() } }.andReturn().response.contentAsString
-        val id = UUID.fromString(mapper.readTree(body).get("id").asString())
+        val id = UUID.fromString(apiJson(body).get("id").asString())
         jdbc.sql("update applications set status = 'MANUAL_REVIEW', submitted_at = now() where id = :id")
             .param("id", id).update()
         return id

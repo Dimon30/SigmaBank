@@ -37,7 +37,7 @@ class DocumentCommandTransactionTest : ApiTest() {
             contentType = MediaType.APPLICATION_JSON
             content = "{}"
         }.andExpect { status { isCreated() } }.andReturn().response.contentAsString
-        val app = applications.findById(UUID.fromString(mapper.readTree(body).get("id").asString()))!!
+        val app = applications.findById(UUID.fromString(apiJson(body).get("id").asString()))!!
         val owner = users.findByLogin("demo-market")!!
         val user = CurrentUser(owner.id, owner.role, owner.companyId, owner.fullName)
         val id = UUID.randomUUID()

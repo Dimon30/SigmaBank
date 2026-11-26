@@ -122,6 +122,8 @@ abstract class ApiTest {
     @Autowired
     protected lateinit var mapper: JsonMapper
 
+    protected fun apiJson(body: String) = apiContractView(mapper.readTree(body), mapper)
+
     /** Вход демо-персоны, возвращает Bearer-токен. */
     protected fun tokenFor(login: String): String {
         val body = mvc.post("/api/v1/auth/demo-login") {

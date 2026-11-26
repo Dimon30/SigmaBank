@@ -60,7 +60,7 @@ class ConveyorFlowTest(@Autowired private val mapper: JsonMapper) {
         val spec = http.method(org.springframework.http.HttpMethod.valueOf(method)).uri(path)
             .header("Authorization", "Bearer $token").apply { headers.forEach { (k, v) -> header(k, v) } }
         if (body != null) spec.contentType(MediaType.APPLICATION_JSON).body(body)
-        return spec.retrieve().body(JsonNode::class.java)!!
+        return apiContractView(spec.retrieve().body(JsonNode::class.java)!!, mapper)
     }
 
     private fun prepare(token: String, amount: Long, revenue: Long): String {

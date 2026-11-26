@@ -1,3 +1,4 @@
+import { apiPayload } from '../../frontend/shared/src/api/viewModels';
 import { expect, test, type Page } from '@playwright/test';
 
 const CLIENT_URL = process.env.CLIENT_URL ?? 'http://localhost:3000';
@@ -21,7 +22,7 @@ test('черновик сохраняет неудачный патч вмест
     data: { productCode: 'INVESTMENT', amount: 20_000_000, termMonths: 60, purpose: 'EQUIPMENT' },
   });
   expect(created.ok()).toBeTruthy();
-  const draft = await created.json();
+  const draft = apiPayload(await created.json());
   const path = `/api/v1/client/applications/${draft.id}`;
   let patchCount = 0;
   let failedPatch: unknown;

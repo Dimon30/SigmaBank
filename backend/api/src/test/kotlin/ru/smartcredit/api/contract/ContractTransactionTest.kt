@@ -137,7 +137,7 @@ class ContractTransactionTest : ApiTest() {
         disbursement.disburse(app)
         val issued = contracts.findByApplication(app.id)!!
         assertThat(issued.disbursedAt).isNotNull()
-        assertThat(mapper.readTree(issued.schedule).size()).isEqualTo(offer.termMonths)
+        assertThat(apiJson(issued.schedule).size()).isEqualTo(offer.termMonths)
         assertThat(applications.findById(app.id)!!.status).isEqualTo(ApplicationStatus.ISSUED)
         // Повтор устаревшей задачи может вызвать АБС, но не записывает выдачу и историю повторно.
         disbursement.disburse(app)
@@ -156,7 +156,7 @@ class ContractTransactionTest : ApiTest() {
             contentType = MediaType.APPLICATION_JSON
             content = """{"productCode":"EXPRESS","amount":1000000,"termMonths":24,"purpose":"WORKING_CAPITAL"}"""
         }.andExpect { status { isCreated() } }.andReturn().response.contentAsString
-        val id = UUID.fromString(mapper.readTree(body).get("id").asString())
+        val id = UUID.fromString(apiJson(body).get("id").asString())
         jdbc.sql("update applications set status = 'OFFER_ACCEPTED' where id = :id").param("id", id).update()
         val app = applications.findById(id)!!
         val amount = BigDecimal("1000000")

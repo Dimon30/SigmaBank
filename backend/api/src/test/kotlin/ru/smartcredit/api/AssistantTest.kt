@@ -75,7 +75,7 @@ class AssistantFallbackTest : ApiTest() {
             contentType = MediaType.APPLICATION_JSON
             content = """{"productCode":"EXPRESS","amount":1000000,"termMonths":12,"purpose":"WORKING_CAPITAL"}"""
         }.andReturn().response.contentAsString
-        val id = mapper.readTree(draft).get("id").asString()
+        val id = apiJson(draft).get("id").asString()
         mvc.get("/api/v1/client/applications/$id/explanation") { header("Authorization", "Bearer $client") }.andExpect {
             status { isOk() }
             jsonPath("$.source") { value("TEMPLATE") }
@@ -148,7 +148,7 @@ class AssistantLlmTest : ApiTest() {
             contentType = MediaType.APPLICATION_JSON
             content = """{"productCode":"INVESTMENT","amount":20000000,"termMonths":60,"purpose":"EQUIPMENT"}"""
         }.andReturn().response.contentAsString
-        val id = mapper.readTree(draft).get("id").asString()
+        val id = apiJson(draft).get("id").asString()
         mvc.get("/api/v1/client/applications/$id/explanation") { header("Authorization", "Bearer $client") }.andExpect {
             jsonPath("$.source") { value("AI") }
             jsonPath("$.model") { value("test-model") }
@@ -158,7 +158,7 @@ class AssistantLlmTest : ApiTest() {
         val analyst = tokenFor("analyst")
         mvc.patch("/api/v1/client/applications/$id") {
             header("Authorization", "Bearer $client")
-            header("If-Match", mapper.readTree(draft).get("version").asLong().toString())
+            header("If-Match", apiJson(draft).get("version").asLong().toString())
             contentType = MediaType.APPLICATION_JSON
             content = """{"bkiConsent":true,"form":{"finance":{"annualRevenue":86400000,"netProfit":7400000,"monthlyLoanPayments":0},
                 "collateral":{"type":"EQUIPMENT","value":22000000},"confirmations":{"dataAccurate":true}}}"""
@@ -179,7 +179,7 @@ class AssistantLlmTest : ApiTest() {
         mvc.post("/api/v1/client/applications/$id/cancel") { header("Authorization", "Bearer $client") }
         val body = mvc.get("/api/v1/bank/applications/$id/summary") { header("Authorization", "Bearer $analyst") }
             .andReturn().response.contentAsString
-        assertThat(mapper.readTree(body).get("source").asString()).isEqualTo("TEMPLATE")
-        assertThat(mapper.readTree(body).get("summary").asString()).contains("Запрошено")
+        assertThat(apiJson(body).get("source").asString()).isEqualTo("TEMPLATE")
+        assertThat(apiJson(body).get("summary").asString()).contains("Запрошено")
     }
 }

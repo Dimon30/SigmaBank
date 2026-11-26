@@ -1,5 +1,6 @@
 package ru.smartcredit.api.backoffice
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.assessment.Factor
 import ru.smartcredit.api.assessment.OfferTerms
@@ -139,24 +140,54 @@ data class DossierActions(
     val decisionLimit: BigDecimal?,
 )
 
-data class Dossier(
-    val application: DossierApplication,
-    val company: CompanyView,
-    val taxpayer: TaxpayerData?,
-    val statements: StatementsData?,
-    val creditReport: BkiReportData?,
-    val turnover: TurnoverData?,
-    val sources: List<SourceView>,
-    val scoring: ScoringView?,
-    val decisions: List<DecisionBankView>,
-    val recommendedOffer: OfferTerms?,
-    val offer: DossierOffer?,
-    val infoRequest: InfoRequestBankView?,
-    val contract: DossierContract?,
-    val documents: List<DocumentView>,
-    val timeline: List<BankTimelineItem>,
-    val actions: DossierActions,
-)
+data class DossierApplicationSection(val details: DossierApplication, val actions: DossierActions)
+data class DossierContext(val application: DossierApplicationSection, val company: CompanyView, val documents: List<DocumentView>)
+data class DossierSources(val taxpayer: TaxpayerData?, val statements: StatementsData?, val creditReport: BkiReportData?,
+    val turnover: TurnoverData?, val states: List<SourceView>)
+data class DossierAssessmentView(val decisions: List<DecisionBankView>, val recommendedOffer: OfferTerms?, val offer: DossierOffer?, val infoRequest: InfoRequestBankView?)
+data class DossierCredit(val assessment: DossierAssessmentView, val scoring: ScoringView?, val contract: DossierContract?)
+
+/** Контракт досье: контекст клиента, внешние сведения, кредитная оценка и история. */
+data class Dossier(val context: DossierContext, val sourcesSection: DossierSources, val credit: DossierCredit, val timeline: List<BankTimelineItem>) {
+    @get:JsonIgnore val application: DossierApplication get() = context.application.details
+    @get:JsonIgnore val company: CompanyView get() = context.company
+    @get:JsonIgnore val taxpayer: TaxpayerData? get() = sourcesSection.taxpayer
+    @get:JsonIgnore val statements: StatementsData? get() = sourcesSection.statements
+    @get:JsonIgnore val creditReport: BkiReportData? get() = sourcesSection.creditReport
+    @get:JsonIgnore val turnover: TurnoverData? get() = sourcesSection.turnover
+    @get:JsonIgnore val sources: List<SourceView> get() = sourcesSection.states
+    @get:JsonIgnore val scoring: ScoringView? get() = credit.scoring
+    @get:JsonIgnore val decisions: List<DecisionBankView> get() = credit.assessment.decisions
+    @get:JsonIgnore val recommendedOffer: OfferTerms? get() = credit.assessment.recommendedOffer
+    @get:JsonIgnore val offer: DossierOffer? get() = credit.assessment.offer
+    @get:JsonIgnore val infoRequest: InfoRequestBankView? get() = credit.assessment.infoRequest
+    @get:JsonIgnore val contract: DossierContract? get() = credit.contract
+    @get:JsonIgnore val documents: List<DocumentView> get() = context.documents
+    @get:JsonIgnore val actions: DossierActions get() = context.application.actions
+
+    constructor(
+        application: DossierApplication,
+        company: CompanyView,
+        taxpayer: TaxpayerData?,
+        statements: StatementsData?,
+        creditReport: BkiReportData?,
+        turnover: TurnoverData?,
+        sources: List<SourceView>,
+        scoring: ScoringView?,
+        decisions: List<DecisionBankView>,
+        recommendedOffer: OfferTerms?,
+        offer: DossierOffer?,
+        infoRequest: InfoRequestBankView?,
+        contract: DossierContract?,
+        documents: List<DocumentView>,
+        timeline: List<BankTimelineItem>,
+        actions: DossierActions,
+    ) : this(
+        DossierContext(DossierApplicationSection(application, actions), company, documents),
+        DossierSources(taxpayer, statements, creditReport, turnover, sources),
+        DossierCredit(DossierAssessmentView(decisions, recommendedOffer, offer, infoRequest), scoring, contract), timeline,
+    )
+}
 
 data class InfoRequestBankView(
     val question: String,

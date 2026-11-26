@@ -39,14 +39,14 @@ class ApplicationQueryTest : ApiTest() {
         val listed = mvc.get("/api/v1/client/applications") {
             header("Authorization", "Bearer $client")
         }.andExpect { status { isOk() } }.andReturn().response.contentAsString
-        val ids = mapper.readTree(listed).nodes().map { it.get("id").asString() }
+        val ids = apiJson(listed).nodes().map { it.get("id").asString() }
         assertThat(ids).contains(ownId.toString()).doesNotContain(foreignId.toString())
 
         fun denied(id: UUID): JsonNode {
             val response = mvc.get("/api/v1/client/applications/$id") {
                 header("Authorization", "Bearer $client")
             }.andExpect { status { isNotFound() } }.andReturn().response.contentAsString
-            return mapper.readTree(response)
+            return apiJson(response)
         }
         val foreign = denied(foreignId)
         val absent = denied(UUID.randomUUID())
@@ -155,14 +155,14 @@ class ApplicationQueryTest : ApiTest() {
             contentType = MediaType.APPLICATION_JSON
             content = """{"productCode":"EXPRESS","amount":1500000,"termMonths":24,"purpose":"WORKING_CAPITAL"}"""
         }.andExpect { status { isCreated() } }.andReturn().response.contentAsString
-        return UUID.fromString(mapper.readTree(body).get("id").asString())
+        return UUID.fromString(apiJson(body).get("id").asString())
     }
 
     private fun view(token: String, id: UUID): JsonNode {
         val body = mvc.get("/api/v1/client/applications/$id") {
             header("Authorization", "Bearer $token")
         }.andExpect { status { isOk() } }.andReturn().response.contentAsString
-        return mapper.readTree(body)
+        return apiJson(body)
     }
 
     private fun setStatus(id: UUID, status: ApplicationStatus) {

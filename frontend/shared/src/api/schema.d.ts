@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/v1/telemetry/vitals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/products/{code}/calculation": {
         parameters: {
             query?: never;
@@ -221,6 +237,38 @@ export interface paths {
         put?: never;
         /** Отозвать заявку до решения */
         post: operations["cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/analytics/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["record_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/analytics/applications/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordForApplication"];
         delete?: never;
         options?: never;
         head?: never;
@@ -670,6 +718,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/actuator/health/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/actuator/health/liveness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["health_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/actuator/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["health_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/client/applications/{id}/documents/{documentId}": {
         parameters: {
             query?: never;
@@ -691,6 +787,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        VitalRequest: {
+            app: string;
+            screen: string;
+            name: string;
+            /** Format: double */
+            value: number;
+        };
         CalculationRequest: {
             amount: number;
             /** Format: int32 */
@@ -851,25 +954,35 @@ export interface components {
             purpose: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT" | null;
             purposeDescription: string | null;
         };
-        ApplicationView: {
+        ApplicationCredit: {
+            review: components["schemas"]["ApplicationReview"];
+            offer: components["schemas"]["OfferView"] | null;
+            contract: components["schemas"]["ContractView"] | null;
+        };
+        ApplicationDetails: {
+            identity: components["schemas"]["ApplicationIdentity"];
+            form: components["schemas"]["ApplicationFormView"];
+            lifecycle: components["schemas"]["ApplicationLifecycle"];
+        };
+        ApplicationFormView: {
+            amount: number | null;
+            /** Format: int32 */
+            termMonths: number | null;
+            purposeDescription: string | null;
+            form: components["schemas"]["JsonNode"];
+            bkiConsent: boolean;
+        };
+        ApplicationIdentity: {
             /** Format: uuid */
             id: string;
             number: string;
             /** @enum {string} */
             status: "DRAFT" | "SUBMITTED" | "CHECKING" | "ENRICHMENT" | "SCORING" | "MANUAL_REVIEW" | "INFO_REQUESTED" | "APPROVED" | "COUNTER_OFFER" | "REJECTED" | "OFFER_ACCEPTED" | "SIGNED" | "ISSUED" | "DECLINED" | "CANCELLED";
             statusTitle: string;
+        };
+        ApplicationLifecycle: {
             stage: components["schemas"]["ClientStage"];
             progress: components["schemas"]["ProgressStep"][];
-            product: components["schemas"]["ProductBrief"] | null;
-            amount: number | null;
-            /** Format: int32 */
-            termMonths: number | null;
-            purpose: components["schemas"]["PurposeView"] | null;
-            purposeDescription: string | null;
-            form: components["schemas"]["JsonNode"];
-            bkiConsent: boolean;
-            requiredDocuments: string[];
-            estimate: components["schemas"]["Estimate"] | null;
             canEdit: boolean;
             canCancel: boolean;
             /** Format: int64 */
@@ -880,10 +993,21 @@ export interface components {
             updatedAt: string;
             /** Format: date-time */
             submittedAt: string | null;
+        };
+        ApplicationReview: {
             decision: components["schemas"]["DecisionView"] | null;
-            offer: components["schemas"]["OfferView"] | null;
             infoRequest: components["schemas"]["InfoRequestView"] | null;
-            contract: components["schemas"]["ContractView"] | null;
+        };
+        ApplicationTermsView: {
+            product: components["schemas"]["ProductBrief"] | null;
+            purpose: components["schemas"]["PurposeView"] | null;
+            requiredDocuments: string[];
+            estimate: components["schemas"]["Estimate"] | null;
+        };
+        ApplicationView: {
+            details: components["schemas"]["ApplicationDetails"];
+            terms: components["schemas"]["ApplicationTermsView"];
+            credit: components["schemas"]["ApplicationCredit"];
             documents: components["schemas"]["DocumentView"][];
             timeline: components["schemas"]["TimelineItem"][];
         };
@@ -966,31 +1090,31 @@ export interface components {
             createdAt: string;
         };
         JsonNode: {
-            array: boolean;
-            empty: boolean;
-            null: boolean;
             float: boolean;
             string: boolean;
+            boolean: boolean;
+            /** @enum {string} */
+            nodeType: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             integralNumber: boolean;
+            missingNode: boolean;
+            valueNode: boolean;
             pojo: boolean;
             floatingPointNumber: boolean;
             short: boolean;
             int: boolean;
             long: boolean;
-            valueNode: boolean;
-            container: boolean;
-            missingNode: boolean;
-            object: boolean;
-            /** @enum {string} */
-            nodeType: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             double: boolean;
             bigDecimal: boolean;
             bigInteger: boolean;
             /** @deprecated */
             textual: boolean;
-            boolean: boolean;
             binary: boolean;
             number: boolean;
+            container: boolean;
+            object: boolean;
+            null: boolean;
+            array: boolean;
+            empty: boolean;
             embeddedValue: boolean;
         };
         OfferView: {
@@ -1038,6 +1162,10 @@ export interface components {
         };
         InfoResponseRequest: {
             answer: string;
+        };
+        ProductEventRequest: {
+            type: string;
+            step: string | null;
         };
         EmployeeInfoRequest: {
             question: string;
@@ -1110,22 +1238,10 @@ export interface components {
             createdAt: string;
         };
         Dossier: {
-            application: components["schemas"]["DossierApplication"];
-            company: components["schemas"]["CompanyView"];
-            taxpayer: components["schemas"]["TaxpayerData"] | null;
-            statements: components["schemas"]["StatementsData"] | null;
-            creditReport: components["schemas"]["BkiReportData"] | null;
-            turnover: components["schemas"]["TurnoverData"] | null;
-            sources: components["schemas"]["SourceView"][];
-            scoring: components["schemas"]["ScoringView"] | null;
-            decisions: components["schemas"]["DecisionBankView"][];
-            recommendedOffer: components["schemas"]["OfferTerms"] | null;
-            offer: components["schemas"]["DossierOffer"] | null;
-            infoRequest: components["schemas"]["InfoRequestBankView"] | null;
-            contract: components["schemas"]["DossierContract"] | null;
-            documents: components["schemas"]["DocumentView"][];
+            context: components["schemas"]["DossierContext"];
+            sourcesSection: components["schemas"]["DossierSources"];
+            credit: components["schemas"]["DossierCredit"];
             timeline: components["schemas"]["BankTimelineItem"][];
-            actions: components["schemas"]["DossierActions"];
         };
         DossierActions: {
             canAssign: boolean;
@@ -1166,6 +1282,21 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        DossierApplicationSection: {
+            details: components["schemas"]["DossierApplication"];
+            actions: components["schemas"]["DossierActions"];
+        };
+        DossierAssessmentView: {
+            decisions: components["schemas"]["DecisionBankView"][];
+            recommendedOffer: components["schemas"]["OfferTerms"] | null;
+            offer: components["schemas"]["DossierOffer"] | null;
+            infoRequest: components["schemas"]["InfoRequestBankView"] | null;
+        };
+        DossierContext: {
+            application: components["schemas"]["DossierApplicationSection"];
+            company: components["schemas"]["CompanyView"];
+            documents: components["schemas"]["DocumentView"][];
+        };
         DossierContract: {
             number: string;
             /** Format: date-time */
@@ -1177,6 +1308,11 @@ export interface components {
             loanAccount: string | null;
             schedule: components["schemas"]["ScheduleRow"][];
         };
+        DossierCredit: {
+            assessment: components["schemas"]["DossierAssessmentView"];
+            scoring: components["schemas"]["ScoringView"] | null;
+            contract: components["schemas"]["DossierContract"] | null;
+        };
         DossierOffer: {
             productName: string;
             amount: number;
@@ -1187,6 +1323,13 @@ export interface components {
             state: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        DossierSources: {
+            taxpayer: components["schemas"]["TaxpayerData"] | null;
+            statements: components["schemas"]["StatementsData"] | null;
+            creditReport: components["schemas"]["BkiReportData"] | null;
+            turnover: components["schemas"]["TurnoverData"] | null;
+            states: components["schemas"]["SourceView"][];
         };
         Factor: {
             code: string;
@@ -1256,11 +1399,11 @@ export interface components {
                 [key: string]: number;
             };
             revenue: number | null;
-            netProfit: number | null;
             interestPayable: number | null;
             totalAssets: number | null;
             equity: number | null;
             borrowings: number;
+            netProfit: number | null;
         };
         TaxpayerData: {
             inn: string;
@@ -1339,10 +1482,6 @@ export interface components {
         UpdateDraftRequest: {
             productCode: string | null;
             amount: number | null;
-            /**
-             * @description Очистить сумму в черновике. Если false, отсутствие amount сохраняет прежнюю сумму.
-             * @default false
-             */
             clearAmount: boolean;
             /** Format: int32 */
             termMonths: number | null;
@@ -1576,6 +1715,28 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VitalRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     calculate: {
         parameters: {
             query?: never;
@@ -1928,6 +2089,52 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ApplicationView"];
                 };
+            };
+        };
+    };
+    record_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductEventRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    recordForApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductEventRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2534,6 +2741,72 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DemoAccount"][];
+                };
+            };
+        };
+    };
+    health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+    };
+    health_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+    };
+    health_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: string;
+                    };
                 };
             };
         };

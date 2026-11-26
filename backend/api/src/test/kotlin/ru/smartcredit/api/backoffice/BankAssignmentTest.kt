@@ -45,7 +45,7 @@ class BankAssignmentTest : ApiTest() {
         val event = events.listByApplication(app.id).last()
         assertThat(event.type).isEqualTo(EventTypes.ASSIGNED)
         assertThat(event.actorId).isEqualTo(analyst.id)
-        assertThat(mapper.readTree(event.payload).get("assignee").asString()).isEqualTo(analyst.fullName)
+        assertThat(apiJson(event.payload).get("assignee").asString()).isEqualTo(analyst.fullName)
     }
 
     @Test
@@ -75,7 +75,7 @@ class BankAssignmentTest : ApiTest() {
             contentType = MediaType.APPLICATION_JSON
             content = """{"productCode":"INVESTMENT","amount":20000000,"termMonths":60,"purpose":"EQUIPMENT"}"""
         }.andExpect { status { isCreated() } }.andReturn().response
-        val id = UUID.fromString(mapper.readTree(response.contentAsString).get("id").asString())
+        val id = UUID.fromString(apiJson(response.contentAsString).get("id").asString())
         jdbc.sql("update applications set status = 'MANUAL_REVIEW' where id = :id").param("id", id).update()
         return applications.findById(id)!!
     }

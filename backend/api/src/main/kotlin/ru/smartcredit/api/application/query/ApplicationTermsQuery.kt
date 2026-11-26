@@ -1,5 +1,6 @@
 package ru.smartcredit.api.application.query
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import org.springframework.stereotype.Service
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.product.Product
@@ -10,7 +11,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 
 data class ApplicationTermsView(
-    val requestedProduct: Product?,
+    @get:JsonIgnore val requestedProduct: Product?,
     val product: ProductBrief?,
     val purpose: PurposeView?,
     val requiredDocuments: List<String>,

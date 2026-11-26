@@ -1,3 +1,4 @@
+import { apiPayload } from '../../frontend/shared/src/api/viewModels';
 import { expect, test, type Page } from '@playwright/test';
 
 const CLIENT_URL = process.env.CLIENT_URL ?? 'http://localhost:3000';
@@ -17,7 +18,7 @@ async function draftWithDocument(page: Page) {
     headers, data: { productCode: 'INVESTMENT', amount: 20_000_000, termMonths: 60, purpose: 'EQUIPMENT' },
   });
   expect(created.ok()).toBeTruthy();
-  const draft = await created.json();
+  const draft = apiPayload(await created.json());
   const documents = await page.request.get(`${CLIENT_URL}/api/v1/client/demo-documents`, { headers });
   expect(documents.ok()).toBeTruthy();
   const [document] = await documents.json();
@@ -63,7 +64,7 @@ test('пакет файлов загружается последователь�
     await expect(errorTitle(page)).toBeHidden();
     await expect.poll(async () => {
       const response = await page.request.get(`${CLIENT_URL}/api/v1/client/applications/${draft.id}`, { headers });
-      const app = await response.json();
+      const app = apiPayload(await response.json());
       return { count: app.documents.length, revenue: app.form.finance?.annualRevenue };
     }).toEqual({ count: 2, revenue: 87_000_000 });
   } finally {
@@ -102,7 +103,7 @@ test('ошибки файла и бухгалтерии сменяют друг 
   await expect(errorTitle(page)).toBeHidden();
   await expect.poll(async () => {
     const response = await page.request.get(`${CLIENT_URL}/api/v1/client/applications/${draft.id}`, { headers });
-    const app = await response.json();
+    const app = apiPayload(await response.json());
     return app.documents.length === 1 && app.form.finance?.annualRevenue > 0;
   }).toBeTruthy();
 });

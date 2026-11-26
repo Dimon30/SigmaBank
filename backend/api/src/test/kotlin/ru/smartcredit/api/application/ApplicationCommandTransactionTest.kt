@@ -103,7 +103,7 @@ class ApplicationCommandTransactionTest : ApiTest() {
             contentType = MediaType.APPLICATION_JSON
             content = """{"productCode":"EXPRESS","amount":1000000,"termMonths":24,"purpose":"WORKING_CAPITAL"}"""
         }.andExpect { status { isCreated() } }.andReturn().response.contentAsString
-        val id = UUID.fromString(mapper.readTree(body).get("id").asString())
+        val id = UUID.fromString(apiJson(body).get("id").asString())
         jdbc.sql("""update applications set status = :status, bki_consent_at = now(),
             form = '{"finance":{"annualRevenue":9600000,"netProfit":1450000,"monthlyLoanPayments":38000},
                 "confirmations":{"dataAccurate":true}}'::jsonb where id = :id""")
