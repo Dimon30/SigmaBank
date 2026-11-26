@@ -7,8 +7,6 @@ import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
-import java.nio.file.Files
-import java.nio.file.Path
 import java.util.UUID
 
 class ApiViewContractTest : ApiTest() {
@@ -44,6 +42,5 @@ class ApiViewContractTest : ApiTest() {
         val schemas = mapper.readTree(bytes).get("components").get("schemas")
         assertThat(schemas.get("ApplicationView").get("properties").has("details")).isTrue()
         assertThat(schemas.get("Dossier").get("properties").has("context")).isTrue()
-        System.getenv("SIGMA_OPENAPI_OUT")?.let { Files.write(Path.of(it), bytes) }
     }
 }
