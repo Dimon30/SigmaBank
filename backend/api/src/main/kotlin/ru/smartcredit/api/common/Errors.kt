@@ -54,32 +54,32 @@ class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException::class, MethodArgumentTypeMismatchException::class)
     fun unreadable(e: Exception) =
-        response(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Некорректный формат запроса")
+        response(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Некорректный формат запроса", null)
 
     @ExceptionHandler(MissingRequestHeaderException::class)
     fun missingHeader(e: MissingRequestHeaderException) =
-        response(HttpStatus.BAD_REQUEST, "MISSING_HEADER", "Нужен заголовок ${e.headerName}")
+        response(HttpStatus.BAD_REQUEST, "MISSING_HEADER", "Нужен заголовок ${e.headerName}", null)
 
     @ExceptionHandler(MaxUploadSizeExceededException::class)
     fun tooLarge(e: MaxUploadSizeExceededException) =
-        response(HttpStatus.CONTENT_TOO_LARGE, "FILE_TOO_LARGE", "Файл больше 10 МБ")
+        response(HttpStatus.CONTENT_TOO_LARGE, "FILE_TOO_LARGE", "Файл больше 10 МБ", null)
 
     @ExceptionHandler(MissingServletRequestPartException::class, MultipartException::class)
     fun badMultipart(e: Exception) =
-        response(HttpStatus.BAD_REQUEST, "NO_FILE", "Приложите файл в поле file")
+        response(HttpStatus.BAD_REQUEST, "NO_FILE", "Приложите файл в поле file", null)
 
     @ExceptionHandler(NoResourceFoundException::class)
     fun noResource(e: NoResourceFoundException) =
-        response(HttpStatus.NOT_FOUND, "NOT_FOUND", "Ресурс не найден")
+        response(HttpStatus.NOT_FOUND, "NOT_FOUND", "Ресурс не найден", null)
 
     @ExceptionHandler(Exception::class)
     fun unexpected(e: Exception): ResponseEntity<ErrorResponse> {
         log.error("Необработанная ошибка", e)
-        return response(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Что-то пошло не так. Мы уже разбираемся")
+        return response(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Что-то пошло не так. Мы уже разбираемся", null)
     }
 
     /** Все обработчики возвращают один контракт; исключение не попадает в тело ответа. */
-    private fun response(status: HttpStatus, code: String, message: String, details: Any? = null): ResponseEntity<ErrorResponse> =
+    private fun response(status: HttpStatus, code: String, message: String, details: Any?): ResponseEntity<ErrorResponse> =
         ResponseEntity.status(status).body(ErrorResponse(code, message, details))
 
 }
