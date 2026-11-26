@@ -35,6 +35,14 @@ class OfferInteractionPolicyTest {
         assertThat(result.canSign).isFalse()
     }
 
+    @Test fun `сохранённое состояние EXPIRED также позволяет закрыть открытую заявку`() {
+        every { offer.state } returns "EXPIRED"
+        val result = OfferInteractionPolicy.read(app, product, offer, product, now)
+        assertThat(result.expired).isTrue()
+        assertThat(result.canAccept).isFalse()
+        assertThat(result.canDecline).isTrue()
+    }
+
     @Test fun `момент истечения согласован с проверкой команды принятия`() {
         every { offer.expiresAt } returns now
         assertThat(OfferInteractionPolicy.read(app, product, offer, product, now).canAccept).isTrue()

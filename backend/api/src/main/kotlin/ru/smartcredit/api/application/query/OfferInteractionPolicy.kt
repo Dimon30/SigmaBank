@@ -13,11 +13,11 @@ internal object OfferInteractionPolicy {
     fun read(app: Application, requested: Product?, offer: StoredOffer, product: Product,
         now: OffsetDateTime = OffsetDateTime.now()): OfferPresentation {
         val active = offer.state == "ACTIVE"
-        val expired = active && offer.expiresAt.isBefore(now)
+        val expired = offer.state == "EXPIRED" || (active && offer.expiresAt.isBefore(now))
         return OfferPresentation(
             isCounterOffer = counter(app, requested, offer, product),
             canAccept = active && !expired && allowed(app, ApplicationStatus.OFFER_ACCEPTED),
-            canDecline = active && allowed(app, ApplicationStatus.DECLINED),
+            canDecline = allowed(app, ApplicationStatus.DECLINED),
             canSign = offer.state == "ACCEPTED" && allowed(app, ApplicationStatus.SIGNED),
             expired = expired,
         )
