@@ -19,7 +19,7 @@ internal class RegistryElement(private val path: ArrayDeque<String>, private val
 
 /** Потоковое чтение и маршрутизация элементов к обработчикам отдельных разделов выписки. */
 internal object RegistryXmlReader {
-    private val handlers = RegistryIdentityElements.handlers + RegistryAddressElements.handlers +
+    private val handlers = RegistryIdentityElements.handlers +
         RegistryPersonElements.handlers + RegistryFinancialElements.handlers
 
     fun read(xml: ByteArray): RegistryExtract {
@@ -31,12 +31,14 @@ internal object RegistryXmlReader {
         val r = factory.createXMLStreamReader(ByteArrayInputStream(xml))
         val path = ArrayDeque<String>()
         val s = RegistryReadState()
+        val address = RegistryAddressElements(s)
         try {
             while (r.hasNext()) {
                 when (r.next()) {
                     XMLStreamConstants.START_ELEMENT -> {
                         path.addLast(r.localName)
-                        handlers[r.localName]?.invoke(RegistryElement(path, r), s)
+                        val element = RegistryElement(path, r)
+                        if (!address.read(r.localName, element)) handlers[r.localName]?.invoke(element, s)
                     }
                     XMLStreamConstants.END_ELEMENT -> {
                         RegistryPersonElements.end(path, s)

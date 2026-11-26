@@ -4,6 +4,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class RegistryXmlTest {
 
@@ -119,6 +121,63 @@ class RegistryXmlTest {
         assertThat(read.statusText).isEqualTo("Последний текст статуса")
         assertThat(read.authorizedCapital).isNull()
     }
+
+    @Test
+    fun `новый адрес имеет приоритет перед старым а одноимённые чужие элементы игнорируются`() {
+        val modern = """<СвМНЮЛ><Регион>02</Регион><НаимРегион>Новый регион</НаимРегион>
+            <НаселенПункт Наим="Посёлок"/><ГородСелПоселен Наим="Новый город"/></СвМНЮЛ>"""
+        val legacy = """<АдресРФ КодРегион="01"><Регион НаимРегион="Старый регион" ТипРегион="Республика"/>
+            <Город НаимГород="Старый город"/></АдресРФ>"""
+        val unrelated = """<Неизвестное><Регион>99</Регион><НаимРегион>Чужой регион</НаимРегион>
+            <НаселенПункт Наим="Чужой посёлок"/><ГородСелПоселен Наим="Чужой город"/>
+            <Город НаимГород="Чужой город"/><СвНО КодНО="9999" НаимНО="Чужая инспекция"/></Неизвестное>"""
+        for (address in listOf(modern + legacy, legacy + modern)) {
+            val read = RegistryXml.read(addressXml(unrelated + address + unrelated +
+                """<СвУчетНО><СвНО КодНО="0200" НаимНО="Нужная инспекция"/></СвУчетНО>"""))
+            assertThat(read.regionCode).isEqualTo("02")
+            assertThat(read.regionName).isEqualTo("Новый регион")
+            assertThat(read.locality).isEqualTo("Новый город")
+            assertThat(read.taxAuthorityCode).isEqualTo("0200")
+            assertThat(read.taxAuthorityName).isEqualTo("Нужная инспекция")
+        }
+    }
+
+    @Test
+    fun `параллельные и последующие чтения не разделяют адрес и инспекцию`() {
+        Executors.newVirtualThreadPerTaskExecutor().use { executor ->
+            val results = (1..40).map { index ->
+                executor.submit<RegistryExtract> {
+                    val address = if (index % 2 == 0)
+                        """<СвМНЮЛ><Регион>$index</Регион><НаимРегион>Регион $index</НаимРегион>
+                            <НаселенПункт Наим="Город $index"/></СвМНЮЛ>"""
+                    else """<АдресРФ КодРегион="$index"><Регион НаимРегион="Регион $index"/>
+                        <Город НаимГород="Город $index"/></АдресРФ>"""
+                    RegistryXml.read(addressXml(address +
+                        """<СвУчетНО><СвНО КодНО="$index" НаимНО="Инспекция $index"/></СвУчетНО>"""))
+                }
+            }
+            results.forEachIndexed { offset, future ->
+                val index = offset + 1
+                val read = future.get(10, TimeUnit.SECONDS)
+                assertThat(read.regionCode).isEqualTo(index.toString())
+                assertThat(read.regionName).isEqualTo("Регион $index")
+                assertThat(read.locality).isEqualTo("Город $index")
+                assertThat(read.taxAuthorityCode).isEqualTo(index.toString())
+                assertThat(read.taxAuthorityName).isEqualTo("Инспекция $index")
+            }
+        }
+        val empty = RegistryXml.read(addressXml(""))
+        assertThat(empty.regionCode).isNull()
+        assertThat(empty.regionName).isNull()
+        assertThat(empty.locality).isNull()
+        assertThat(empty.taxAuthorityCode).isNull()
+        assertThat(empty.taxAuthorityName).isNull()
+    }
+
+    private fun addressXml(body: String): ByteArray = """
+        <Файл><Документ><СвЮЛ ИНН="0199100220" ОГРН="1200110002740" ДатаОГРН="2020-03-17" ДатаВып="2026-10-21">
+        <СвНаимЮЛ НаимЮЛПолн="Тест"/>$body</СвЮЛ></Документ></Файл>
+    """.trimIndent().toByteArray()
 
     @Test
     fun `внешние сущности не обрабатываются`() {
