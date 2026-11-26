@@ -44,40 +44,42 @@ class GlobalExceptionHandler {
     private val log = LoggerFactory.getLogger(javaClass)
 
     @ExceptionHandler(ApiException::class)
-    fun api(e: ApiException) = ResponseEntity.status(e.status).body(ErrorResponse(e.code, e.message.orEmpty(), e.details))
+    fun api(e: ApiException) = response(e.status, e.code, e.message.orEmpty(), e.details)
 
     @ExceptionHandler(MethodArgumentNotValidException::class)
-    fun validation(e: MethodArgumentNotValidException) = ResponseEntity.badRequest().body(
-        ErrorResponse(
-            "VALIDATION_ERROR", "Проверьте заполнение полей",
-            e.bindingResult.fieldErrors.map { FieldProblem(it.field, it.defaultMessage ?: "некорректное значение") },
-        ),
+    fun validation(e: MethodArgumentNotValidException) = response(
+        HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Проверьте заполнение полей",
+        e.bindingResult.fieldErrors.map { FieldProblem(it.field, it.defaultMessage ?: "некорректное значение") },
     )
 
     @ExceptionHandler(HttpMessageNotReadableException::class, MethodArgumentTypeMismatchException::class)
     fun unreadable(e: Exception) =
-        ResponseEntity.badRequest().body(ErrorResponse("BAD_REQUEST", "Некорректный формат запроса"))
+        response(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Некорректный формат запроса")
 
     @ExceptionHandler(MissingRequestHeaderException::class)
     fun missingHeader(e: MissingRequestHeaderException) =
-        ResponseEntity.badRequest().body(ErrorResponse("MISSING_HEADER", "Нужен заголовок ${e.headerName}"))
+        response(HttpStatus.BAD_REQUEST, "MISSING_HEADER", "Нужен заголовок ${e.headerName}")
 
     @ExceptionHandler(MaxUploadSizeExceededException::class)
     fun tooLarge(e: MaxUploadSizeExceededException) =
-        ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(ErrorResponse("FILE_TOO_LARGE", "Файл больше 10 МБ"))
+        response(HttpStatus.CONTENT_TOO_LARGE, "FILE_TOO_LARGE", "Файл больше 10 МБ")
 
     @ExceptionHandler(MissingServletRequestPartException::class, MultipartException::class)
     fun badMultipart(e: Exception) =
-        ResponseEntity.badRequest().body(ErrorResponse("NO_FILE", "Приложите файл в поле file"))
+        response(HttpStatus.BAD_REQUEST, "NO_FILE", "Приложите файл в поле file")
 
     @ExceptionHandler(NoResourceFoundException::class)
     fun noResource(e: NoResourceFoundException) =
-        ResponseEntity.status(HttpStatus.NOT_FOUND).body(ErrorResponse("NOT_FOUND", "Ресурс не найден"))
+        response(HttpStatus.NOT_FOUND, "NOT_FOUND", "Ресурс не найден")
 
     @ExceptionHandler(Exception::class)
     fun unexpected(e: Exception): ResponseEntity<ErrorResponse> {
         log.error("Необработанная ошибка", e)
-        return ResponseEntity.internalServerError()
-            .body(ErrorResponse("INTERNAL_ERROR", "Что-то пошло не так. Мы уже разбираемся"))
+        return response(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Что-то пошло не так. Мы уже разбираемся")
     }
+
+    /** Все обработчики возвращают один контракт; исключение не попадает в тело ответа. */
+    private fun response(status: HttpStatus, code: String, message: String, details: Any? = null): ResponseEntity<ErrorResponse> =
+        ResponseEntity.status(status).body(ErrorResponse(code, message, details))
+
 }
