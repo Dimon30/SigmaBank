@@ -10,9 +10,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
-import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.auth.CurrentUser
-import ru.smartcredit.api.company.CompanyRepository
 
 /** Собирает ленту, сохраняя закрепление, порядок дат и пользовательские отметки прочтения. */
 @Service

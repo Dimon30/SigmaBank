@@ -1,7 +1,6 @@
 package ru.smartcredit.api.assistant
 
 import ru.smartcredit.api.application.query.ApplicationView
-import ru.smartcredit.api.assessment.CreditPolicy
 
 /** Факты для объяснения клиенту: публичные сведения заявки и редактирование свободного текста. */
 internal object ApplicationAssistantFacts {

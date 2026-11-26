@@ -1,6 +1,5 @@
 package ru.smartcredit.api.assessment
 
-import ru.smartcredit.api.common.MoneyFormat
 import ru.smartcredit.api.product.LoanMath
 import ru.smartcredit.api.product.Product
 import ru.smartcredit.api.assessment.CreditDecisionText.percent as pct

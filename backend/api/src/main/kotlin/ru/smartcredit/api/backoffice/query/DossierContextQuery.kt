@@ -3,11 +3,7 @@ package ru.smartcredit.api.backoffice.query
 import org.springframework.stereotype.Service
 import ru.smartcredit.api.backoffice.DossierContext
 import ru.smartcredit.api.auth.CurrentUser
-import ru.smartcredit.api.backoffice.DossierActions
-import ru.smartcredit.api.backoffice.DossierApplication
 import ru.smartcredit.api.company.CompanyService
-import ru.smartcredit.api.company.CompanyView
-import ru.smartcredit.api.document.DocumentView
 import ru.smartcredit.api.document.query.DocumentViewsQuery
 import java.util.UUID
 

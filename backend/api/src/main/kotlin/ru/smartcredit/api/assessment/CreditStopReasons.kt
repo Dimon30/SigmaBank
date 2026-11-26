@@ -1,8 +1,6 @@
 package ru.smartcredit.api.assessment
 
-import ru.smartcredit.api.assessment.CreditDecisionText.percent as pct
 import ru.smartcredit.api.common.MoneyFormat.rub
-import ru.smartcredit.api.product.Product
 import ru.smartcredit.fns.EntityStatus
 import java.math.BigDecimal
 

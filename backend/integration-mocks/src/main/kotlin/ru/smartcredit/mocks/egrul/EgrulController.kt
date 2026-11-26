@@ -1,6 +1,5 @@
 package ru.smartcredit.mocks.egrul
 
-import ru.smartcredit.fns.RegistryXmlWriter
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -10,12 +9,10 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
-import ru.smartcredit.fns.RegistryXml
 import ru.smartcredit.mocks.common.Simulation
 import ru.smartcredit.mocks.common.Source
 import ru.smartcredit.mocks.common.SourceBadRequestException
 import ru.smartcredit.mocks.registry.CompanyRegistry
-import java.time.LocalDate
 
 @RestController
 @RequestMapping("/egrul/v1")
@@ -32,7 +29,7 @@ class EgrulController(private val registry: CompanyRegistry, private val simulat
         val profile = registry.find(inn)
             ?: throw SourceBadRequestException("INVALID_INN", "ИНН $inn не прошёл проверку контрольных чисел")
         simulation.before(Source.EGRUL, inn)
-        val xml = RegistryXmlWriter.write(profile.extract.copy(extractDate = LocalDate.now()))
+        val xml = RegistryExtractXml.write(profile)
         return ResponseEntity.ok()
             .contentType(MediaType.parseMediaType("application/xml;charset=windows-1251"))
             .body(xml)

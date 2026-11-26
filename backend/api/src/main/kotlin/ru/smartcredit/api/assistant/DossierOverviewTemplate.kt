@@ -1,8 +1,6 @@
 package ru.smartcredit.api.assistant
 
-import ru.smartcredit.api.assessment.CreditPolicy
 import ru.smartcredit.api.backoffice.Dossier
-import java.time.OffsetDateTime
 
 internal object DossierOverviewTemplate {
     fun render(d: Dossier): String {

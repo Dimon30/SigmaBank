@@ -32,7 +32,7 @@ class ConveyorFailureHandlerTest {
     private val transitions = mockk<ApplicationTransitions>(relaxed = true)
     private val assessments = mockk<CreditDecisionRepository>(relaxed = true)
     private val transactions = mockk<PlatformTransactionManager>(relaxed = true)
-    private val handler = ConveyorFailureHandler(applications, transitions, assessments, TransactionTemplate(transactions))
+    private val handler = ConveyorFailureHandler(FailedConveyorAccess(applications), TechnicalDecisionWriter(assessments), TechnicalReviewTransition(transitions), TransactionTemplate(transactions))
     private val appId = UUID.randomUUID()
     private val app = mockk<Application> {
         every { id } returns appId

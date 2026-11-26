@@ -1,12 +1,7 @@
 package ru.smartcredit.api.assessment
 
-import ru.smartcredit.api.common.MoneyFormat
-import ru.smartcredit.api.product.LoanMath
 import ru.smartcredit.api.product.Product
-import ru.smartcredit.api.assessment.CreditDecisionText.percent as pct
 import java.math.BigDecimal
-import java.math.MathContext
-import java.math.RoundingMode
 
 enum class Outcome { APPROVED, COUNTER_OFFER, REJECTED, INFO_REQUESTED, MANUAL_REVIEW }
 

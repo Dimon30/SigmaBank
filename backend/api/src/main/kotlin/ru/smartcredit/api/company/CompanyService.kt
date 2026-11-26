@@ -6,16 +6,12 @@ import ru.smartcredit.api.common.NotFoundException
 import ru.smartcredit.api.integration.RegistryClient
 import ru.smartcredit.api.integration.SourceDataException
 import ru.smartcredit.api.integration.SourceUnavailableException
-import ru.smartcredit.fns.Activity
 import ru.smartcredit.fns.EntityKind
 import ru.smartcredit.fns.EntityStatus
 import ru.smartcredit.fns.Founder
-import ru.smartcredit.fns.Okved
-import ru.smartcredit.fns.RegistryXml
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.OffsetDateTime
-import java.time.Period
 import java.util.UUID
 
 data class ActivityView(val code: String, val name: String, val section: String?, val sectionName: String?)

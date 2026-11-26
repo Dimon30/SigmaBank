@@ -51,8 +51,9 @@ class AssessmentStageTest {
     private val products = mockk<ProductRepository>()
     private val inputProvider = mockk<AssessmentInputProvider>()
     private val transactions = mockk<PlatformTransactionManager>(relaxed = true)
-    private val stage = AssessmentStage(applications, transitions, events, assessments, scoringResults, products,
-        inputProvider, TransactionTemplate(transactions))
+    private val stage = AssessmentStage(AssessmentProcessing(AssessmentAccess(applications, products, inputProvider),
+        ScoringProcessing(ScoringCommit(scoringResults, events)),
+        AssessmentDecisionProcessing(AssessmentDecisionWriter(assessments), AssessmentDecisionTransition(transitions))), TransactionTemplate(transactions))
     private val appId = UUID.randomUUID()
     private val productId = UUID.randomUUID()
     private val app = mockk<Application> {

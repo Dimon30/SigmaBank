@@ -1,13 +1,7 @@
 package ru.smartcredit.api.feed
 
-import org.springframework.stereotype.Service
 import ru.smartcredit.api.application.Application
-import ru.smartcredit.api.application.ApplicationEvent
 import ru.smartcredit.api.application.ApplicationStatus
-import ru.smartcredit.api.application.EventRepository
-import ru.smartcredit.api.application.EventTypes
-import ru.smartcredit.api.application.query.ClientTimeline
-import ru.smartcredit.api.assessment.CreditPolicy
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.OffsetDateTime

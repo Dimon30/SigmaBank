@@ -4,7 +4,6 @@ import org.springframework.stereotype.Service
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.assessment.CreditDecisionRepository
-import ru.smartcredit.api.assessment.Reason
 import ru.smartcredit.api.common.Jsonb
 
 @Service

@@ -4,10 +4,6 @@ import org.springframework.stereotype.Service
 import ru.smartcredit.api.backoffice.DossierSources
 import ru.smartcredit.api.assessment.query.AssessmentSourceQueryService
 import ru.smartcredit.api.backoffice.SourceView
-import ru.smartcredit.api.integration.BkiReportData
-import ru.smartcredit.api.integration.StatementsData
-import ru.smartcredit.api.integration.TaxpayerData
-import ru.smartcredit.api.integration.TurnoverData
 import java.util.UUID
 
 /** Банковское представление одного снимка источников, без повторного чтения и сетевых запросов. */

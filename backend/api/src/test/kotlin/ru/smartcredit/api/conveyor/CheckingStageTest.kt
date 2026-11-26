@@ -39,7 +39,7 @@ class CheckingStageTest {
     private val tasks = mockk<TaskRepository>()
     private val manager = mockk<PlatformTransactionManager>()
     private val props = ConveyorProperties(stageDelay = Duration.ofSeconds(2))
-    private val stage = CheckingStage(applications, submissionValidator, transitions, assessments, tasks, props, TransactionTemplate(manager))
+    private val stage = CheckingStage(applications, submissionValidator, CheckingProgress(transitions, IncompleteApplicationRequest(assessments), tasks, props), TransactionTemplate(manager))
     private val appId = UUID.randomUUID()
     private val task = ConveyorTask(1, appId, Stage.CHECK, 1)
     private val now = OffsetDateTime.parse("2026-11-25T10:00:00Z")

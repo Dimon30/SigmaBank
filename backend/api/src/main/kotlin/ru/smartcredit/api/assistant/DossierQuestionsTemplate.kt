@@ -1,8 +1,6 @@
 package ru.smartcredit.api.assistant
 
-import ru.smartcredit.api.assessment.CreditPolicy
 import ru.smartcredit.api.backoffice.Dossier
-import java.time.OffsetDateTime
 
 internal object DossierQuestionsTemplate {
     fun render(d: Dossier): List<String> {
@@ -17,6 +15,5 @@ internal object DossierQuestionsTemplate {
             if (isEmpty()) add("Подтвердить цель кредита и график поступлений на ближайшие месяцы")
         }.take(3)
     }
-
 
 }

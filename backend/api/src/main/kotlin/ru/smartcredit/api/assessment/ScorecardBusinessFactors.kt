@@ -1,9 +1,7 @@
 package ru.smartcredit.api.assessment
 
 import ru.smartcredit.api.assessment.ScorecardFactor.create as f
-import ru.smartcredit.api.assessment.CreditDecisionText.percent as pct
 import java.math.BigDecimal
-import java.math.RoundingMode
 
 /** Факторы бизнеса для одного неизменяемого снимка оценки. */
 internal class ScorecardBusinessFactors(private val input: AssessmentInput) {

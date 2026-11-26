@@ -143,7 +143,6 @@ object RegistryXmlWriter {
         writeEndElement()
     }
 
-
     private fun writeCompanyNames(w: XMLStreamWriter, e: RegistryExtract, record: XMLStreamWriter.() -> Unit) {
         w.start("СвНаимЮЛ", "НаимЮЛПолн" to e.fullName)
         w.record()

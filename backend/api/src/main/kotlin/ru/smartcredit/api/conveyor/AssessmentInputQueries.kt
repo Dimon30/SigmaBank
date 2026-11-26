@@ -2,7 +2,6 @@ package ru.smartcredit.api.conveyor
 
 import org.springframework.stereotype.Component
 import ru.smartcredit.api.application.Application
-import ru.smartcredit.api.assessment.AssessmentInput
 import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.assessment.query.AssessmentSourceQueryService
 import ru.smartcredit.api.common.Jsonb

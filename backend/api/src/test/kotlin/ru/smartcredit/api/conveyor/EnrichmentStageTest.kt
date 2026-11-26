@@ -53,10 +53,12 @@ class EnrichmentStageTest {
     private val metrics = mockk<RuntimeMetrics>(relaxed = true)
     private val manager = mockk<PlatformTransactionManager>()
     private val props = ConveyorProperties(sourceAttempts = 3, retryBackoff = Duration.ofSeconds(3))
-    private val stage = EnrichmentStage(
-        applications, transitions, events, tasks, EnrichmentSources(companies, registry, sources, sourceResults, metrics),
-        props, TransactionTemplate(manager),
-    )
+    private val access = EnrichmentAccess(applications)
+    private val enrichmentEvents = EnrichmentEvents(events)
+    private val tx = TransactionTemplate(manager)
+    private val stage = EnrichmentStage(access,
+        EnrichmentSources(EnrichmentPlanQuery(companies), RegistryEnrichment(companies, registry), sources, sourceResults, EnrichmentFetcher(sourceResults, metrics)),
+        EnrichmentRetry(enrichmentEvents, props, tx), EnrichmentCompletion(access, enrichmentEvents, EnrichmentScoringTransition(transitions), tasks, props, tx))
     private val now = OffsetDateTime.parse("2026-11-25T23:30:00Z")
     private val company = Company(
         id = UUID.randomUUID(), inn = "0199100220", kind = EntityKind.UL, brand = null, ogrn = null, kpp = null,

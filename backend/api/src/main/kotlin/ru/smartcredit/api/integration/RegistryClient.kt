@@ -10,7 +10,6 @@ import org.springframework.web.client.ResourceAccessException
 import org.springframework.web.client.RestClient
 import ru.smartcredit.api.config.AppProperties
 import ru.smartcredit.fns.RegistryExtract
-import ru.smartcredit.fns.RegistryXml
 import ru.smartcredit.fns.TaxpayerId
 import java.net.http.HttpClient
 

@@ -5,10 +5,7 @@ import org.springframework.stereotype.Service
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.product.Product
 import ru.smartcredit.api.product.ProductRepository
-import ru.smartcredit.api.product.ProductService
 import ru.smartcredit.api.product.PurposeView
-import java.math.BigDecimal
-import java.math.RoundingMode
 
 data class ApplicationTermsView(
     @get:JsonIgnore val requestedProduct: Product?,

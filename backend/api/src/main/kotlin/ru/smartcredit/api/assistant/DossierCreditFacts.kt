@@ -1,8 +1,5 @@
 package ru.smartcredit.api.assistant
 
-import ru.smartcredit.api.assessment.CreditPolicy
-import ru.smartcredit.api.backoffice.Dossier
-
 import ru.smartcredit.api.backoffice.*
 internal object DossierCreditFacts {
     fun read(d: DossierCredit): Map<String, Any?> = mapOf(

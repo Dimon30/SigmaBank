@@ -1,7 +1,6 @@
 package ru.smartcredit.api.assistant
 
 import ru.smartcredit.api.application.query.ApplicationView
-import ru.smartcredit.api.assessment.CreditPolicy
 
 /** Объяснение для клиента при недоступности модели, по данным его кабинета. */
 internal object ApplicationExplanationTemplate {

@@ -5,8 +5,6 @@ import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.assessment.query.AssessmentSourceQueryService
 import ru.smartcredit.api.company.Company
-import ru.smartcredit.fns.EntityKind
-import ru.smartcredit.fns.Okved
 
 import ru.smartcredit.api.integration.TaxpayerData
 import ru.smartcredit.api.integration.TurnoverData

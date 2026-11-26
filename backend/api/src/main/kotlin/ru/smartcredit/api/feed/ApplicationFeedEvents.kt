@@ -7,10 +7,6 @@ import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.application.query.ClientTimeline
-import ru.smartcredit.api.assessment.CreditPolicy
-import java.math.BigDecimal
-import java.math.RoundingMode
-import java.time.OffsetDateTime
 
 private val PIPELINE_STEPS = setOf(ApplicationStatus.CHECKING, ApplicationStatus.ENRICHMENT, ApplicationStatus.SCORING)
 
