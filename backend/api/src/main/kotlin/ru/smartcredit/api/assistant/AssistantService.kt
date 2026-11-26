@@ -11,11 +11,8 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
 import ru.smartcredit.api.application.query.ApplicationQueryService
-import ru.smartcredit.api.application.query.ApplicationView
-import ru.smartcredit.api.assessment.CreditPolicy
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.backoffice.BankQueryService
-import ru.smartcredit.api.backoffice.Dossier
 import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.config.AppProperties
@@ -90,30 +87,12 @@ class AssistantService(
 
     fun explain(user: CurrentUser, applicationId: UUID): Explanation {
         val app = applications.view(user, applicationId)
-        val template = Templates.explanation(app)
-        val facts = clientFacts(app)
+        val template = ApplicationExplanationTemplate.render(app)
+        val facts = ApplicationAssistantFacts.read(app)
         val ai = llm.chat(EXPLAIN_SYSTEM, json.write(facts), null, 220, props.llm.answerTimeout)
             ?.let(::cleanText)?.takeIf { it.length in 20..1200 }
         return if (ai != null) Explanation(ai, AnswerSource.AI, llm.model) else Explanation(template, AnswerSource.TEMPLATE, null)
     }
-
-    /** Только то, что клиент и так видит в кабинете, без внутренних метрик банка; свободный текст — через Redact. */
-    private fun clientFacts(app: ApplicationView): Map<String, Any?> = mapOf(
-        "статус" to app.stage.title,
-        "описание статуса" to app.stage.description,
-        "следующий шаг" to app.stage.nextStep,
-        "продукт" to app.product?.name,
-        "запрошено" to app.amount?.let(CreditPolicy::rub),
-        "срок, мес." to app.termMonths,
-        "решение" to app.decision?.let { mapOf("итог" to Redact.text(it.message), "причины" to it.reasons.map(Redact::text)) },
-        "предложение банка" to app.offer?.let {
-            mapOf("сумма" to CreditPolicy.rub(it.amount), "срок, мес." to it.termMonths, "ставка, %" to it.rate,
-                "платёж в месяц" to CreditPolicy.rub(it.monthlyPayment), "отличия от заявки" to it.changes)
-        },
-        "запрос банка" to app.infoRequest?.takeIf { it.state == "OPEN" }?.let {
-            mapOf("вопрос" to Redact.text(it.question), "документы" to it.requiredDocuments.map(Redact::text))
-        },
-    )
 
     // ---------------------------------------------------------------- саммари досье для аналитика
 
@@ -121,9 +100,9 @@ class AssistantService(
         val dossier = bank.dossier(user, applicationId)
         val key = "$applicationId:${dossier.timeline.lastOrNull()?.id}:${dossier.documents.size}"
         summaries[key]?.let { return it }
-        val facts = Templates.dossierFacts(dossier)
+        val facts = DossierAssistantFacts.read(dossier)
         val ai = llm.chat(SUMMARY_SYSTEM, json.write(facts), SUMMARY_SCHEMA, 450, props.llm.answerTimeout)?.let(::summaryAi)
-        val result = ai ?: Templates.summary(dossier)
+        val result = ai ?: DossierSummaryTemplate.render(dossier)
         if (summaries.size > 500) summaries.clear()
         summaries[key] = result
         return result
@@ -276,41 +255,4 @@ object TaskParser {
         if (Regex("на (один )?год").containsMatchIn(t)) return 12
         return null
     }
-}
-
-/** Шаблонные ответы — по тем же фактам, что получает модель. */
-object Templates {
-
-    fun explanation(app: ApplicationView): String = buildString {
-        append(app.stage.description.trimEnd('.')).append(". ")
-        app.decision?.let { d ->
-            if (d.reasons.isNotEmpty()) append("Главное: ").append(d.reasons.take(2).joinToString("; ") { it.trimEnd('.') }).append(". ")
-        }
-        app.offer?.takeIf { it.state == "ACTIVE" }?.let {
-            append("Банк предлагает ${CreditPolicy.rub(it.amount)} на ${it.termMonths} мес. под ${it.rate}% — платёж ${CreditPolicy.rub(it.monthlyPayment)} в месяц. ")
-        }
-        app.stage.nextStep?.let { append("Что дальше: ").append(it.trimEnd('.')).append('.') }
-    }.trim()
-
-    /** Факты досье для модели: без ФИО и реквизитов; тексты причин и сверки — через Redact (в них бывают ИНН). */
-    fun dossierFacts(d: Dossier): Map<String, Any?> = mapOf(
-        "заявка" to mapOf("продукт" to d.application.productName, "сумма" to d.application.amount?.let(CreditPolicy::rub),
-            "срок, мес." to d.application.termMonths, "цель" to d.application.purposeTitle, "статус" to d.application.statusTitle),
-        "компания" to mapOf("тип" to d.company.kindTitle, "в бизнесе, мес." to d.company.businessAgeMonths,
-            "вид деятельности" to d.company.mainActivity?.name),
-        "скоринг" to d.scoring?.let { s ->
-            mapOf("балл" to s.score, "грейд" to s.grade, "факторы" to s.factors.map { "${it.title}: ${it.value} (${if (it.points > 0) "+" else ""}${it.points})" })
-        },
-        "решение системы" to d.decisions.lastOrNull()?.let { mapOf("исход" to it.outcome.name, "рекомендация" to it.recommendation?.name,
-            "причины" to it.reasons.map { r -> Redact.text(r.title) }) },
-        "кредитная история" to d.creditReport?.let { b -> mapOf("обязательств" to b.summary.activeObligations,
-            "платежи в месяц" to CreditPolicy.rub(b.summary.monthlyPayments), "текущая просрочка" to CreditPolicy.rub(b.summary.currentOverdue),
-            "худшая просрочка за 24 мес., дн." to b.summary.worstOverdueDays24m, "запросов за 30 дн." to b.inquiries30d) },
-        "источники" to d.sources.map { "${it.title}: ${it.statusTitle}" },
-        "документы" to d.documents.map { doc -> mapOf("вид" to doc.kindTitle, "год" to doc.year, "статус" to doc.statusTitle,
-            "сверка" to doc.checks.filter { it.ok == false }.map { Redact.text(it.text) }) },
-    )
-
-    fun summary(d: Dossier): DossierSummary = DossierSummaryTemplate.render(d)
-
 }
