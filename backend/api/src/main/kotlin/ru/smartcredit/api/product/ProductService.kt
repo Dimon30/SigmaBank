@@ -204,26 +204,7 @@ class ProductService(private val products: ProductRepository, private val compan
         )
     }
 
-    fun view(p: Product) = ProductView(
-        code = p.code,
-        name = p.name,
-        tagline = p.tagline,
-        description = p.description,
-        purposes = p.purposes.map { PurposeView(it, it.title, it.hint) },
-        minAmount = p.minAmount,
-        maxAmount = p.maxAmount,
-        minTermMonths = p.minTermMonths,
-        maxTermMonths = p.maxTermMonths,
-        rateFrom = p.baseRate,
-        collateral = p.collateral,
-        collateralTitle = p.collateral.title,
-        guaranteeRequired = p.guaranteeRequired,
-        minBusinessAgeMonths = p.minBusinessAgeMonths,
-        repayment = p.repayment,
-        repaymentTitle = p.repayment.title,
-        requiredDocuments = p.requiredDocuments,
-        advantages = p.advantages,
-    )
+    fun view(p: Product) = ProductViews.view(p)
 
     private fun rub(value: BigDecimal) = "%,d ₽".format(value.setScale(0, RoundingMode.HALF_UP).toLong()).replace(',', ' ')
 }
