@@ -1,7 +1,7 @@
 package ru.smartcredit.api.application.usecase
 
 import ru.smartcredit.api.application.Transitions
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.common.ConflictException
 import ru.smartcredit.api.common.Idempotency
 import java.time.OffsetDateTime
@@ -18,7 +18,7 @@ import java.util.UUID
 @Component
 internal class ApplicationOfferCommands(
     private val access: ApplicationAccess,
-    private val assessments: AssessmentRepository,
+    private val assessments: CreditDecisionRepository,
     private val transitions: ApplicationTransitions,
     private val idempotency: Idempotency,
 ) {

@@ -10,7 +10,7 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import ru.smartcredit.api.ApiTest
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.assessment.InfoRequestDraft
 import ru.smartcredit.api.assessment.OfferTerms
 import ru.smartcredit.api.assessment.Outcome
@@ -26,7 +26,7 @@ class ApplicationQueryTest : ApiTest() {
     private lateinit var jdbc: JdbcClient
 
     @Autowired
-    private lateinit var assessments: AssessmentRepository
+    private lateinit var assessments: CreditDecisionRepository
 
     @Autowired
     private lateinit var products: ProductRepository

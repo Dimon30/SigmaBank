@@ -13,7 +13,8 @@ import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
+import ru.smartcredit.api.assessment.SourceResultRepository
 import ru.smartcredit.api.assessment.InfoRequestDraft
 import ru.smartcredit.api.assessment.OfferTerms
 import ru.smartcredit.api.assessment.Outcome
@@ -34,7 +35,8 @@ import java.util.UUID
 class BankQueryTest : ApiTest() {
     @Autowired private lateinit var jdbc: JdbcClient
     @Autowired private lateinit var applications: ApplicationRepository
-    @Autowired private lateinit var assessments: AssessmentRepository
+    @Autowired private lateinit var assessments: CreditDecisionRepository
+    @Autowired private lateinit var sourceResults: SourceResultRepository
     @Autowired private lateinit var contracts: ContractRepository
     @Autowired private lateinit var events: EventRepository
     @Autowired private lateinit var users: UserRepository
@@ -103,10 +105,10 @@ class BankQueryTest : ApiTest() {
         val inn = jdbc.sql("select inn from companies where id = :id").param("id", app.companyId).query(String::class.java).single()
         val taxpayer = TaxpayerData(inn, 2025, 3, listOf("УСН"), null, null, BigDecimal("100000"),
             BigDecimal.ZERO, 0, false, false, false, "MICRO")
-        assessments.saveSource(id, SourceCode.PB, "OK", taxpayer, 12, null)
-        assessments.saveSource(id, SourceCode.GIRBO, "UNAVAILABLE", mapOf("ignored" to true), 20, "Источник не ответил")
-        assessments.saveSource(id, SourceCode.BKI, "NOT_FOUND", null, 10, "Кредитной истории нет")
-        assessments.saveSource(id, SourceCode.ABS, "OK", TurnoverData(inn, true, 12, BigDecimal("800000"), null), 8, null)
+        sourceResults.saveSource(id, SourceCode.PB, "OK", taxpayer, 12, null)
+        sourceResults.saveSource(id, SourceCode.GIRBO, "UNAVAILABLE", mapOf("ignored" to true), 20, "Источник не ответил")
+        sourceResults.saveSource(id, SourceCode.BKI, "NOT_FOUND", null, 10, "Кредитной истории нет")
+        sourceResults.saveSource(id, SourceCode.ABS, "OK", TurnoverData(inn, true, 12, BigDecimal("800000"), null), 8, null)
         val scoringId = jdbc.sql("""
             insert into scoring_results (application_id, model_version, score, grade, pd, factors, inputs)
             values (:id, 'test-scorecard', 720, 'A', 0.015, '[]'::jsonb, '{}'::jsonb) returning id

@@ -22,7 +22,7 @@ import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.assessment.OfferTerms
 import ru.smartcredit.api.assessment.Outcome
 import ru.smartcredit.api.assessment.PolicyDecision
@@ -42,7 +42,7 @@ class ContractTransactionTest : ApiTest() {
     @Autowired private lateinit var disbursement: LoanDisbursementService
     @Autowired private lateinit var contracts: ContractRepository
     @Autowired private lateinit var applications: ApplicationRepository
-    @Autowired private lateinit var assessments: AssessmentRepository
+    @Autowired private lateinit var assessments: CreditDecisionRepository
     @Autowired private lateinit var events: EventRepository
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var companies: CompanyRepository

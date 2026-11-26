@@ -20,7 +20,7 @@ import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.SourceResultRepository
 import ru.smartcredit.api.assessment.StoredSourceResult
 import ru.smartcredit.api.company.Company
 import ru.smartcredit.api.company.CompanyRepository
@@ -49,12 +49,12 @@ class EnrichmentStageTest {
     private val companies = mockk<CompanyRepository>(relaxed = true)
     private val registry = mockk<RegistryClient>()
     private val sources = mockk<SourceClients>()
-    private val assessments = mockk<AssessmentRepository>()
+    private val sourceResults = mockk<SourceResultRepository>()
     private val metrics = mockk<RuntimeMetrics>(relaxed = true)
     private val manager = mockk<PlatformTransactionManager>()
     private val props = ConveyorProperties(sourceAttempts = 3, retryBackoff = Duration.ofSeconds(3))
     private val stage = EnrichmentStage(
-        applications, transitions, events, tasks, EnrichmentSources(companies, registry, sources, assessments, metrics),
+        applications, transitions, events, tasks, EnrichmentSources(companies, registry, sources, sourceResults, metrics),
         props, TransactionTemplate(manager),
     )
     private val now = OffsetDateTime.parse("2026-11-25T23:30:00Z")
@@ -82,8 +82,8 @@ class EnrichmentStageTest {
         SourceCode.entries.forEach { stored[it] = result(it, "OK") }
         every { applications.findById(app.id) } returns app
         every { companies.findById(company.id) } returns company
-        every { assessments.sources(app.id) } answers { stored.values.toList() }
-        every { assessments.saveSource(app.id, any(), any(), any(), any(), any()) } answers {
+        every { sourceResults.sources(app.id) } answers { stored.values.toList() }
+        every { sourceResults.saveSource(app.id, any(), any(), any(), any(), any()) } answers {
             assertThat(transactionActive).isFalse()
             val source = arg<SourceCode>(1)
             stored[source] = result(source, arg(2), arg(5))
@@ -120,7 +120,7 @@ class EnrichmentStageTest {
 
         verify { registry wasNot Called }
         verify { sources wasNot Called }
-        verify(exactly = 0) { assessments.saveSource(any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { sourceResults.saveSource(any(), any(), any(), any(), any(), any()) }
         verify(exactly = 0) { metrics.elapsed(any(), any(), any(), any()) }
         verify { transitions.transition(app, ApplicationStatus.SCORING, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED) }
         verify { tasks.enqueue(app.id, Stage.ASSESS, props.stageDelay) }
@@ -164,7 +164,7 @@ class EnrichmentStageTest {
         assertThat(stage.run(task)).isEqualTo(StageOutcome.Done)
 
         verify(exactly = 1) {
-            assessments.saveSource(app.id, SourceCode.GIRBO, "NOT_FOUND", null, 0, "ИП не сдают бухгалтерскую отчётность в ГИР БО")
+            sourceResults.saveSource(app.id, SourceCode.GIRBO, "NOT_FOUND", null, 0, "ИП не сдают бухгалтерскую отчётность в ГИР БО")
         }
         verify { sources wasNot Called }
     }
@@ -177,7 +177,7 @@ class EnrichmentStageTest {
 
         stage.run(task)
 
-        verify(exactly = 0) { assessments.saveSource(app.id, SourceCode.GIRBO, any(), any(), any(), any()) }
+        verify(exactly = 0) { sourceResults.saveSource(app.id, SourceCode.GIRBO, any(), any(), any(), any()) }
         verify { sources wasNot Called }
         assertThat(stored.getValue(SourceCode.GIRBO).status).isEqualTo(status)
     }
@@ -237,7 +237,7 @@ class EnrichmentStageTest {
         assertThat(stage.run(task)).isEqualTo(StageOutcome.RetryLater("Недоступны: EGRUL", props.retryBackoff))
 
         verify {
-            assessments.saveSource(app.id, SourceCode.EGRUL, "UNAVAILABLE", null, any(),
+            sourceResults.saveSource(app.id, SourceCode.EGRUL, "UNAVAILABLE", null, any(),
                 if (error == "format") "Неверный формат выписки" else "Реестр недоступен")
         }
         verify(exactly = 0) { companies.applyRegistry(any(), any()) }
@@ -270,7 +270,7 @@ class EnrichmentStageTest {
         assertThat(stage.run(task)).isEqualTo(StageOutcome.Done)
 
         verify { companies wasNot Called }
-        verify { assessments wasNot Called }
+        verify { sourceResults wasNot Called }
         verify { registry wasNot Called }
         verify { sources wasNot Called }
         assertThat(transactionCount).isZero()

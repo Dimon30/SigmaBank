@@ -11,7 +11,8 @@ import org.springframework.test.web.servlet.post
 import ru.smartcredit.api.ApiTest
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationRepository
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
+import ru.smartcredit.api.assessment.SourceResultRepository
 import ru.smartcredit.api.assessment.InfoRequestDraft
 import ru.smartcredit.api.company.CompanyRepository
 import ru.smartcredit.api.document.query.DocumentQueryService
@@ -31,7 +32,8 @@ class DocumentQueryTest : ApiTest() {
     @Autowired private lateinit var companies: CompanyRepository
     @Autowired private lateinit var documents: DocumentRepository
     @Autowired private lateinit var storage: DocumentStorage
-    @Autowired private lateinit var assessments: AssessmentRepository
+    @Autowired private lateinit var assessments: CreditDecisionRepository
+    @Autowired private lateinit var sourceResults: SourceResultRepository
     @Autowired private lateinit var queries: DocumentQueryService
     @Autowired private lateinit var jdbc: JdbcClient
 
@@ -84,7 +86,7 @@ class DocumentQueryTest : ApiTest() {
         assertThat(check(initial, "с выручкой, указанной в заявке").get("ok").asBoolean()).isTrue()
 
         val company = companies.findById(app.companyId)!!
-        assessments.saveSource(app.id, SourceCode.GIRBO, "OK", StatementsData(company.inn,
+        sourceResults.saveSource(app.id, SourceCode.GIRBO, "OK", StatementsData(company.inn,
             DocumentEvidencePolicy.latestYear(), emptyMap(), mapOf("2110" to BigDecimal("28000000"))), 1, null)
         mvc.patch("/api/v1/client/applications/${app.id}") {
             header("Authorization", "Bearer $owner")

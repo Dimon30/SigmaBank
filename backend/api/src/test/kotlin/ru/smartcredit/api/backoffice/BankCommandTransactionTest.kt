@@ -17,7 +17,7 @@ import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventRepository
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.assessment.Outcome
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.auth.UserRepository
@@ -29,7 +29,7 @@ import java.util.UUID
 class BankCommandTransactionTest : ApiTest() {
     @Autowired private lateinit var service: BankService
     @Autowired private lateinit var applications: ApplicationRepository
-    @Autowired private lateinit var assessments: AssessmentRepository
+    @Autowired private lateinit var assessments: CreditDecisionRepository
     @Autowired private lateinit var events: EventRepository
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var jdbc: JdbcClient

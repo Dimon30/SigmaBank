@@ -8,7 +8,7 @@ import ru.smartcredit.api.application.ApplicationSubmissionValidator
 import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventTypes
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.assessment.InfoRequestDraft
 
 /** Проверка полноты заявки: запрос уточнений либо передача на обогащение в одной транзакции. */
@@ -17,7 +17,7 @@ class CheckingStage(
     private val applications: ApplicationRepository,
     private val submissionValidator: ApplicationSubmissionValidator,
     private val transitions: ApplicationTransitions,
-    private val assessments: AssessmentRepository,
+    private val assessments: CreditDecisionRepository,
     private val tasks: TaskRepository,
     private val props: ConveyorProperties,
     private val tx: TransactionTemplate,

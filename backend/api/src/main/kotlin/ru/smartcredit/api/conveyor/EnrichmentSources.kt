@@ -2,7 +2,7 @@ package ru.smartcredit.api.conveyor
 
 import org.springframework.stereotype.Component
 import ru.smartcredit.api.application.Application
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.SourceResultRepository
 import ru.smartcredit.api.assessment.StoredSourceResult
 import ru.smartcredit.api.company.CompanyRepository
 import ru.smartcredit.api.integration.RegistryClient
@@ -23,12 +23,12 @@ class EnrichmentSources(
     private val companies: CompanyRepository,
     private val registry: RegistryClient,
     private val sources: SourceClients,
-    private val assessments: AssessmentRepository,
+    private val sourceResults: SourceResultRepository,
     private val metrics: RuntimeMetrics,
 ) {
     fun collect(app: Application): List<StoredSourceResult> {
         val company = companies.findById(app.companyId)!!
-        val cached = assessments.sources(app.id).associateBy { it.source }
+        val cached = sourceResults.sources(app.id).associateBy { it.source }
         val consent = consentDate(app.bkiConsentAt)
 
         fun fetch(source: SourceCode, call: () -> SourceResult<Any>) {
@@ -42,9 +42,9 @@ class EnrichmentSources(
                 is SourceResult.Unavailable -> "unavailable"
             }, started)
             when (result) {
-                is SourceResult.Ok -> assessments.saveSource(app.id, source, "OK", result.data, latency, null)
-                is SourceResult.NotFound -> assessments.saveSource(app.id, source, "NOT_FOUND", null, latency, result.message)
-                is SourceResult.Unavailable -> assessments.saveSource(app.id, source, "UNAVAILABLE", null, latency, result.message)
+                is SourceResult.Ok -> sourceResults.saveSource(app.id, source, "OK", result.data, latency, null)
+                is SourceResult.NotFound -> sourceResults.saveSource(app.id, source, "NOT_FOUND", null, latency, result.message)
+                is SourceResult.Unavailable -> sourceResults.saveSource(app.id, source, "UNAVAILABLE", null, latency, result.message)
             }
         }
 
@@ -63,12 +63,12 @@ class EnrichmentSources(
         if (company.kind == EntityKind.UL) {
             fetch(SourceCode.GIRBO) { sources.statements(company.inn) }
         } else if (cached[SourceCode.GIRBO] == null) {
-            assessments.saveSource(app.id, SourceCode.GIRBO, "NOT_FOUND", null, 0, "ИП не сдают бухгалтерскую отчётность в ГИР БО")
+            sourceResults.saveSource(app.id, SourceCode.GIRBO, "NOT_FOUND", null, 0, "ИП не сдают бухгалтерскую отчётность в ГИР БО")
         }
         fetch(SourceCode.BKI) { sources.creditReport(company.inn, consent) }
         fetch(SourceCode.ABS) { sources.turnover(company.inn) }
 
-        return assessments.sources(app.id)
+        return sourceResults.sources(app.id)
     }
 
     private fun consentDate(at: OffsetDateTime?): LocalDate =

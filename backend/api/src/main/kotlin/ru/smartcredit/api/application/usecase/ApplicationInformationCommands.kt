@@ -2,7 +2,7 @@ package ru.smartcredit.api.application.usecase
 
 import ru.smartcredit.api.application.ApplicationProcessQueue
 import ru.smartcredit.api.application.Transitions
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.common.ConflictException
 import ru.smartcredit.api.document.query.DocumentQueryService
@@ -19,7 +19,7 @@ import java.util.UUID
 @Component
 internal class ApplicationInformationCommands(
     private val access: ApplicationAccess,
-    private val assessments: AssessmentRepository,
+    private val assessments: CreditDecisionRepository,
     private val documents: DocumentQueryService,
     private val transitions: ApplicationTransitions,
     private val processQueue: ApplicationProcessQueue,

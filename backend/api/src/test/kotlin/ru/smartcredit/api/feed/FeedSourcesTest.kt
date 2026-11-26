@@ -9,7 +9,7 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.transaction.annotation.Transactional
 import ru.smartcredit.api.ApiTest
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.SourceResultRepository
 import ru.smartcredit.api.integration.SourceCode
 import ru.smartcredit.api.integration.TaxpayerData
 import ru.smartcredit.api.integration.TurnoverData
@@ -17,7 +17,7 @@ import java.math.BigDecimal
 import java.util.UUID
 
 class FeedSourcesTest : ApiTest() {
-    @Autowired private lateinit var assessments: AssessmentRepository
+    @Autowired private lateinit var sourceResults: SourceResultRepository
     @Autowired private lateinit var jdbc: JdbcClient
 
     @Test
@@ -34,20 +34,20 @@ class FeedSourcesTest : ApiTest() {
         jdbc.sql("update applications set status = 'SUBMITTED', updated_at = '2099-01-01T00:00:00Z' where id = :id")
             .param("id", id).update()
         val malformed = mapOf("unrelated" to true)
-        assessments.saveSource(id, SourceCode.PB, "UNAVAILABLE", malformed, 1, "Нет ответа")
-        assessments.saveSource(id, SourceCode.ABS, "OK",
+        sourceResults.saveSource(id, SourceCode.PB, "UNAVAILABLE", malformed, 1, "Нет ответа")
+        sourceResults.saveSource(id, SourceCode.ABS, "OK",
             TurnoverData("0199100220", true, 12, BigDecimal("7000000"), null), 1, null)
 
         assertThat(segments(token)).contains("Клиент банка")
             .doesNotContain("Микропредприятие", "Малое предприятие", "Среднее предприятие")
 
-        assessments.saveSource(id, SourceCode.PB, "OK", TaxpayerData("0199100220", 2025, 10, listOf("УСН"),
+        sourceResults.saveSource(id, SourceCode.PB, "OK", TaxpayerData("0199100220", 2025, 10, listOf("УСН"),
             null, null, BigDecimal.ZERO, BigDecimal.ZERO, 0, false, false, false, "SMALL"), 1, null)
-        assessments.saveSource(id, SourceCode.ABS, "UNAVAILABLE", malformed, 1, "Нет ответа")
+        sourceResults.saveSource(id, SourceCode.ABS, "UNAVAILABLE", malformed, 1, "Нет ответа")
 
         assertThat(segments(token)).contains("Малое предприятие").doesNotContain("Клиент банка", "Микропредприятие")
 
-        assessments.saveSource(id, SourceCode.PB, "UNAVAILABLE", malformed, 1, "Нет ответа")
+        sourceResults.saveSource(id, SourceCode.PB, "UNAVAILABLE", malformed, 1, "Нет ответа")
 
         assertThat(segments(token)).contains("Микропредприятие").doesNotContain("Малое предприятие", "Клиент банка")
     }

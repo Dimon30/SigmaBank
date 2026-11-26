@@ -1,127 +1,15 @@
 package ru.smartcredit.api.assessment
 
-import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import ru.smartcredit.api.common.Jsonb
-import ru.smartcredit.api.integration.SourceCode
-import java.math.BigDecimal
+import org.springframework.jdbc.core.RowMapper
 import java.time.OffsetDateTime
 import java.util.UUID
 
-data class StoredSourceResult(
-    val source: SourceCode,
-    val status: String,
-    val payload: String?,
-    val latencyMs: Int?,
-    val error: String?,
-    val createdAt: OffsetDateTime,
-)
-
-data class StoredScoring(
-    val id: Long,
-    val modelVersion: String,
-    val score: Int,
-    val grade: String,
-    val pd: BigDecimal,
-    val factors: String,
-    val inputs: String,
-    val createdAt: OffsetDateTime,
-)
-
-data class StoredDecision(
-    val id: Long,
-    val outcome: Outcome,
-    val decidedBy: String,
-    val employeeId: UUID?,
-    val policyVersion: String,
-    val scoringId: Long?,
-    val recommendation: Outcome?,
-    val reasons: String,
-    val clientMessage: String,
-    val metrics: String,
-    val comment: String?,
-    val createdAt: OffsetDateTime,
-)
-
-data class StoredOffer(
-    val id: Long,
-    val decisionId: Long,
-    val productId: UUID,
-    val amount: BigDecimal,
-    val termMonths: Int,
-    val rate: BigDecimal,
-    val monthlyPayment: BigDecimal,
-    val state: String,
-    val expiresAt: OffsetDateTime,
-    val createdAt: OffsetDateTime,
-)
-
-data class StoredInfoRequest(
-    val id: Long,
-    val requestedBy: String,
-    val employeeId: UUID?,
-    val reasonCode: String,
-    val question: String,
-    val requiredDocuments: String,
-    val answer: String?,
-    val state: String,
-    val createdAt: OffsetDateTime,
-    val answeredAt: OffsetDateTime?,
-)
-
-/** Результаты конвейера по заявке: ответы источников, скоринг, решения, предложения, запросы информации. */
+/** Решения и связанные с ними предложения и запросы информации. Запись использует транзакцию вызывающего сценария. */
 @Repository
-class AssessmentRepository(private val jdbc: JdbcClient, private val json: Jsonb) {
-
-    fun saveSource(applicationId: UUID, source: SourceCode, status: String, payload: Any?, latencyMs: Long, error: String?) {
-        jdbc.sql(
-            """
-            insert into integration_results (application_id, source, status, payload, latency_ms, error)
-            values (:app, :source, :status, cast(:payload as jsonb), :latency, :error)
-            on conflict (application_id, source) do update set status = excluded.status, payload = excluded.payload,
-                latency_ms = excluded.latency_ms, error = excluded.error, created_at = now()
-            """,
-        )
-            .param("app", applicationId).param("source", source.name).param("status", status)
-            .param("payload", payload?.let(json::write)).param("latency", latencyMs.toInt()).param("error", error)
-            .update()
-    }
-
-    fun sources(applicationId: UUID): List<StoredSourceResult> =
-        jdbc.sql("select * from integration_results where application_id = :app order by id").param("app", applicationId)
-            .query { rs, _ ->
-                StoredSourceResult(
-                    SourceCode.valueOf(rs.getString("source")), rs.getString("status"), rs.getString("payload"),
-                    rs.getObject("latency_ms", Integer::class.java)?.toInt(), rs.getString("error"),
-                    rs.getObject("created_at", OffsetDateTime::class.java),
-                )
-            }.list()
-
-    fun saveScoring(applicationId: UUID, result: ScoreResult, inputs: AssessmentInput): Long =
-        jdbc.sql(
-            """
-            insert into scoring_results (application_id, model_version, score, grade, pd, factors, inputs)
-            values (:app, :model, :score, :grade, :pd, cast(:factors as jsonb), cast(:inputs as jsonb))
-            returning id
-            """,
-        )
-            .param("app", applicationId).param("model", result.modelVersion).param("score", result.score)
-            .param("grade", result.grade.name).param("pd", result.grade.pd).param("factors", json.write(result.factors))
-            .param("inputs", json.write(inputs))
-            .query(Long::class.java).single()
-
-    fun latestScoring(applicationId: UUID): StoredScoring? =
-        jdbc.sql("select * from scoring_results where application_id = :app order by id desc limit 1")
-            .param("app", applicationId)
-            .query { rs, _ ->
-                StoredScoring(
-                    rs.getLong("id"), rs.getString("model_version"), rs.getInt("score"), rs.getString("grade"),
-                    rs.getBigDecimal("pd"), rs.getString("factors"), rs.getString("inputs"),
-                    rs.getObject("created_at", OffsetDateTime::class.java),
-                )
-            }.optional().orElse(null)
-
+class CreditDecisionRepository(private val jdbc: JdbcClient, private val json: Jsonb) {
     fun saveDecision(
         applicationId: UUID, d: PolicyDecision, decidedBy: String, employeeId: UUID?, scoringId: Long?, comment: String? = null,
     ): Long = jdbc.sql(

@@ -25,7 +25,8 @@ import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.assessment.AssessmentInput
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
+import ru.smartcredit.api.assessment.ScoringResultRepository
 import ru.smartcredit.api.assessment.CreditPolicy
 import ru.smartcredit.api.assessment.Grade
 import ru.smartcredit.api.assessment.InfoRequestDraft
@@ -45,11 +46,12 @@ class AssessmentStageTest {
     private val applications = mockk<ApplicationRepository>()
     private val transitions = mockk<ApplicationTransitions>(relaxed = true)
     private val events = mockk<EventRepository>(relaxed = true)
-    private val assessments = mockk<AssessmentRepository>(relaxed = true)
+    private val assessments = mockk<CreditDecisionRepository>(relaxed = true)
+    private val scoringResults = mockk<ScoringResultRepository>(relaxed = true)
     private val products = mockk<ProductRepository>()
     private val inputProvider = mockk<AssessmentInputProvider>()
     private val transactions = mockk<PlatformTransactionManager>(relaxed = true)
-    private val stage = AssessmentStage(applications, transitions, events, assessments, products,
+    private val stage = AssessmentStage(applications, transitions, events, assessments, scoringResults, products,
         inputProvider, TransactionTemplate(transactions))
     private val appId = UUID.randomUUID()
     private val productId = UUID.randomUUID()
@@ -77,7 +79,7 @@ class AssessmentStageTest {
         every { inputProvider.build(app) } returns input
         every { products.findById(productId) } returns product
         every { Scorecard.score(input, any()) } returns score
-        every { assessments.saveScoring(appId, score, input) } returns 11L
+        every { scoringResults.saveScoring(appId, score, input) } returns 11L
         every { assessments.saveDecision(appId, any(), "SYSTEM", null, 11L) } returns 21L
     }
 
@@ -95,7 +97,7 @@ class AssessmentStageTest {
 
         assertThat(stage.run(task)).isEqualTo(StageOutcome.Done)
 
-        verify(exactly = 1) { assessments.saveScoring(appId, score, input) }
+        verify(exactly = 1) { scoringResults.saveScoring(appId, score, input) }
         verify(exactly = 1) { assessments.saveDecision(appId, decision, "SYSTEM", null, 11L) }
         verify(exactly = 1) {
             events.append(app, EventTypes.SCORING_COMPLETED, ActorType.SYSTEM, null, null,
@@ -120,7 +122,7 @@ class AssessmentStageTest {
         verify(exactly = 1) { transactions.getTransaction(any()) }
         verifyOrder {
             transactions.getTransaction(any())
-            assessments.saveScoring(appId, score, input)
+            scoringResults.saveScoring(appId, score, input)
             assessments.saveDecision(appId, decision, "SYSTEM", null, 11L)
             transitions.transition(app, target, ActorType.SYSTEM, null, EventTypes.STATUS_CHANGED, any())
             transactions.commit(any())
@@ -150,7 +152,7 @@ class AssessmentStageTest {
 
         verifyOrder {
             transactions.getTransaction(any())
-            assessments.saveScoring(appId, score, input)
+            scoringResults.saveScoring(appId, score, input)
             assessments.saveDecision(appId, decision, "SYSTEM", null, 11L)
             transactions.rollback(any())
         }

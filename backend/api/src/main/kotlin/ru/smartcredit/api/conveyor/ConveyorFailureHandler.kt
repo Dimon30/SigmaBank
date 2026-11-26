@@ -9,7 +9,7 @@ import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.application.Transitions
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.assessment.Outcome
 import ru.smartcredit.api.assessment.PolicyDecision
 import ru.smartcredit.api.assessment.Reason
@@ -19,7 +19,7 @@ import ru.smartcredit.api.assessment.Reason
 class ConveyorFailureHandler(
     private val applications: ApplicationRepository,
     private val transitions: ApplicationTransitions,
-    private val assessments: AssessmentRepository,
+    private val assessments: CreditDecisionRepository,
     private val tx: TransactionTemplate,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)

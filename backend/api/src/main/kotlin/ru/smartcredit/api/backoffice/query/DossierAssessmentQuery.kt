@@ -1,7 +1,7 @@
 package ru.smartcredit.api.backoffice.query
 
 import org.springframework.stereotype.Service
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.assessment.OfferTerms
 import ru.smartcredit.api.assessment.Reason
 import ru.smartcredit.api.auth.UserRepository
@@ -15,7 +15,7 @@ import java.util.UUID
 data class DossierAssessmentView(val decisions: List<DecisionBankView>, val recommendedOffer: OfferTerms?, val offer: DossierOffer?, val infoRequest: InfoRequestBankView?)
 
 @Service
-class DossierAssessmentQuery(private val assessments: AssessmentRepository, private val users: UserRepository,
+class DossierAssessmentQuery(private val assessments: CreditDecisionRepository, private val users: UserRepository,
     private val products: ProductRepository, private val json: Jsonb) {
     fun read(id: UUID): DossierAssessmentView {
         val decisions = assessments.decisions(id)

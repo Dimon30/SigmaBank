@@ -9,7 +9,7 @@ import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.EventTypes
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.common.MoneyFormat
 import ru.smartcredit.api.company.CompanyRepository
 import ru.smartcredit.api.contract.ContractClients
@@ -21,7 +21,7 @@ import ru.smartcredit.api.product.LoanMath
 class LoanDisbursementService(
     private val applications: ApplicationRepository,
     private val transitions: ApplicationTransitions,
-    private val assessments: AssessmentRepository,
+    private val assessments: CreditDecisionRepository,
     private val contracts: ContractRepository,
     private val clients: ContractClients,
     private val companies: CompanyRepository,

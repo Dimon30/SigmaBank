@@ -24,7 +24,7 @@ import ru.smartcredit.api.application.ApplicationSubmissionValidator
 import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventTypes
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.assessment.InfoRequestDraft
 import ru.smartcredit.api.common.FieldProblem
 import java.time.Duration
@@ -35,7 +35,7 @@ class CheckingStageTest {
     private val applications = mockk<ApplicationRepository>()
     private val submissionValidator = mockk<ApplicationSubmissionValidator>()
     private val transitions = mockk<ApplicationTransitions>()
-    private val assessments = mockk<AssessmentRepository>()
+    private val assessments = mockk<CreditDecisionRepository>()
     private val tasks = mockk<TaskRepository>()
     private val manager = mockk<PlatformTransactionManager>()
     private val props = ConveyorProperties(stageDelay = Duration.ofSeconds(2))

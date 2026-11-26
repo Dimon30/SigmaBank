@@ -8,7 +8,8 @@ import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
+import ru.smartcredit.api.assessment.ScoringResultRepository
 import ru.smartcredit.api.assessment.CreditPolicy
 import ru.smartcredit.api.assessment.Outcome
 import ru.smartcredit.api.assessment.Scorecard
@@ -21,7 +22,8 @@ class AssessmentStage(
     private val applications: ApplicationRepository,
     private val transitions: ApplicationTransitions,
     private val events: EventRepository,
-    private val assessments: AssessmentRepository,
+    private val assessments: CreditDecisionRepository,
+    private val scoringResults: ScoringResultRepository,
     private val products: ProductRepository,
     private val inputProvider: AssessmentInputProvider,
     private val tx: TransactionTemplate,
@@ -34,7 +36,7 @@ class AssessmentStage(
         val product = products.findById(app.productId!!)!!
 
         val score = Scorecard.score(input, LoanMath.annuityPayment(input.amount, product.baseRate, input.termMonths))
-        val scoringId = assessments.saveScoring(app.id, score, input)
+        val scoringId = scoringResults.saveScoring(app.id, score, input)
         events.append(app, EventTypes.SCORING_COMPLETED, ActorType.SYSTEM, null, null,
             payload = mapOf("score" to score.score, "grade" to score.grade.name, "model" to score.modelVersion))
 

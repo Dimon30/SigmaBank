@@ -15,7 +15,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import ru.smartcredit.api.ApiTest
 import ru.smartcredit.api.application.query.ApplicationQueryService
 import ru.smartcredit.api.application.usecase.ApplicationService
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.assessment.InfoRequestDraft
 import ru.smartcredit.api.assessment.OfferTerms
 import ru.smartcredit.api.assessment.Outcome
@@ -30,7 +30,7 @@ import java.util.UUID
 class ApplicationCommandTransactionTest : ApiTest() {
     @Autowired private lateinit var service: ApplicationService
     @Autowired private lateinit var applications: ApplicationRepository
-    @Autowired private lateinit var assessments: AssessmentRepository
+    @Autowired private lateinit var assessments: CreditDecisionRepository
     @Autowired private lateinit var events: EventRepository
     @Autowired private lateinit var products: ProductRepository
     @Autowired private lateinit var jdbc: JdbcClient

@@ -3,7 +3,7 @@ package ru.smartcredit.api.conveyor
 import org.springframework.stereotype.Component
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.assessment.AssessmentInput
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.assessment.query.AssessmentSourceQueryService
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.company.CompanyRepository
@@ -19,7 +19,7 @@ import java.time.Period
 class AssessmentInputProvider(
     private val companies: CompanyRepository,
     private val products: ProductRepository,
-    private val assessments: AssessmentRepository,
+    private val assessments: CreditDecisionRepository,
     private val sources: AssessmentSourceQueryService,
     private val documents: DocumentQueryService,
     private val json: Jsonb,

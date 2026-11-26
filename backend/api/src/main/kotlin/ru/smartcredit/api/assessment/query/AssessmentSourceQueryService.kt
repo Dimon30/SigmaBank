@@ -1,7 +1,7 @@
 package ru.smartcredit.api.assessment.query
 
 import org.springframework.stereotype.Service
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.SourceResultRepository
 import ru.smartcredit.api.assessment.StoredSourceResult
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.integration.BkiReportData
@@ -40,6 +40,6 @@ class AssessmentSourceSnapshot internal constructor(records: List<StoredSourceRe
 
 /** Читает сохранённые ответы без сетевых вызовов, кэша и отдельной транзакции. */
 @Service
-class AssessmentSourceQueryService(private val assessments: AssessmentRepository, private val json: Jsonb) {
-    fun read(applicationId: UUID): AssessmentSourceSnapshot = AssessmentSourceSnapshot(assessments.sources(applicationId), json)
+class AssessmentSourceQueryService(private val sourceResults: SourceResultRepository, private val json: Jsonb) {
+    fun read(applicationId: UUID): AssessmentSourceSnapshot = AssessmentSourceSnapshot(sourceResults.sources(applicationId), json)
 }

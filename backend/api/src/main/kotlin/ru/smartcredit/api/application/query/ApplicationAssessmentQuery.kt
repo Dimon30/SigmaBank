@@ -3,7 +3,7 @@ package ru.smartcredit.api.application.query
 import org.springframework.stereotype.Service
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationStatus
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.assessment.Reason
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.product.Product
@@ -14,7 +14,7 @@ import java.math.RoundingMode
 /** Видимость решения, предложения и запроса данных в кабинете клиента. */
 @Service
 class ApplicationAssessmentQuery(
-    private val assessments: AssessmentRepository,
+    private val assessments: CreditDecisionRepository,
     private val products: ProductRepository,
     private val json: Jsonb,
 ) {

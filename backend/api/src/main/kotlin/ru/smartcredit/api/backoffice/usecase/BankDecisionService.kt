@@ -10,7 +10,8 @@ import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.application.Transitions
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
+import ru.smartcredit.api.assessment.ScoringResultRepository
 import ru.smartcredit.api.assessment.Grade
 import ru.smartcredit.api.assessment.InfoRequestDraft
 import ru.smartcredit.api.assessment.OfferTerms
@@ -36,7 +37,8 @@ class BankDecisionService(
     private val applications: ApplicationRepository,
     private val transitions: ApplicationTransitions,
     private val events: EventRepository,
-    private val assessments: AssessmentRepository,
+    private val assessments: CreditDecisionRepository,
+    private val scoringResults: ScoringResultRepository,
     private val products: ProductRepository,
     private val idempotency: Idempotency,
 ) {
@@ -61,7 +63,7 @@ class BankDecisionService(
         val product = products.findById(app.productId!!)!!
 
         val offer: OfferTerms? = if (target == ApplicationStatus.REJECTED) null else {
-            val grade = assessments.latestScoring(app.id)?.grade?.let(Grade::valueOf)
+            val grade = scoringResults.latestScoring(app.id)?.grade?.let(Grade::valueOf)
             EmployeeDecisionPolicy.offer(product, r.amount ?: app.amount!!, r.termMonths ?: app.termMonths!!,
                 r.rate, grade, user.role)
         }
@@ -73,7 +75,7 @@ class BankDecisionService(
             offer = offer, infoRequest = null, recommendation = null,
             metrics = mapOf("decidedBy" to user.name),
         )
-        val decisionId = assessments.saveDecision(app.id, decision, "EMPLOYEE", user.id, assessments.latestScoring(app.id)?.id, r.comment)
+        val decisionId = assessments.saveDecision(app.id, decision, "EMPLOYEE", user.id, scoringResults.latestScoring(app.id)?.id, r.comment)
         offer?.let { assessments.saveOffer(app.id, decisionId, product.id, it) }
         transitions.transition(app, target, ActorType.EMPLOYEE, user, EventTypes.STATUS_CHANGED,
             mapOf("decisionId" to decisionId, "message" to decision.clientMessage, "employee" to user.name))

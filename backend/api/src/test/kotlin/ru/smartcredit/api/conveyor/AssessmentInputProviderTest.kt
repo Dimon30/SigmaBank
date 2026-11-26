@@ -11,7 +11,8 @@ import org.junit.jupiter.params.provider.ValueSource
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.assessment.AssessmentInput
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
+import ru.smartcredit.api.assessment.SourceResultRepository
 import ru.smartcredit.api.assessment.StoredSourceResult
 import ru.smartcredit.api.assessment.query.AssessmentSourceQueryService
 import ru.smartcredit.api.common.Jsonb
@@ -41,11 +42,12 @@ import java.util.UUID
 class AssessmentInputProviderTest {
     private val companies = mockk<CompanyRepository>()
     private val products = mockk<ProductRepository>()
-    private val assessments = mockk<AssessmentRepository>()
+    private val assessments = mockk<CreditDecisionRepository>()
+    private val sourceResults = mockk<SourceResultRepository>()
     private val documents = mockk<DocumentQueryService>()
     private val json = Jsonb(JsonMapper.builder().addModule(KotlinModule.Builder().build()).build())
     private val provider = AssessmentInputProvider(companies, products, assessments,
-        AssessmentSourceQueryService(assessments, json), documents, json)
+        AssessmentSourceQueryService(sourceResults, json), documents, json)
     private val now = OffsetDateTime.parse("2026-11-25T10:00:00Z")
     private val today = now.toLocalDate()
     private val company = Company(
@@ -69,7 +71,7 @@ class AssessmentInputProviderTest {
         val product = mockk<Product>()
         every { product.code } returns "INVESTMENT"
         every { products.findById(productId) } returns product
-        every { assessments.sources(app.id) } returns emptyList()
+        every { sourceResults.sources(app.id) } returns emptyList()
         every { assessments.documentsProvided(app.id) } returns false
         every { documents.evidence(any()) } returns DocumentEvidence(null, false)
     }
@@ -89,7 +91,7 @@ class AssessmentInputProviderTest {
             {"finance":{"annualRevenue":86400000,"netProfit":7400000,"monthlyLoanPayments":38000},
              "collateral":{"value":30000000}}
         """.trimIndent())
-        every { assessments.sources(app.id) } returns listOf(
+        every { sourceResults.sources(app.id) } returns listOf(
             source(SourceCode.PB, "OK", json.write(taxpayer)),
             source(SourceCode.GIRBO, "OK", json.write(statements)),
             source(SourceCode.BKI, "OK", json.write(bki)),
@@ -111,7 +113,7 @@ class AssessmentInputProviderTest {
     @ParameterizedTest
     @CsvSource("OK,true", "NOT_FOUND,true", "UNAVAILABLE,false", "ERROR,false")
     fun `ответ БКИ без кредитной истории остаётся доступным источником`(status: String, available: Boolean) {
-        every { assessments.sources(app.id) } returns listOf(source(SourceCode.BKI, status, null))
+        every { sourceResults.sources(app.id) } returns listOf(source(SourceCode.BKI, status, null))
 
         val input = provider.build(app, today)
 
@@ -122,7 +124,7 @@ class AssessmentInputProviderTest {
     @ParameterizedTest
     @ValueSource(strings = ["NOT_FOUND", "UNAVAILABLE", "ERROR"])
     fun `payload неуспешного источника не разбирается даже когда содержит некорректный JSON`(status: String) {
-        every { assessments.sources(app.id) } returns listOf(SourceCode.PB, SourceCode.GIRBO, SourceCode.BKI, SourceCode.ABS)
+        every { sourceResults.sources(app.id) } returns listOf(SourceCode.PB, SourceCode.GIRBO, SourceCode.BKI, SourceCode.ABS)
             .map { source(it, status, "not JSON") }
 
         val input = provider.build(app, today)

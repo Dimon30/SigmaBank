@@ -21,7 +21,7 @@ import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.EventTypes
-import ru.smartcredit.api.assessment.AssessmentRepository
+import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.assessment.Outcome
 import ru.smartcredit.api.assessment.PolicyDecision
 import ru.smartcredit.api.common.ConflictException
@@ -30,7 +30,7 @@ import java.util.UUID
 class ConveyorFailureHandlerTest {
     private val applications = mockk<ApplicationRepository>()
     private val transitions = mockk<ApplicationTransitions>(relaxed = true)
-    private val assessments = mockk<AssessmentRepository>(relaxed = true)
+    private val assessments = mockk<CreditDecisionRepository>(relaxed = true)
     private val transactions = mockk<PlatformTransactionManager>(relaxed = true)
     private val handler = ConveyorFailureHandler(applications, transitions, assessments, TransactionTemplate(transactions))
     private val appId = UUID.randomUUID()
