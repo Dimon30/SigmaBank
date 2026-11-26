@@ -8,6 +8,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import ru.smartcredit.api.application.query.ApplicationEstimateQuery
 import ru.smartcredit.api.application.query.ApplicationTermsQuery
 import ru.smartcredit.api.product.CalculationResult
 import ru.smartcredit.api.product.Collateral
@@ -30,7 +31,7 @@ class ApplicationTermsQueryTest {
     )
     private val products = mockk<ProductRepository> { every { findById(product.id) } returns product }
     private val calculator = mockk<ProductService>()
-    private val query = ApplicationTermsQuery(products, calculator)
+    private val query = ApplicationTermsQuery(products, ApplicationEstimateQuery(calculator))
 
     @Test
     fun `предварительный расчёт использует выбранный продукт и округляет платёж и переплату независимо`() {

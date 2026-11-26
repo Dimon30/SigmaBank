@@ -16,34 +16,21 @@ import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.backoffice.EmployeeDecisionRequest
 import ru.smartcredit.api.backoffice.EmployeeInfoRequest
 import ru.smartcredit.api.backoffice.QueueGroup
-import ru.smartcredit.api.backoffice.query.BankQueryService
+import ru.smartcredit.api.backoffice.query.BankDossierQueryService
 import ru.smartcredit.api.backoffice.usecase.BankService
 import java.util.UUID
 
 @RestController
 @RequestMapping("/api/v1/bank/applications")
 @Tag(name = "bank-applications", description = "Рабочее место: очередь заявок, досье клиента, решения специалиста")
-class BankController(private val bank: BankService, private val queries: BankQueryService) {
-
-    @GetMapping
-    @Operation(summary = "Очередь заявок: группы, поиск по номеру, компании или ИНН, «мои»")
-    fun queue(
-        @AuthenticationPrincipal jwt: Jwt,
-        @RequestParam(required = false) group: QueueGroup?,
-        @RequestParam(required = false, defaultValue = "false") mine: Boolean,
-        @RequestParam(required = false) q: String?,
-    ) = queries.queue(group, mine, q, CurrentUser.from(jwt))
-
-    @GetMapping("/{id}")
-    @Operation(summary = "Досье: заявка, компания, ответы источников, скоринг с разбором факторов, решения, история")
-    fun dossier(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID) = queries.dossier(CurrentUser.from(jwt), id)
+class BankCommandsController(private val bank: BankService) {
 
     @PostMapping("/{id}/assign")
-    @Operation(summary = "Взять заявку в работу")
+    @Operation(operationId = "assign", summary = "Взять заявку в работу")
     fun assign(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID) = bank.assign(CurrentUser.from(jwt), id)
 
     @PostMapping("/{id}/decision")
-    @Operation(summary = "Решение специалиста по заявке на ручном рассмотрении (одобрить, иные условия, отказ)")
+    @Operation(operationId = "decide", summary = "Решение специалиста по заявке на ручном рассмотрении (одобрить, иные условия, отказ)")
     fun decide(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: UUID,
@@ -52,7 +39,7 @@ class BankController(private val bank: BankService, private val queries: BankQue
     ) = bank.decide(CurrentUser.from(jwt), id, request, idempotencyKey)
 
     @PostMapping("/{id}/info-request")
-    @Operation(summary = "Запросить у клиента информацию или документы")
+    @Operation(operationId = "requestInfo", summary = "Запросить у клиента информацию или документы")
     fun requestInfo(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @RequestBody request: EmployeeInfoRequest) =
         bank.requestInfo(CurrentUser.from(jwt), id, request)
 }

@@ -30,29 +30,16 @@ import java.util.UUID
 @RestController
 @RequestMapping("/api/v1/client/applications")
 @Tag(name = "client-applications", description = "Заявки клиента: черновик, автосохранение, отправка, статус")
-class ClientApplicationController(
-    private val service: ApplicationService,
-    private val queries: ApplicationQueryService,
-    private val listQuery: ApplicationListQuery,
-    private val contracts: ru.smartcredit.api.contract.signing.ContractSigningService,
-) {
-
-    @GetMapping
-    @Operation(summary = "Заявки компании")
-    fun list(@AuthenticationPrincipal jwt: Jwt) = listQuery.list(CurrentUser.from(jwt))
+class ClientApplicationCommandsController(private val service: ApplicationService) {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Создать черновик заявки (можно сразу с продуктом, суммой и сроком из подбора)")
+    @Operation(operationId = "create", summary = "Создать черновик заявки (можно сразу с продуктом, суммой и сроком из подбора)")
     fun create(@AuthenticationPrincipal jwt: Jwt, @RequestBody request: CreateDraftRequest) =
         service.createDraft(CurrentUser.from(jwt), request)
 
-    @GetMapping("/{id}")
-    @Operation(summary = "Заявка: статус простыми словами, прогресс, таймлайн")
-    fun get(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID) = queries.view(CurrentUser.from(jwt), id)
-
     @PatchMapping("/{id}")
-    @Operation(summary = "Автосохранение черновика. If-Match — версия заявки (оптимистичная блокировка)")
+    @Operation(operationId = "update", summary = "Автосохранение черновика. If-Match — версия заявки (оптимистичная блокировка)")
     fun update(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: UUID,
@@ -65,7 +52,7 @@ class ClientApplicationController(
     }
 
     @PostMapping("/{id}/submit")
-    @Operation(summary = "Отправить заявку в банк. Idempotency-Key защищает от повторной отправки")
+    @Operation(operationId = "submit", summary = "Отправить заявку в банк. Idempotency-Key защищает от повторной отправки")
     fun submit(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: UUID,
@@ -73,7 +60,7 @@ class ClientApplicationController(
     ) = service.submit(CurrentUser.from(jwt), id, idempotencyKey)
 
     @PostMapping("/{id}/offer/accept")
-    @Operation(summary = "Принять предложение банка (одобрение или контрпредложение)")
+    @Operation(operationId = "acceptOffer", summary = "Принять предложение банка (одобрение или контрпредложение)")
     fun acceptOffer(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: UUID,
@@ -81,28 +68,15 @@ class ClientApplicationController(
     ) = service.acceptOffer(CurrentUser.from(jwt), id, idempotencyKey)
 
     @PostMapping("/{id}/offer/decline")
-    @Operation(summary = "Отказаться от предложения банка")
+    @Operation(operationId = "declineOffer", summary = "Отказаться от предложения банка")
     fun declineOffer(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID) = service.declineOffer(CurrentUser.from(jwt), id)
 
     @PostMapping("/{id}/info-response")
-    @Operation(summary = "Ответить на запрос банка — заявка вернётся на проверку")
+    @Operation(operationId = "answer", summary = "Ответить на запрос банка — заявка вернётся на проверку")
     fun answer(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @RequestBody request: InfoResponseRequest) =
         service.answerInfoRequest(CurrentUser.from(jwt), id, request.answer)
 
-    @PostMapping("/{id}/sign")
-    @Operation(summary = "Подписать договор простой электронной подписью: ключ — пароль от кабинета (63-ФЗ, ст. 9)")
-    fun sign(
-        @AuthenticationPrincipal jwt: Jwt,
-        @PathVariable id: UUID,
-        @RequestHeader("Idempotency-Key") idempotencyKey: String,
-        @RequestBody request: SignRequest,
-    ): ApplicationView {
-        val user = CurrentUser.from(jwt)
-        contracts.sign(user, id, request.password, idempotencyKey)
-        return queries.view(user, id)
-    }
-
     @PostMapping("/{id}/cancel")
-    @Operation(summary = "Отозвать заявку до решения")
+    @Operation(operationId = "cancel", summary = "Отозвать заявку до решения")
     fun cancel(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID) = service.cancel(CurrentUser.from(jwt), id)
 }

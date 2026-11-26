@@ -68,7 +68,7 @@ object CreditPolicy {
         )
 
         // 1. Стоп-факторы
-        val stops = CreditDecisionReasons.stops(i, score)
+        val stops = CreditStopReasons.read(i, score)
         if (stops.isNotEmpty()) {
             return PolicyDecision(Outcome.REJECTED, stops,
                 "К сожалению, сейчас банк не может выдать кредит. Причины отказа указаны ниже.",
@@ -106,7 +106,7 @@ object CreditPolicy {
         val candidate: PolicyDecision = if (load <= MAX_DEBT_LOAD) {
             PolicyDecision(Outcome.APPROVED,
                 listOf(Reason("AFFORDABLE", "Нагрузка с новым платежом ${pct(load)} выручки при пороге ${pct(MAX_DEBT_LOAD)}",
-                    "Платёж по кредиту комфортен для бизнеса: вместе с текущими кредитами — ${pct(load)} выручки")) + CreditDecisionReasons.strengths(score),
+                    "Платёж по кредиту комфортен для бизнеса: вместе с текущими кредитами — ${pct(load)} выручки")) + CreditStrengthReasons.read(score),
                 "Кредит одобрен на запрошенных условиях.",
                 OfferTerms(product.code, i.amount, i.termMonths, rate, requestedPayment), null, null, metrics)
         } else {
@@ -115,7 +115,7 @@ object CreditPolicy {
         if (candidate.outcome == Outcome.REJECTED) return candidate
 
         // 5. Основания для ручного рассмотрения: система рекомендует, решает специалист
-        val triggers = CreditDecisionReasons.manualReview(i, product, score)
+        val triggers = CreditManualReasons.read(i, product, score)
         if (triggers.isNotEmpty()) {
             return candidate.copy(
                 outcome = Outcome.MANUAL_REVIEW,

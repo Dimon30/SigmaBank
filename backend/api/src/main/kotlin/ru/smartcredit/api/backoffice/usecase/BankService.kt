@@ -6,13 +6,13 @@ import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.backoffice.Dossier
 import ru.smartcredit.api.backoffice.EmployeeDecisionRequest
 import ru.smartcredit.api.backoffice.EmployeeInfoRequest
-import ru.smartcredit.api.backoffice.query.BankQueryService
+import ru.smartcredit.api.backoffice.query.BankDossierQueryService
 import java.util.UUID
 
 /** Фасад рабочего места банка: команды и возвращаемое досье объединены транзакцией сценария. */
 @Service
 class BankService internal constructor(
-    private val queries: BankQueryService,
+    private val queries: BankDossierQueryService,
     private val assignment: BankAssignmentCommand,
     private val decisions: BankDecisionCommand,
     private val information: BankInformationCommand,

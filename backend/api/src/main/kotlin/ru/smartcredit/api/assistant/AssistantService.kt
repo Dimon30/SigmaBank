@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
 import ru.smartcredit.api.application.query.ApplicationQueryService
 import ru.smartcredit.api.auth.CurrentUser
-import ru.smartcredit.api.backoffice.query.BankQueryService
+import ru.smartcredit.api.backoffice.query.BankDossierQueryService
 import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.config.AppProperties
@@ -57,7 +57,7 @@ data class DossierSummary(
 class AssistantService(
     private val llm: LlmClient,
     private val applications: ApplicationQueryService,
-    private val bank: BankQueryService,
+    private val bank: BankDossierQueryService,
     private val json: Jsonb,
     private val props: AppProperties,
 ) {

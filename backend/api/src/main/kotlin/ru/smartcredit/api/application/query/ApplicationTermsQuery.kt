@@ -20,7 +20,7 @@ data class ApplicationTermsView(
 
 /** Условия выбранного продукта, документы и предварительный расчёт по базовой ставке. */
 @Service
-class ApplicationTermsQuery(private val products: ProductRepository, private val calculator: ProductService) {
+class ApplicationTermsQuery(private val products: ProductRepository, private val estimates: ApplicationEstimateQuery) {
     fun read(app: Application): ApplicationTermsView {
         val product = app.productId?.let(products::findById)
         return ApplicationTermsView(
@@ -28,15 +28,7 @@ class ApplicationTermsQuery(private val products: ProductRepository, private val
             product = product?.let { ProductBrief(it.code, it.name, it.baseRate, it.repayment) },
             purpose = app.purpose?.let { PurposeView(it, it.title, it.hint) },
             requiredDocuments = if (product != null && app.amount != null) product.documentsNeeded(app.amount) else emptyList(),
-            estimate = estimate(product, app),
+            estimate = estimates.read(product, app),
         )
-    }
-
-    private fun estimate(product: Product?, app: Application): Estimate? {
-        if (product == null || app.amount == null || app.termMonths == null) return null
-        if (app.amount <= BigDecimal.ZERO || app.termMonths <= 0) return null
-        val calc = calculator.calculate(product, app.amount, app.termMonths)
-        return Estimate(product.baseRate, calc.monthlyPayment.setScale(0, RoundingMode.HALF_UP),
-            calc.overpayment.setScale(0, RoundingMode.HALF_UP), "Предварительный расчёт по базовой ставке")
     }
 }

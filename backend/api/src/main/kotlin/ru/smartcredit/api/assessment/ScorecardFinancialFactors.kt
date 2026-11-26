@@ -1,7 +1,7 @@
 package ru.smartcredit.api.assessment
 
 import ru.smartcredit.api.assessment.ScorecardFactor.create as f
-import ru.smartcredit.api.assessment.ScorecardFactor.percent as pct
+import ru.smartcredit.api.assessment.CreditDecisionText.percent as pct
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode

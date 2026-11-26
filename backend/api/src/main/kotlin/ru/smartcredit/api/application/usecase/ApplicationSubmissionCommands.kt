@@ -2,12 +2,10 @@ package ru.smartcredit.api.application.usecase
 
 import ru.smartcredit.api.application.ApplicationProcessQueue
 import ru.smartcredit.api.application.ApplicationSubmissionValidator
-import ru.smartcredit.api.application.Transitions
 import ru.smartcredit.api.common.Idempotency
 import ru.smartcredit.api.common.UnprocessableException
 import org.springframework.stereotype.Component
 import ru.smartcredit.api.application.ActorType
-import ru.smartcredit.api.application.ApplicationAccess
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.EventTypes
@@ -17,7 +15,7 @@ import java.util.UUID
 /** Отправка и отзыв: переход, событие и постановка в очередь в общей транзакции. */
 @Component
 internal class ApplicationSubmissionCommands(
-    private val access: ApplicationAccess,
+    private val access: SubmissionAccess,
     private val validator: ApplicationSubmissionValidator,
     private val transitions: ApplicationTransitions,
     private val processQueue: ApplicationProcessQueue,
@@ -25,8 +23,7 @@ internal class ApplicationSubmissionCommands(
 ) {
     fun submit(user: CurrentUser, id: UUID, idempotencyKey: String) {
         if (!idempotency.claim(user.id, idempotencyKey, "submit:$id")) return
-        val app = access.load(user, id)
-        Transitions.check(app.status, ApplicationStatus.SUBMITTED, ActorType.CLIENT)
+        val app = access.load(user, id, ApplicationStatus.SUBMITTED)
         val problems = validator.validate(app)
         if (problems.isNotEmpty()) {
             throw UnprocessableException("INCOMPLETE_APPLICATION", "Заполните обязательные поля заявки", problems)
@@ -36,8 +33,7 @@ internal class ApplicationSubmissionCommands(
     }
 
     fun cancel(user: CurrentUser, id: UUID) {
-        val app = access.load(user, id)
-        Transitions.check(app.status, ApplicationStatus.CANCELLED, ActorType.CLIENT)
+        val app = access.load(user, id, ApplicationStatus.CANCELLED)
         transitions.transition(app, ApplicationStatus.CANCELLED, ActorType.CLIENT, user, EventTypes.CANCELLED)
     }
 

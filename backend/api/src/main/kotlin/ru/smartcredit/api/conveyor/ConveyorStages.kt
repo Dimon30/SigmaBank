@@ -9,7 +9,6 @@ class ConveyorStages(
     private val enrichment: EnrichmentStage,
     private val assessment: AssessmentStage,
     private val disbursement: DisbursementStage,
-    private val failureHandler: ConveyorFailureHandler,
 ) {
     fun run(task: ConveyorTask): StageOutcome = when (task.stage) {
         Stage.CHECK -> checking.run(task)
@@ -17,7 +16,4 @@ class ConveyorStages(
         Stage.ASSESS -> assessment.run(task)
         Stage.DISBURSE -> disbursement.run(task)
     }
-
-    /** Если этап раз за разом падает по технической причине — заявку разбирает специалист, клиент не «висит». */
-    fun escalate(task: ConveyorTask, reason: String) = failureHandler.escalate(task, reason)
 }

@@ -21,7 +21,7 @@ import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.assessment.Outcome
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.auth.UserRepository
-import ru.smartcredit.api.backoffice.query.BankQueryService
+import ru.smartcredit.api.backoffice.query.BankDossierQueryService
 import ru.smartcredit.api.backoffice.usecase.BankService
 import java.util.UUID
 
@@ -33,7 +33,7 @@ class BankCommandTransactionTest : ApiTest() {
     @Autowired private lateinit var events: EventRepository
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var jdbc: JdbcClient
-    @MockitoSpyBean private lateinit var queries: BankQueryService
+    @MockitoSpyBean private lateinit var queries: BankDossierQueryService
 
     enum class Command(val result: ApplicationStatus) {
         ASSIGN(ApplicationStatus.MANUAL_REVIEW),
