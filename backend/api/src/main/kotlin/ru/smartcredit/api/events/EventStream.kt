@@ -47,16 +47,17 @@ class EventStream(private val events: EventRepository, private val json: Jsonb) 
     private val subscribers = ConcurrentHashMap<UUID, Subscriber>()
 
     fun subscribe(user: CurrentUser, lastEventId: Long?): SseEmitter {
+        val companyId = if (user.isEmployee) null else user.requireCompany()
         val emitter = SseEmitter(Duration.ofMinutes(30).toMillis())
         val id = UUID.randomUUID()
-        val subscriber = Subscriber(emitter, user.companyId, user.isEmployee)
+        val subscriber = Subscriber(emitter, companyId, user.isEmployee)
         subscribers[id] = subscriber
         emitter.onCompletion { subscribers.remove(id) }
         emitter.onTimeout { subscribers.remove(id) }
         emitter.onError { subscribers.remove(id) }
         // Пропущенное за время обрыва — из журнала (Last-Event-ID)
         if (lastEventId != null) {
-            events.listSince(lastEventId, if (user.isEmployee) null else user.companyId, 500).forEach { send(id, subscriber, it) }
+            events.listSince(lastEventId, companyId, 500).forEach { send(id, subscriber, it) }
         }
         runCatching { emitter.send(SseEmitter.event().name("ready").data("{}", MediaType.APPLICATION_JSON)) }
         return emitter

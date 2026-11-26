@@ -48,6 +48,7 @@ class DocumentQueryTest : ApiTest() {
         val another = draft(owner)
         val doc = document(app)
         val bytes = storage.get(doc.storageKey)
+        jdbc.sql("update applications set status = 'MANUAL_REVIEW' where id = :id").param("id", app.id).update()
 
         assertThat(list(owner, app.id).single().get("id").asString()).isEqualTo(doc.id.toString())
         for (route in listOf("client", "bank")) {
@@ -69,6 +70,23 @@ class DocumentQueryTest : ApiTest() {
             }.andExpect { status { isNotFound() } }.andReturn().response
             assertThat(apiJson(response.contentAsString).get("message").asString()).isEqualTo("Документ не найден")
         }
+    }
+
+    @Test
+    fun `черновик и его файл скрыты от сотрудников банка до отправки`() {
+        val owner = tokenFor("demo-market")
+        val app = draft(owner)
+        val doc = document(app)
+        for (login in listOf("analyst", "head")) {
+            val token = tokenFor(login)
+            for (path in listOf("/api/v1/bank/applications/${app.id}",
+                "/api/v1/bank/applications/${app.id}/documents/${doc.id}/file")) {
+                mvc.get(path) { header("Authorization", "Bearer $token") }.andExpect { status { isNotFound() } }
+            }
+        }
+        mvc.get("/api/v1/client/applications/${app.id}/documents/${doc.id}/file") {
+            header("Authorization", "Bearer $owner")
+        }.andExpect { status { isOk() } }
     }
 
     @Test
