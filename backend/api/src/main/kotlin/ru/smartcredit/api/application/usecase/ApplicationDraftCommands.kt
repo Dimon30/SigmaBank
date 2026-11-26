@@ -10,8 +10,6 @@ import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.common.ConflictException
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.product.ProductService
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.node.ObjectNode
 import java.math.BigDecimal
 import java.time.OffsetDateTime
 import org.springframework.stereotype.Component
@@ -60,7 +58,7 @@ internal class ApplicationDraftCommands(
             throw ConflictException("NOT_EDITABLE", "Заявка уже отправлена — изменить её нельзя")
         }
         val productId = r.productCode?.let { productService.find(it).id } ?: app.productId
-        val form = mergedDraftForm(app.form, r.form)
+        val form = json.patch(app.form, r.form)
         val changes = DraftChanges(
             productId = productId,
             amount = if (r.clearAmount) null else r.amount?.also(::requirePositive) ?: app.amount,
@@ -74,11 +72,6 @@ internal class ApplicationDraftCommands(
             throw ConflictException("VERSION_CONFLICT", "Заявку изменили в другой вкладке — обновите страницу",
                 mapOf("currentVersion" to applications.findById(id)?.version))
         }
-    }
-
-    private fun mergedDraftForm(stored: String, patch: JsonNode?): String {
-        val current = json.tree(stored) as ObjectNode
-        return json.write(patch?.let { json.merge(current, it) } ?: current)
     }
 
     /** Отсутствие поля сохраняет согласие; false отзывает его, повторное true сохраняет исходное время. */
