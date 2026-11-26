@@ -6,7 +6,7 @@ import javax.xml.stream.XMLInputFactory
 import javax.xml.stream.XMLStreamConstants
 import javax.xml.stream.XMLStreamReader
 
-internal typealias RegistryElementHandler = (RegistryElement, RegistryReadState) -> Unit
+internal typealias RegistryElementHandler = (RegistryElement) -> Unit
 
 /** Контекст текущего элемента; чтение текста потребляет закрывающий XML-тег. */
 internal class RegistryElement(private val path: ArrayDeque<String>, private val reader: XMLStreamReader) {
@@ -19,9 +19,6 @@ internal class RegistryElement(private val path: ArrayDeque<String>, private val
 
 /** Потоковое чтение и маршрутизация элементов к обработчикам отдельных разделов выписки. */
 internal object RegistryXmlReader {
-    private val handlers = RegistryIdentityElements.handlers +
-        RegistryPersonElements.handlers + RegistryFinancialElements.handlers
-
     fun read(xml: ByteArray): RegistryExtract {
         val factory = XMLInputFactory.newInstance().apply {
             // Защита от XXE: внешние сущности и DTD запрещены
@@ -32,16 +29,18 @@ internal object RegistryXmlReader {
         val path = ArrayDeque<String>()
         val s = RegistryReadState()
         val address = RegistryAddressElements(s)
+        val people = RegistryPersonElements(s)
+        val handlers = RegistryIdentityElements(s).handlers + people.handlers + RegistryFinancialElements(s).handlers
         try {
             while (r.hasNext()) {
                 when (r.next()) {
                     XMLStreamConstants.START_ELEMENT -> {
                         path.addLast(r.localName)
                         val element = RegistryElement(path, r)
-                        if (!address.read(r.localName, element)) handlers[r.localName]?.invoke(element, s)
+                        if (!address.read(r.localName, element)) handlers[r.localName]?.invoke(element)
                     }
                     XMLStreamConstants.END_ELEMENT -> {
-                        RegistryPersonElements.end(path, s)
+                        people.end(path)
                         path.removeLast()
                     }
                 }

@@ -143,7 +143,7 @@ class RegistryXmlTest {
     }
 
     @Test
-    fun `параллельные и последующие чтения не разделяют адрес и инспекцию`() {
+    fun `параллельные и последующие чтения не разделяют состояние разделов выписки`() {
         Executors.newVirtualThreadPerTaskExecutor().use { executor ->
             val results = (1..40).map { index ->
                 executor.submit<RegistryExtract> {
@@ -152,8 +152,14 @@ class RegistryXmlTest {
                             <НаселенПункт Наим="Город $index"/></СвМНЮЛ>"""
                     else """<АдресРФ КодРегион="$index"><Регион НаимРегион="Регион $index"/>
                         <Город НаимГород="Город $index"/></АдресРФ>"""
-                    RegistryXml.read(addressXml(address +
-                        """<СвУчетНО><СвНО КодНО="$index" НаимНО="Инспекция $index"/></СвУчетНО>"""))
+                    RegistryXml.read(addressXml(address + """
+                        <СвНаимЮЛ НаимЮЛПолн="Компания $index"/>
+                        <СвУчетНО><СвНО КодНО="$index" НаимНО="Инспекция $index"/></СвУчетНО>
+                        <СведДолжнФЛ><СвФЛ Фамилия="РУКОВОДИТЕЛЬ$index" Имя="ИВАН"/></СведДолжнФЛ>
+                        <СвУчредит><УчрФЛ><СвФЛ Фамилия="УЧРЕДИТЕЛЬ$index" Имя="ИВАН"/>
+                        <ДоляУстКап НоминСтоим="$index"><РазмерДоли><Процент>$index</Процент></РазмерДоли></ДоляУстКап>
+                        </УчрФЛ></СвУчредит><СвУстКап СумКап="$index"/>
+                    """, index.toString().padStart(10, '0')))
                 }
             }
             results.forEachIndexed { offset, future ->
@@ -164,6 +170,12 @@ class RegistryXmlTest {
                 assertThat(read.locality).isEqualTo("Город $index")
                 assertThat(read.taxAuthorityCode).isEqualTo(index.toString())
                 assertThat(read.taxAuthorityName).isEqualTo("Инспекция $index")
+                assertThat(read.inn).isEqualTo(index.toString().padStart(10, '0'))
+                assertThat(read.fullName).isEqualTo("Компания $index")
+                assertThat(read.head?.lastName).isEqualTo("РУКОВОДИТЕЛЬ$index")
+                assertThat(read.authorizedCapital).isEqualByComparingTo(index.toString())
+                assertThat(read.founders).containsExactly(Founder("УЧРЕДИТЕЛЬ$index ИВАН", null,
+                    BigDecimal(index), BigDecimal(index)))
             }
         }
         val empty = RegistryXml.read(addressXml(""))
@@ -172,10 +184,14 @@ class RegistryXmlTest {
         assertThat(empty.locality).isNull()
         assertThat(empty.taxAuthorityCode).isNull()
         assertThat(empty.taxAuthorityName).isNull()
+        assertThat(empty.head).isNull()
+        assertThat(empty.founders).isEmpty()
+        assertThat(empty.authorizedCapital).isNull()
+        assertThat(empty.fullName).isEqualTo("Тест")
     }
 
-    private fun addressXml(body: String): ByteArray = """
-        <Файл><Документ><СвЮЛ ИНН="0199100220" ОГРН="1200110002740" ДатаОГРН="2020-03-17" ДатаВып="2026-10-21">
+    private fun addressXml(body: String, inn: String = "0199100220"): ByteArray = """
+        <Файл><Документ><СвЮЛ ИНН="$inn" ОГРН="1200110002740" ДатаОГРН="2020-03-17" ДатаВып="2026-10-21">
         <СвНаимЮЛ НаимЮЛПолн="Тест"/>$body</СвЮЛ></Документ></Файл>
     """.trimIndent().toByteArray()
 
