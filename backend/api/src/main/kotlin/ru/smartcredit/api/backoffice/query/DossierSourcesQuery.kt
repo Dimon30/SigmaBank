@@ -1,7 +1,8 @@
-package ru.smartcredit.api.backoffice
+package ru.smartcredit.api.backoffice.query
 
 import org.springframework.stereotype.Service
 import ru.smartcredit.api.assessment.query.AssessmentSourceQueryService
+import ru.smartcredit.api.backoffice.SourceView
 import ru.smartcredit.api.integration.BkiReportData
 import ru.smartcredit.api.integration.StatementsData
 import ru.smartcredit.api.integration.TaxpayerData

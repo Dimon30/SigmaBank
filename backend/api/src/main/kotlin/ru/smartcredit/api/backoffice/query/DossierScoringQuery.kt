@@ -1,9 +1,10 @@
-package ru.smartcredit.api.backoffice
+package ru.smartcredit.api.backoffice.query
 
 import org.springframework.stereotype.Service
 import ru.smartcredit.api.assessment.AssessmentRepository
 import ru.smartcredit.api.assessment.Factor
 import ru.smartcredit.api.assessment.Grade
+import ru.smartcredit.api.backoffice.ScoringView
 import ru.smartcredit.api.common.Jsonb
 import java.util.UUID
 

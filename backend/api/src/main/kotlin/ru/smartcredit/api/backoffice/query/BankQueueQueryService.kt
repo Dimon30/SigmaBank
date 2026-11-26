@@ -1,4 +1,4 @@
-package ru.smartcredit.api.backoffice
+package ru.smartcredit.api.backoffice.query
 
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
@@ -6,6 +6,9 @@ import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.assessment.Outcome
 import ru.smartcredit.api.assessment.Reason
 import ru.smartcredit.api.auth.CurrentUser
+import ru.smartcredit.api.backoffice.QueueGroup
+import ru.smartcredit.api.backoffice.QueueItem
+import ru.smartcredit.api.backoffice.QueueResponse
 import ru.smartcredit.api.common.Jsonb
 import java.sql.ResultSet
 import java.time.OffsetDateTime

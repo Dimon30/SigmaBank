@@ -1,8 +1,14 @@
-package ru.smartcredit.api.backoffice
+package ru.smartcredit.api.backoffice.usecase
 
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import ru.smartcredit.api.auth.CurrentUser
+import ru.smartcredit.api.backoffice.Dossier
+import ru.smartcredit.api.backoffice.EmployeeDecisionRequest
+import ru.smartcredit.api.backoffice.EmployeeInfoRequest
+import ru.smartcredit.api.backoffice.QueueGroup
+import ru.smartcredit.api.backoffice.QueueResponse
+import ru.smartcredit.api.backoffice.query.BankQueryService
 import java.math.BigDecimal
 import java.util.UUID
 

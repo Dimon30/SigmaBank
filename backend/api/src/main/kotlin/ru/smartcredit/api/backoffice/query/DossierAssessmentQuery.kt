@@ -1,10 +1,13 @@
-package ru.smartcredit.api.backoffice
+package ru.smartcredit.api.backoffice.query
 
 import org.springframework.stereotype.Service
 import ru.smartcredit.api.assessment.AssessmentRepository
 import ru.smartcredit.api.assessment.OfferTerms
 import ru.smartcredit.api.assessment.Reason
 import ru.smartcredit.api.auth.UserRepository
+import ru.smartcredit.api.backoffice.DecisionBankView
+import ru.smartcredit.api.backoffice.DossierOffer
+import ru.smartcredit.api.backoffice.InfoRequestBankView
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.product.ProductRepository
 import java.util.UUID

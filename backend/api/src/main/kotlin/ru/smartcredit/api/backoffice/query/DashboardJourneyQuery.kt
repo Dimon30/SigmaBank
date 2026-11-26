@@ -1,7 +1,9 @@
-package ru.smartcredit.api.backoffice
+package ru.smartcredit.api.backoffice.query
 
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
+import ru.smartcredit.api.backoffice.FunnelStep
+import ru.smartcredit.api.backoffice.ReasonStat
 import java.time.OffsetDateTime
 
 internal data class DashboardJourney(val funnel: List<FunnelStep>, val declineReasons: List<ReasonStat>)

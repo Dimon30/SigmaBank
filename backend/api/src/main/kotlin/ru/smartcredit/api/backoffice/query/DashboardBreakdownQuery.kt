@@ -1,8 +1,11 @@
-package ru.smartcredit.api.backoffice
+package ru.smartcredit.api.backoffice.query
 
 import org.springframework.jdbc.core.simple.JdbcClient
-import ru.smartcredit.api.integration.SourceCode
 import org.springframework.stereotype.Service
+import ru.smartcredit.api.backoffice.ProductStat
+import ru.smartcredit.api.backoffice.ReasonStat
+import ru.smartcredit.api.backoffice.SourceStat
+import ru.smartcredit.api.integration.SourceCode
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.OffsetDateTime

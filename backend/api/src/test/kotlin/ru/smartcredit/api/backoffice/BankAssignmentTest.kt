@@ -17,6 +17,7 @@ import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.auth.UserRepository
+import ru.smartcredit.api.backoffice.usecase.BankDecisionService
 import java.util.UUID
 
 class BankAssignmentTest : ApiTest() {

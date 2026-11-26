@@ -6,6 +6,12 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.transaction.annotation.Transactional
 import ru.smartcredit.api.ApiTest
+import ru.smartcredit.api.backoffice.query.DashboardBreakdownQuery
+import ru.smartcredit.api.backoffice.query.DashboardCohortQuery
+import ru.smartcredit.api.backoffice.query.DashboardDecisions
+import ru.smartcredit.api.backoffice.query.DashboardJourneyQuery
+import ru.smartcredit.api.backoffice.query.DashboardQueueQuery
+import ru.smartcredit.api.backoffice.query.dashboardShare
 import java.time.OffsetDateTime
 import java.util.UUID
 

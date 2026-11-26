@@ -1,4 +1,4 @@
-package ru.smartcredit.api.backoffice
+package ru.smartcredit.api.backoffice.web
 
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -13,6 +13,11 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import ru.smartcredit.api.auth.CurrentUser
+import ru.smartcredit.api.backoffice.EmployeeDecisionRequest
+import ru.smartcredit.api.backoffice.EmployeeInfoRequest
+import ru.smartcredit.api.backoffice.QueueGroup
+import ru.smartcredit.api.backoffice.query.BankQueryService
+import ru.smartcredit.api.backoffice.usecase.BankService
 import java.util.UUID
 
 @RestController

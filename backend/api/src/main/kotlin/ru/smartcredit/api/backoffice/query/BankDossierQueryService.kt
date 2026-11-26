@@ -1,9 +1,11 @@
-package ru.smartcredit.api.backoffice
+package ru.smartcredit.api.backoffice.query
 
 import org.springframework.stereotype.Service
 import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.auth.CurrentUser
+import ru.smartcredit.api.backoffice.Dossier
+import ru.smartcredit.api.backoffice.DossierActionPolicy
 import ru.smartcredit.api.common.NotFoundException
 import ru.smartcredit.api.company.CompanyService
 import ru.smartcredit.api.document.DocumentQueryService

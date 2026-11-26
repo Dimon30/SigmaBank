@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
 import ru.smartcredit.api.application.query.ApplicationQueryService
 import ru.smartcredit.api.auth.CurrentUser
-import ru.smartcredit.api.backoffice.BankQueryService
+import ru.smartcredit.api.backoffice.query.BankQueryService
 import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.config.AppProperties

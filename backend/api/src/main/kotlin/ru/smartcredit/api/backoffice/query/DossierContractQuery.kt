@@ -1,6 +1,7 @@
-package ru.smartcredit.api.backoffice
+package ru.smartcredit.api.backoffice.query
 
 import org.springframework.stereotype.Service
+import ru.smartcredit.api.backoffice.DossierContract
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.contract.ContractRepository
 import ru.smartcredit.api.product.ScheduleRow

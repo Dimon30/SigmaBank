@@ -1,12 +1,12 @@
-package ru.smartcredit.api.backoffice
+package ru.smartcredit.api.backoffice.usecase
 
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationRepository
-import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.ApplicationStatus
+import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.application.Transitions
@@ -18,6 +18,9 @@ import ru.smartcredit.api.assessment.Outcome
 import ru.smartcredit.api.assessment.PolicyDecision
 import ru.smartcredit.api.assessment.Reason
 import ru.smartcredit.api.auth.CurrentUser
+import ru.smartcredit.api.backoffice.EmployeeDecisionPolicy
+import ru.smartcredit.api.backoffice.EmployeeDecisionRequest
+import ru.smartcredit.api.backoffice.EmployeeInfoRequest
 import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.common.ConflictException
 import ru.smartcredit.api.common.Idempotency

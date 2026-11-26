@@ -1,4 +1,4 @@
-package ru.smartcredit.api.backoffice
+package ru.smartcredit.api.backoffice.query
 
 import org.springframework.stereotype.Service
 import ru.smartcredit.api.application.ActorType
@@ -6,6 +6,7 @@ import ru.smartcredit.api.application.ApplicationEvent
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.application.query.ClientTimeline
+import ru.smartcredit.api.backoffice.BankTimelineItem
 import ru.smartcredit.api.common.Jsonb
 import java.util.UUID
 

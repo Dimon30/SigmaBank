@@ -1,8 +1,9 @@
-package ru.smartcredit.api.backoffice
+package ru.smartcredit.api.backoffice.query
 
 import org.springframework.stereotype.Service
 import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.auth.UserRepository
+import ru.smartcredit.api.backoffice.DossierApplication
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.product.ProductRepository
 

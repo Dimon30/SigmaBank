@@ -1,7 +1,8 @@
-package ru.smartcredit.api.backoffice
+package ru.smartcredit.api.backoffice.query
 
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
+import ru.smartcredit.api.backoffice.DashboardNow
 
 /** Очередь и SLA на текущий момент, независимо от периода когорты. */
 @Service
