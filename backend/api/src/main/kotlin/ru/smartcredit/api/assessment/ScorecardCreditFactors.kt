@@ -1,15 +1,12 @@
 package ru.smartcredit.api.assessment
 
 import ru.smartcredit.api.assessment.ScorecardFactor.create as f
-import ru.smartcredit.api.assessment.ScorecardFactor.percent as pct
-import java.math.BigDecimal
-import java.math.RoundingMode
 
-/** Независимые правила группы факторов; значения и порядок факторов задаёт Scorecard. */
-internal object ScorecardCreditFactors {
-    fun creditHistory(i: AssessmentInput): Factor {
-        val bki = i.bki ?: return f("CREDIT_HISTORY", "Кредитная история", "нет данных", 0,
-            if (i.bkiAvailable) "Кредитная история не найдена" else "Бюро кредитных историй не ответило")
+/** Факторы кредитной истории для одного неизменяемого снимка оценки. */
+internal class ScorecardCreditFactors(private val input: AssessmentInput) {
+    fun creditHistory(): Factor {
+        val bki = input.bki ?: return f("CREDIT_HISTORY", "Кредитная история", "нет данных", 0,
+            if (input.bkiAvailable) "Кредитная история не найдена" else "Бюро кредитных историй не ответило")
         if (bki.obligations.isEmpty()) return f("CREDIT_HISTORY", "Кредитная история", "нет кредитов", -10, "Кредитов раньше не было — истории для оценки нет")
         val worst = bki.summary.worstOverdueDays24m
         return when {
@@ -20,9 +17,8 @@ internal object ScorecardCreditFactors {
         }
     }
 
-
-    fun inquiries(i: AssessmentInput): Factor {
-        val bki = i.bki ?: return f("INQUIRIES", "Обращения за кредитами", "нет данных", 0, "Нет данных бюро")
+    fun inquiries(): Factor {
+        val bki = input.bki ?: return f("INQUIRIES", "Обращения за кредитами", "нет данных", 0, "Нет данных бюро")
         val n = bki.inquiries30d
         val points = when {
             n >= 4 -> -30
@@ -32,6 +28,4 @@ internal object ScorecardCreditFactors {
         val note = if (points < 0) "Частые обращения за кредитами в последнее время" else "Обращений за кредитами немного"
         return f("INQUIRIES", "Обращения за кредитами", "$n за 30 дней, отказов за 180 дней: ${bki.rejections180d}", points, note)
     }
-
-
 }

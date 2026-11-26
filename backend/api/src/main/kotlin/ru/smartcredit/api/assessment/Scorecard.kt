@@ -8,7 +8,6 @@ import ru.smartcredit.api.integration.TurnoverData
 import ru.smartcredit.fns.EntityKind
 import ru.smartcredit.fns.EntityStatus
 import java.math.BigDecimal
-import java.math.MathContext
 import java.math.RoundingMode
 
 /** Всё, что известно о заявке и клиенте к моменту оценки. Сохраняется снимком вместе с результатом. */
@@ -112,31 +111,28 @@ data class ScoreResult(
 object Scorecard {
     const val VERSION = "scorecard-v1"
     private const val BASE = 600
-    private val MC = MathContext.DECIMAL64
 
     fun score(i: AssessmentInput, newMonthlyPayment: BigDecimal): ScoreResult {
+        val business = ScorecardBusinessFactors(i)
+        val financial = ScorecardFinancialFactors(i, newMonthlyPayment)
+        val credit = ScorecardCreditFactors(i)
         val factors = buildList {
-            add(ScorecardBusinessFactors.businessAge(i.businessAgeMonths))
-            val load = debtLoad(i, newMonthlyPayment)
-            add(ScorecardFinancialFactors.debtLoadFactor(load))
-            add(ScorecardCreditFactors.creditHistory(i))
-            add(ScorecardCreditFactors.inquiries(i))
-            add(ScorecardFinancialFactors.margin(i))
-            add(ScorecardBusinessFactors.taxDiscipline(i))
-            add(ScorecardBusinessFactors.industry(i.okvedSection))
-            add(ScorecardFinancialFactors.amountToRevenue(i))
-            i.collateralValue?.takeIf { it > BigDecimal.ZERO }?.let { add(ScorecardFinancialFactors.collateral(it, i.amount)) }
-            add(ScorecardBusinessFactors.bankRelationship(i))
-            i.revenueDiscrepancy?.let { add(ScorecardFinancialFactors.discrepancy(it, i.verifiedRevenueSource)) }
+            add(business.businessAge())
+            add(financial.debtLoadFactor())
+            add(credit.creditHistory())
+            add(credit.inquiries())
+            add(financial.margin())
+            add(business.taxDiscipline())
+            add(business.industry())
+            add(financial.amountToRevenue())
+            financial.collateral()?.let { add(it) }
+            add(business.bankRelationship())
+            financial.discrepancy()?.let { add(it) }
         }
         val score = (BASE + factors.sumOf { it.points }).coerceIn(0, 1000)
         return ScoreResult(VERSION, score, Grade.of(score), factors, debtLoad(i, newMonthlyPayment))
     }
 
-    fun debtLoad(i: AssessmentInput, newMonthlyPayment: BigDecimal): BigDecimal {
-        val monthlyRevenue = i.revenueForLoad.divide(BigDecimal(12), MC)
-        if (monthlyRevenue.signum() <= 0) return BigDecimal.ONE
-        return i.existingMonthlyPayments.add(newMonthlyPayment).divide(monthlyRevenue, 4, RoundingMode.HALF_UP)
-    }
-
+    fun debtLoad(i: AssessmentInput, newMonthlyPayment: BigDecimal): BigDecimal =
+        ScorecardFinancialFactors(i, newMonthlyPayment).debtLoad()
 }
