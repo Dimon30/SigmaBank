@@ -1,6 +1,6 @@
 import unittest
 
-from check_architecture import API, CORE, violations
+from check_architecture import API, BANK, CORE, violations
 
 
 def report(*edges, cycles=()):
@@ -32,6 +32,36 @@ class ArchitectureRulesTest(unittest.TestCase):
 
     def test_unrelated_package_cycles_are_rejected(self):
         self.assertTrue(violations(report(cycles=[['api:a', 'api:b']])))
+
+    def test_bank_http_commands_and_read_models_have_allowed_directions(self):
+        self.assertEqual([], violations(report(
+            (BANK + '.web', BANK + '.usecase'),
+            (BANK + '.web', BANK + '.query'),
+            (BANK + '.usecase', BANK + '.query'),
+            (BANK + '.usecase', BANK),
+            (BANK + '.query', BANK),
+            (BANK + '.query', CORE),
+            (BANK + '.query', API + 'document'),
+            (BANK, CORE),
+            (API + 'assistant', BANK + '.query'),
+        )))
+
+    def test_bank_reverse_dependencies_are_rejected_without_a_cycle(self):
+        edges = [
+            (BANK, BANK + '.query'),
+            (BANK, BANK + '.usecase'),
+            (BANK + '.query', BANK + '.usecase'),
+            (BANK + '.query', API + 'conveyor'),
+            (CORE + '.query', BANK + '.query'),
+            (CORE + '.query', BANK + '.usecase'),
+            (API + 'assistant', BANK + '.usecase'),
+            (API + 'document', BANK + '.query'),
+            (API + 'assessment', BANK + '.usecase'),
+            (API + 'contract', BANK + '.web'),
+        ]
+        for edge in edges:
+            with self.subTest(edge=edge):
+                self.assertTrue(violations(report(edge)))
 
     def test_existing_build_module_boundaries_are_preserved(self):
         data = report()
