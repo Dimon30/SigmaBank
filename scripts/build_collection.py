@@ -101,6 +101,7 @@ collection = {
         ]),
         folder("3. Клиент: от подбора до выдачи (кофейня)", [
             req("Каталог продуктов", "GET", "/products"),
+            req("Ограничения запроса и сроки кредита", "GET", "/products/input-options"),
             req("Подбор продукта под задачу", "POST", "/products/recommendations", token="clientToken",
                 body={"purpose": "WORKING_CAPITAL", "amount": 1500000, "termMonths": 24}),
             req("Калькулятор платежа", "POST", "/products/EXPRESS/calculation", body={"amount": 1500000, "termMonths": 24}),

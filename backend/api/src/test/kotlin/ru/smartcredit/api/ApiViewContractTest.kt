@@ -42,5 +42,10 @@ class ApiViewContractTest : ApiTest() {
         val schemas = mapper.readTree(bytes).get("components").get("schemas")
         assertThat(schemas.get("ApplicationView").get("properties").has("details")).isTrue()
         assertThat(schemas.get("Dossier").get("properties").has("context")).isTrue()
+        assertThat(schemas.get("OfferPresentation").get("properties").has("isCounterOffer")).isTrue()
+        val presentation = mapper.readTree(mapper.writeValueAsString(
+            ru.smartcredit.api.application.query.OfferPresentation(true, false, false, false)))
+        assertThat(presentation.get("isCounterOffer").asBoolean()).isTrue()
+        assertThat(presentation.has("counterOffer")).isFalse()
     }
 }

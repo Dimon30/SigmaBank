@@ -16,15 +16,16 @@ const reasonsOf = (app: ApplicationView) => app.decision?.reasons.filter((r) => 
 export function OfferCard({ app }: { app: ApplicationView }) {
   const offer = app.offer;
   if (!offer) return null;
-  const active = offer.state === 'ACTIVE' && (app.status === 'APPROVED' || app.status === 'COUNTER_OFFER');
-  const counter = app.status === 'COUNTER_OFFER' || offer.changes.some((c) => !c.startsWith('Ставка'));
+  const active = offer.presentation.canAccept;
+  const counter = offer.presentation.isCounterOffer;
 
   return (
     <Card className={`sc-offer-card ${counter ? 'sc-offer-card--counter' : ''}`}>
       <OfferHeader app={app} offer={offer} active={active} counter={counter} />
+      {offer.presentation.expired && <Plate view='attention' title='Срок действия предложения истёк'>Принять его уже нельзя. Подберите кредит заново или закройте заявку.</Plate>}
       <OfferTerms offer={offer} />
       <OfferReasons app={app} counter={counter} />
-      <OfferActions appId={app.id} active={active} />
+      <OfferActions appId={app.id} canAccept={offer.presentation.canAccept} canDecline={offer.presentation.canDecline} />
     </Card>
   );
 }
@@ -92,7 +93,7 @@ function OfferReasons({ app, counter }: { app: ApplicationView; counter: boolean
   );
 }
 
-function OfferActions({ appId, active }: { appId: string; active: boolean }) {
+function OfferActions({ appId, canAccept, canDecline }: { appId: string; canAccept: boolean; canDecline: boolean }) {
   const { token } = useAuth();
   const [showDecline, setShowDecline] = useState(false);
   const [reason, setReason] = useState('');
@@ -100,22 +101,22 @@ function OfferActions({ appId, active }: { appId: string; active: boolean }) {
   const decline = useDeclineOffer(appId);
   return (
     <>
-      {active && (
+      {(canAccept || canDecline) && (
         <div className='sc-row'>
-          <Button view='accent' loading={accept.isPending} disabled={decline.isPending} onClick={() => accept.mutate()}>
+          {canAccept && <Button view='accent' loading={accept.isPending} disabled={decline.isPending} onClick={() => accept.mutate()}>
             Принять предложение
-          </Button>
-          <Button
+          </Button>}
+          {canDecline && <Button
             view='secondary'
             loading={decline.isPending}
             disabled={accept.isPending}
             onClick={() => setShowDecline(true)}
           >
             Отказаться
-          </Button>
+          </Button>}
         </div>
       )}
-      {active && showDecline && (
+      {canDecline && showDecline && (
         <div className='sc-stack'>
           <Plate view='attention' title='Отказаться от предложения?'>Заявка будет закрыта. Причину можно не указывать.</Plate>
           <label className='sc-muted' htmlFor={`decline-reason-${appId}`}>Что не подошло?</label>
@@ -145,7 +146,7 @@ function OfferActions({ appId, active }: { appId: string; active: boolean }) {
 export function InfoRequestCard({ app }: { app: ApplicationView }) {
   const request = app.infoRequest;
   if (!request) return null;
-  const open = app.status === 'INFO_REQUESTED' && request.state === 'OPEN';
+  const open = request.response.open;
 
   return (
     <Card className='sc-request-card'>
@@ -181,30 +182,30 @@ export function InfoRequestCard({ app }: { app: ApplicationView }) {
 function InfoResponseForm({ app, request }: { app: ApplicationView; request: NonNullable<ApplicationView['infoRequest']> }) {
   const answer = useAnswerInfo(app.id);
   const [text, setText] = useState('');
-  // Документы, приложенные уже после запроса, — сами по себе ответ
-  const attached = app.documents.filter((d) => Date.parse(d.uploadedAt) >= Date.parse(request.createdAt));
+  // Сервер определяет документы, которые могут быть ответом на этот запрос.
+  const attachedCount = request.response.attachedDocumentCount;
 
   return (
     <>
       <DocumentUpload appId={app.id} />
       <DocumentList app={app} />
       <Textarea
-        label={attached.length > 0 ? 'Комментарий (необязательно)' : 'Ваш ответ'}
-        aria-label={attached.length > 0 ? 'Комментарий (необязательно)' : 'Ваш ответ'}
+        label={attachedCount > 0 ? 'Комментарий (необязательно)' : 'Ваш ответ'}
+        aria-label={attachedCount > 0 ? 'Комментарий (необязательно)' : 'Ваш ответ'}
         block
         minRows={3}
-        maxLength={2000}
+        maxLength={request.response.maxAnswerLength}
         value={text}
         onChange={(_, { value }) => setText(value)}
       />
       <div className='sc-row'>
         <Button
           view='accent'
-          disabled={text.trim().length < 2 && attached.length === 0}
+          disabled={text.trim().length < request.response.minAnswerLength && attachedCount === 0}
           loading={answer.isPending}
           onClick={() => answer.mutate(text)}
         >
-          {attached.length > 0 ? 'Отправить документы' : 'Отправить ответ'}
+          {attachedCount > 0 ? 'Отправить документы' : 'Отправить ответ'}
         </Button>
         <span className='sc-muted'>После ответа заявка снова пройдёт проверку автоматически</span>
       </div>

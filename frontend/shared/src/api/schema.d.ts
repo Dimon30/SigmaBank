@@ -463,6 +463,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/products/input-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Границы запроса и варианты срока кредита */
+        get: operations["options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events/stream": {
         parameters: {
             query?: never;
@@ -854,6 +871,7 @@ export interface components {
             repaymentTitle: string;
             requiredDocuments: string[];
             advantages: string[];
+            termOptions: number[];
         };
         PurposeView: {
             /** @enum {string} */
@@ -1088,34 +1106,51 @@ export interface components {
             fromSpecialist: boolean;
             /** Format: date-time */
             createdAt: string;
+            response: components["schemas"]["InformationResponseState"];
+        };
+        InformationResponseState: {
+            open: boolean;
+            /** Format: int32 */
+            attachedDocumentCount: number;
+            /** Format: int32 */
+            minAnswerLength: number;
+            /** Format: int32 */
+            maxAnswerLength: number;
         };
         JsonNode: {
+            array: boolean;
+            empty: boolean;
+            null: boolean;
+            float: boolean;
+            string: boolean;
             integralNumber: boolean;
-            missingNode: boolean;
-            valueNode: boolean;
             pojo: boolean;
+            bigDecimal: boolean;
+            valueNode: boolean;
+            container: boolean;
+            missingNode: boolean;
+            object: boolean;
+            /** @enum {string} */
+            nodeType: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             floatingPointNumber: boolean;
             short: boolean;
             int: boolean;
             long: boolean;
             double: boolean;
-            bigDecimal: boolean;
             bigInteger: boolean;
             /** @deprecated */
             textual: boolean;
-            binary: boolean;
-            object: boolean;
-            float: boolean;
-            container: boolean;
-            string: boolean;
             boolean: boolean;
+            binary: boolean;
             number: boolean;
-            null: boolean;
-            /** @enum {string} */
-            nodeType: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            array: boolean;
-            empty: boolean;
             embeddedValue: boolean;
+        };
+        OfferPresentation: {
+            canAccept: boolean;
+            canDecline: boolean;
+            canSign: boolean;
+            expired: boolean;
+            isCounterOffer: boolean;
         };
         OfferView: {
             /** Format: int64 */
@@ -1133,6 +1168,7 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
             changes: string[];
+            presentation: components["schemas"]["OfferPresentation"];
         };
         ProductBrief: {
             code: string;
@@ -1398,12 +1434,12 @@ export interface components {
             financialResults: {
                 [key: string]: number;
             };
-            revenue: number | null;
-            netProfit: number | null;
             interestPayable: number | null;
             totalAssets: number | null;
             equity: number | null;
             borrowings: number;
+            netProfit: number | null;
+            revenue: number | null;
         };
         TaxpayerData: {
             inn: string;
@@ -1497,6 +1533,15 @@ export interface components {
             schemaVersion: string | null;
             /** Format: date-time */
             serverTime: string;
+        };
+        CreditInputOptions: {
+            minAmount: number;
+            maxAmount: number;
+            /** Format: int32 */
+            minTermMonths: number;
+            /** Format: int32 */
+            maxTermMonths: number;
+            termOptions: number[];
         };
         SseEmitter: {
             /** Format: int64 */
@@ -1596,11 +1641,14 @@ export interface components {
             overdue: number;
             /** Format: int32 */
             waitingClient: number;
+            /** Format: int32 */
+            specialistSlaHours: number;
         };
         FunnelStep: {
             title: string;
             /** Format: int32 */
             count: number;
+            share: number | null;
         };
         ProductStat: {
             name: string;
@@ -1660,12 +1708,16 @@ export interface components {
             /** Format: date-time */
             slaDueAt: string | null;
             slaOverdue: boolean;
+            /** Format: int64 */
+            slaRemainingMinutes: number | null;
         };
         QueueResponse: {
             items: components["schemas"]["QueueItem"][];
             counts: {
                 [key: string]: number;
             };
+            /** Format: int32 */
+            total: number;
         };
         DossierSummary: {
             summary: string;
@@ -2415,6 +2467,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PurposeView"][];
+                };
+            };
+        };
+    };
+    options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CreditInputOptions"];
                 };
             };
         };

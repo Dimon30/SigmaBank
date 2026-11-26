@@ -49,7 +49,7 @@ export function QueuePage() {
   const queue = useQueue(group, mine, searchQuery);
   const counts = queue.data?.counts as Record<string, number> | undefined;
   const busy = queue.isLoading || queue.isPlaceholderData || q !== searchQuery;
-  const total = counts ? Object.values(counts).reduce((sum, count) => sum + count, 0) : undefined;
+  const total = queue.data?.total;
   const selectedId = `queue-tab-${group ?? 'ALL'}`;
   const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const next = tabIndexForKey(event.key, index);

@@ -266,13 +266,13 @@ function FinancialsCard({ d }: { d: Dossier }) {
     <Card title='Финансы из источников'>
       {s && (
         <div className='sc-facts'>
-          <Fact label={`Выручка, стр. 2110 (ГИР БО, ${s.year})`}>{formatMoney(s.financialResults['2110'])}</Fact>
-          <Fact label='Чистая прибыль, стр. 2400'>{formatMoney(s.financialResults['2400'])}</Fact>
-          <Fact label='Проценты к уплате, стр. 2330'>{formatMoney(s.financialResults['2330'])}</Fact>
-          <Fact label='Активы, стр. 1600'>{formatMoney(s.balance['1600'])}</Fact>
-          <Fact label='Капитал, стр. 1300'>{formatMoney(s.balance['1300'])}</Fact>
+          <Fact label={`Выручка, стр. 2110 (ГИР БО, ${s.year})`}>{formatMoney(s.revenue)}</Fact>
+          <Fact label='Чистая прибыль, стр. 2400'>{formatMoney(s.netProfit)}</Fact>
+          <Fact label='Проценты к уплате, стр. 2330'>{formatMoney(s.interestPayable)}</Fact>
+          <Fact label='Активы, стр. 1600'>{formatMoney(s.totalAssets)}</Fact>
+          <Fact label='Капитал, стр. 1300'>{formatMoney(s.equity)}</Fact>
           <Fact label='Заёмные средства, стр. 1410 + 1510'>
-            {formatMoney((s.balance['1410'] ?? 0) + (s.balance['1510'] ?? 0))}
+            {formatMoney(s.borrowings)}
           </Fact>
         </div>
       )}

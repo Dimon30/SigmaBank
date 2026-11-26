@@ -16,6 +16,8 @@ export function useQueue(group: QueueGroup | null, mine: boolean, q: string) {
   return useQuery({
     queryKey: ['bank', 'queue', group, mine, q],
     placeholderData: keepPreviousData,
+    // Остаток SLA вычисляет сервер; перечитываем его снимок раз в минуту.
+    refetchInterval: 60_000,
     queryFn: () =>
       unwrap(
         api.GET('/api/v1/bank/applications', {

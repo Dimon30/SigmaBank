@@ -19,7 +19,7 @@ import {
   type DocumentView,
   type FieldProblem,
 } from '@smartcredit/shared';
-import { useApplication, useCancel, useCompany, useProducts, usePurposes, useSubmit } from '../api';
+import { useApplication, useCancel, useCompany, useCreditInputOptions, useProducts, usePurposes, useSubmit } from '../api';
 import { useDraftAutosave } from '../hooks/useDraftAutosave';
 import { ContractCard, SignCard } from '../components/Contract';
 import { DocumentList } from '../components/Documents';
@@ -29,6 +29,7 @@ import { ApplicationStage } from '../components/ApplicationStage';
 import { DraftTermsStep } from '../components/application/DraftTermsStep';
 import { DraftFinanceStep } from '../components/application/DraftFinanceStep';
 import { DraftCollateralStep } from '../components/application/DraftCollateralStep';
+import { selectableTerms } from '../components/credit/termOptions';
 import { DraftReviewStep } from '../components/application/DraftReviewStep';
 
 export function ApplicationPage() {
@@ -42,7 +43,6 @@ export function ApplicationPage() {
 // ------------------------------------------------------------------ мастер черновика
 
 const STEPS = ['Условия', 'Финансы', 'Обеспечение', 'Проверка и отправка'];
-const TERMS = [3, 6, 12, 18, 24, 36, 48, 60, 72, 84];
 
 function stepOf(field: string): number {
   if (field.startsWith('form.finance')) return 1;
@@ -64,11 +64,11 @@ function visibleSubmissionError(error: Error | null): Error | null {
 
 type DraftProduct = NonNullable<ReturnType<typeof useProducts>['data']>[number];
 
-function draftTermsPresentation(products: ReturnType<typeof useProducts>['data'], purposes: ReturnType<typeof usePurposes>['data'], product: DraftProduct | undefined) {
+function draftTermsPresentation(products: ReturnType<typeof useProducts>['data'], purposes: ReturnType<typeof usePurposes>['data'], product: DraftProduct | undefined, fallbackTerms: number[], selectedTerm: number | null) {
   return {
     productOptions: (products ?? []).map((p) => ({ key: p.code, content: `${p.name} — от ${p.rateFrom}%` })),
     purposeOptions: (purposes ?? []).map((p) => ({ key: p.code, content: p.title })),
-    termOptions: TERMS.filter((t) => !product || (t >= product.minTermMonths && t <= product.maxTermMonths)).map((t) => ({ key: String(t), content: formatMonths(t) })),
+    termOptions: selectableTerms(product?.termOptions ?? fallbackTerms, selectedTerm).map((t) => ({ key: String(t), content: formatMonths(t) })),
     amountHint: product ? `От ${formatMoney(product.minAmount)} до ${formatMoney(product.maxAmount)}` : undefined,
     productTerms: product ? `${product.collateralTitle}. ${product.guaranteeRequired ? 'Нужно поручительство собственника. ' : ''}${product.repaymentTitle}.` : undefined,
   };
@@ -88,6 +88,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
   const { token } = useAuth();
   const navigate = useNavigate();
   const products = useProducts();
+  const inputOptions = useCreditInputOptions();
   const purposes = usePurposes();
   const company = useCompany();
   const submit = useSubmit(app.id);
@@ -130,7 +131,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
   };
 
   const f = draft.form;
-  const termsPresentation = draftTermsPresentation(products.data, purposes.data, product);
+  const termsPresentation = draftTermsPresentation(products.data, purposes.data, product, inputOptions.data?.termOptions ?? [], draft.termMonths);
   const collateralPresentation = draftCollateralPresentation(product);
   const submitError = visibleSubmissionError(submit.error);
 

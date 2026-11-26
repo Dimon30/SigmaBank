@@ -372,6 +372,16 @@
           }
         },
         {
+          "name": "Ограничения запроса и сроки кредита",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/input-options"
+            }
+          }
+        },
+        {
           "name": "Подбор продукта под задачу",
           "request": {
             "method": "POST",

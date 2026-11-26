@@ -9,6 +9,7 @@ export function CreditPage() {
   return (
     <div className='sigma-credit'><Page title='Кредит для бизнеса. Под ваши задачи.' subtitle='Три вопроса — и мы покажем подходящие продукты с расчётом платежа'>
       <div className='sc-stack'>
+        {selection.inputOptions.error && <ErrorPlate error={selection.inputOptions.error} />}
         <CreditPurposeStep selection={selection} />
         <CreditTermsStep selection={selection} />
         {selection.recommend.error && <ErrorPlate error={selection.recommend.error} />}

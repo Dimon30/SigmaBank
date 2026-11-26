@@ -1,6 +1,7 @@
 package ru.smartcredit.api.application.query
 
 import com.fasterxml.jackson.annotation.JsonIgnore
+import com.fasterxml.jackson.annotation.JsonProperty
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.ClientStage
 import ru.smartcredit.api.application.ProgressStep
@@ -43,7 +44,7 @@ data class OfferView(
     val presentation: OfferPresentation = OfferPresentation(false, false, false, false),
 )
 
-data class OfferPresentation(val isCounterOffer: Boolean, val canAccept: Boolean, val canDecline: Boolean, val canSign: Boolean, val expired: Boolean = false)
+data class OfferPresentation(@get:JsonProperty("isCounterOffer") val isCounterOffer: Boolean, val canAccept: Boolean, val canDecline: Boolean, val canSign: Boolean, val expired: Boolean = false)
 
 data class InformationResponseState(val open: Boolean, val attachedDocumentCount: Int,
     val minAnswerLength: Int = ru.smartcredit.api.application.InformationReplyRules.MIN_LENGTH,

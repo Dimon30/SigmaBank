@@ -1,9 +1,8 @@
 import { Link } from 'react-router';
 import { formatDateTime, formatMoney, StatusBadge, type QueueItem } from '@smartcredit/shared';
 
-function sla(due: string | null, overdue: boolean): string | null {
-  if (!due) return null;
-  const minutes = Math.round((new Date(due).getTime() - Date.now()) / 60_000);
+function sla(minutes: number | null, overdue: boolean): string | null {
+  if (minutes == null) return null;
   if (overdue) return `SLA просрочен на ${Math.abs(minutes) >= 60 ? `${Math.round(-minutes / 60)} ч` : `${-minutes} мин`}`;
   return minutes >= 60 ? `SLA: осталось ${Math.round(minutes / 60)} ч` : `SLA: осталось ${minutes} мин`;
 }
@@ -38,8 +37,8 @@ function QueueRow({ item: a, dossierState, onOpen }: Omit<TableProps, 'items'> &
     <tr onClick={() => onOpen(a.id)} className={a.slaOverdue ? 'sc-queue__overdue' : ''}>
                     <td>
                       <Link className='sc-strong sc-queue-link' to={`/applications/${a.id}`} state={dossierState} onClick={(event) => event.stopPropagation()} aria-label={`Открыть заявку ${a.number}`}>{a.number}</Link>
-                      {sla(a.slaDueAt, a.slaOverdue) && (
-                        <div className={a.slaOverdue ? 'sc-sla sc-sla--overdue' : 'sc-sla'}>{sla(a.slaDueAt, a.slaOverdue)}</div>
+                      {sla(a.slaRemainingMinutes, a.slaOverdue) && (
+                        <div className={a.slaOverdue ? 'sc-sla sc-sla--overdue' : 'sc-sla'}>{sla(a.slaRemainingMinutes, a.slaOverdue)}</div>
                       )}
                     </td>
                     <td>

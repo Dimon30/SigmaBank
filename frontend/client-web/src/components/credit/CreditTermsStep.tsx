@@ -1,25 +1,25 @@
 import { Button } from '@alfalab/core-components-button';
 import { Select } from '@alfalab/core-components-select';
-import { Card, formatMonths } from '@smartcredit/shared';
+import { Card, formatMoney, formatMonths } from '@smartcredit/shared';
 import { MoneyField } from '../MoneyField';
 import type { CreditSelection } from '../../hooks/useCreditSelection';
-import { TERMS } from './terms';
+import { selectableTerms } from './termOptions';
 
 export function CreditTermsStep({ selection }: { selection: CreditSelection }) {
-  const { amount, setAmount, term, setTerm, canSearch, recommend, search, purpose } = selection;
+  const { amount, setAmount, term, setTerm, canSearch, recommend, search, purpose, inputOptions } = selection;
   return (
         <Card title='2. Сколько и на какой срок?'>
           <div className='sc-grid sc-grid--2'>
-            <MoneyField label='Сумма' value={amount} onChange={setAmount} hint='До 500 млн ₽. Например: 1 500 000 или 1,5 млн' />
+            <MoneyField label='Сумма' value={amount} onChange={setAmount} hint={inputOptions.data ? `От ${formatMoney(inputOptions.data.minAmount)} до ${formatMoney(inputOptions.data.maxAmount)}. Например: 1 500 000 или 1,5 млн` : 'Загружаем ограничения запроса…'} />
             <Select
               label='Срок'
               block
-              options={TERMS.map((t) => ({ key: String(t), content: formatMonths(t) }))}
+              options={selectableTerms(inputOptions.data?.termOptions ?? [], term).map((t) => ({ key: String(t), content: formatMonths(t) }))}
               selected={String(term)}
               onChange={({ selected }) => selected && setTerm(Number(selected.key))}
             />
           </div>
-          {amount != null && amount > 500_000_000 && <p role='alert'>Максимальная сумма запроса — 500 млн ₽.</p>}
+          {inputOptions.data && amount != null && amount > inputOptions.data.maxAmount && <p role='alert'>Максимальная сумма запроса — {formatMoney(inputOptions.data.maxAmount)}.</p>}
           <div className='sc-row'>
             <Button view='accent' disabled={!canSearch} loading={recommend.isPending} onClick={search}>
               Подобрать

@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAuth, type PurposeCode, type Recommendation } from '@smartcredit/shared';
-import { useCreateDraft, useParseTask, usePurposes, useRecommendations } from '../api';
+import { useCreateDraft, useCreditInputOptions, useParseTask, usePurposes, useRecommendations } from '../api';
 import { trackProductEvent } from '../analytics';
-import { TERMS } from '../components/credit/terms';
 
 export function useCreditSelection() {
   const { token } = useAuth();
   const navigate = useNavigate();
   const purposes = usePurposes();
+  const inputOptions = useCreditInputOptions();
   const recommend = useRecommendations();
   const createDraft = useCreateDraft();
   const [purpose, setPurpose] = useState<PurposeCode | null>(null);
@@ -19,26 +19,33 @@ export function useCreditSelection() {
   useEffect(() => { trackProductEvent(token, 'CREDIT_OPENED'); }, [token]);
   useEffect(() => { if (recommend.data) trackProductEvent(token, 'RECOMMENDATIONS_VIEWED'); }, [token, recommend.data]);
 
+  const validInput = (nextPurpose: PurposeCode | null, nextAmount: number | null, nextTerm: number) => {
+    const limits = inputOptions.data;
+    return limits != null && nextPurpose != null && nextAmount != null &&
+      nextAmount >= limits.minAmount && nextAmount <= limits.maxAmount &&
+      nextTerm >= limits.minTermMonths && nextTerm <= limits.maxTermMonths;
+  };
+
   /** Описание своими словами → цель, сумма и срок; если хватает данных — сразу подбираем продукты. */
   const understand = () =>
     parse.mutate(description, {
       onSuccess: (r) => {
         const nextPurpose = r.purpose ?? purpose;
         const nextAmount = r.amount ?? amount;
-        const nextTerm = r.termMonths ? TERMS.reduce((a, b) => (Math.abs(b - r.termMonths!) < Math.abs(a - r.termMonths!) ? b : a)) : term;
+        const nextTerm = r.termMonths ?? term;
         if (r.purpose) setPurpose(r.purpose);
         if (r.amount) setAmount(r.amount);
         if (r.termMonths) setTerm(nextTerm);
-        if (nextPurpose && nextAmount && nextAmount <= 500_000_000) recommend.mutate({ purpose: nextPurpose, amount: nextAmount, termMonths: nextTerm });
+        if (nextPurpose && nextAmount != null && validInput(nextPurpose, nextAmount, nextTerm)) recommend.mutate({ purpose: nextPurpose, amount: nextAmount, termMonths: nextTerm });
       },
     });
 
-  const canSearch = purpose != null && amount != null && amount > 0 && amount <= 500_000_000;
+  const canSearch = validInput(purpose, amount, term);
   const recommendationsCurrent = !recommend.isPending && recommend.variables?.purpose === purpose
     && recommend.variables?.amount === amount && recommend.variables?.termMonths === term;
 
   const search = () => {
-    if (purpose && amount && amount <= 500_000_000) recommend.mutate({ purpose, amount, termMonths: term });
+    if (purpose && amount != null && canSearch) recommend.mutate({ purpose, amount, termMonths: term });
   };
 
   const apply = (r: Recommendation) => {
@@ -55,7 +62,7 @@ export function useCreditSelection() {
     );
   };
 
-  return { purposes, purpose, setPurpose, amount, setAmount, term, setTerm, description, setDescription,
+  return { purposes, inputOptions, purpose, setPurpose, amount, setAmount, term, setTerm, description, setDescription,
     parse, understand, canSearch, recommendationsCurrent, recommend, createDraft, search, apply };
 }
 

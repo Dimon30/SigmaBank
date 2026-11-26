@@ -660,6 +660,19 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/PurposeView'
+  /api/v1/products/input-options:
+    get:
+      tags:
+      - products
+      summary: Границы запроса и варианты срока кредита
+      operationId: options
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CreditInputOptions'
   /api/v1/events/stream:
     get:
       tags:
@@ -1051,6 +1064,7 @@ components:
       properties:
         amount:
           type: number
+          maximum: 500000000
           minimum: 1
         termMonths:
           type: integer
@@ -1119,6 +1133,7 @@ components:
           - CONTRACT
         amount:
           type: number
+          maximum: 500000000
           minimum: 1
         termMonths:
           type: integer
@@ -1184,6 +1199,11 @@ components:
           type: array
           items:
             type: string
+        termOptions:
+          type: array
+          items:
+            type: integer
+            format: int32
     PurposeView:
       type: object
       properties:
@@ -1788,49 +1808,48 @@ components:
         createdAt:
           type: string
           format: date-time
+        response:
+          $ref: '#/components/schemas/InformationResponseState'
+    InformationResponseState:
+      type: object
+      properties:
+        open:
+          type: boolean
+        attachedDocumentCount:
+          type: integer
+          format: int32
+        minAnswerLength:
+          type: integer
+          format: int32
+        maxAnswerLength:
+          type: integer
+          format: int32
     JsonNode:
       type: object
       properties:
-        integralNumber:
+        array:
           type: boolean
-        missingNode:
+        empty:
           type: boolean
-        valueNode:
-          type: boolean
-        pojo:
-          type: boolean
-        floatingPointNumber:
-          type: boolean
-        short:
-          type: boolean
-        int:
-          type: boolean
-        long:
-          type: boolean
-        double:
-          type: boolean
-        bigDecimal:
-          type: boolean
-        bigInteger:
-          type: boolean
-        textual:
-          type: boolean
-          deprecated: true
-        binary:
-          type: boolean
-        object:
+        'null':
           type: boolean
         float:
           type: boolean
-        container:
-          type: boolean
         string:
           type: boolean
-        boolean:
+        integralNumber:
           type: boolean
-        number:
+        pojo:
           type: boolean
-        'null':
+        bigDecimal:
+          type: boolean
+        valueNode:
+          type: boolean
+        container:
+          type: boolean
+        missingNode:
+          type: boolean
+        object:
           type: boolean
         nodeType:
           type: string
@@ -1844,11 +1863,41 @@ components:
           - OBJECT
           - POJO
           - STRING
-        array:
+        floatingPointNumber:
           type: boolean
-        empty:
+        short:
+          type: boolean
+        int:
+          type: boolean
+        long:
+          type: boolean
+        double:
+          type: boolean
+        bigInteger:
+          type: boolean
+        textual:
+          type: boolean
+          deprecated: true
+        boolean:
+          type: boolean
+        binary:
+          type: boolean
+        number:
           type: boolean
         embeddedValue:
+          type: boolean
+    OfferPresentation:
+      type: object
+      properties:
+        canAccept:
+          type: boolean
+        canDecline:
+          type: boolean
+        canSign:
+          type: boolean
+        expired:
+          type: boolean
+        isCounterOffer:
           type: boolean
     OfferView:
       type: object
@@ -1882,6 +1931,8 @@ components:
           type: array
           items:
             type: string
+        presentation:
+          $ref: '#/components/schemas/OfferPresentation'
     ProductBrief:
       type: object
       properties:
@@ -2475,14 +2526,6 @@ components:
           type: object
           additionalProperties:
             type: number
-        revenue:
-          type:
-          - number
-          - 'null'
-        netProfit:
-          type:
-          - number
-          - 'null'
         interestPayable:
           type:
           - number
@@ -2497,6 +2540,14 @@ components:
           - 'null'
         borrowings:
           type: number
+        netProfit:
+          type:
+          - number
+          - 'null'
+        revenue:
+          type:
+          - number
+          - 'null'
     TaxpayerData:
       type: object
       properties:
@@ -2725,6 +2776,24 @@ components:
         serverTime:
           type: string
           format: date-time
+    CreditInputOptions:
+      type: object
+      properties:
+        minAmount:
+          type: number
+        maxAmount:
+          type: number
+        minTermMonths:
+          type: integer
+          format: int32
+        maxTermMonths:
+          type: integer
+          format: int32
+        termOptions:
+          type: array
+          items:
+            type: integer
+            format: int32
     SseEmitter:
       type: object
       properties:
@@ -2951,6 +3020,9 @@ components:
         waitingClient:
           type: integer
           format: int32
+        specialistSlaHours:
+          type: integer
+          format: int32
     FunnelStep:
       type: object
       properties:
@@ -2959,6 +3031,10 @@ components:
         count:
           type: integer
           format: int32
+        share:
+          type:
+          - number
+          - 'null'
     ProductStat:
       type: object
       properties:
@@ -3111,6 +3187,11 @@ components:
           format: date-time
         slaOverdue:
           type: boolean
+        slaRemainingMinutes:
+          type:
+          - integer
+          - 'null'
+          format: int64
     QueueResponse:
       type: object
       properties:
@@ -3123,6 +3204,9 @@ components:
           additionalProperties:
             type: integer
             format: int32
+        total:
+          type: integer
+          format: int32
     DossierSummary:
       type: object
       properties:
