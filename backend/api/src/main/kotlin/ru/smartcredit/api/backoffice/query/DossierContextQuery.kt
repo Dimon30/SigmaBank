@@ -8,7 +8,7 @@ import ru.smartcredit.api.backoffice.DossierApplication
 import ru.smartcredit.api.company.CompanyService
 import ru.smartcredit.api.company.CompanyView
 import ru.smartcredit.api.document.DocumentView
-import ru.smartcredit.api.document.query.DocumentQueryService
+import ru.smartcredit.api.document.query.DocumentViewsQuery
 import java.util.UUID
 
 /** Проверяет видимость заявки и строит разделы, зависящие от её снимка и текущего сотрудника. */
@@ -17,7 +17,7 @@ class DossierContextQuery(
     private val access: DossierReadAccess,
     private val applicationView: DossierApplicationSectionQuery,
     private val companies: CompanyService,
-    private val documents: DocumentQueryService,
+    private val documents: DocumentViewsQuery,
 ) {
     fun read(user: CurrentUser, id: UUID): DossierContext {
         val app = access.load(id)

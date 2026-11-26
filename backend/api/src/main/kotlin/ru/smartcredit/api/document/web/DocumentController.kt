@@ -30,47 +30,21 @@ import ru.smartcredit.api.document.DocumentEvidencePolicy
 import ru.smartcredit.api.document.DocumentFile
 import ru.smartcredit.api.document.DocumentView
 import ru.smartcredit.api.document.FileType
-import ru.smartcredit.api.document.query.DocumentQueryService
+import ru.smartcredit.api.document.query.*
+import ru.smartcredit.api.document.usecase.DocumentDeletionService
 import ru.smartcredit.api.document.usecase.DocumentService
 import java.nio.charset.StandardCharsets
 import java.util.UUID
 
 @RestController
-@RequestMapping("/api/v1/client/applications/{id}/documents")
-@Tag(name = "client-documents", description = "Документы клиента: загрузка, распознавание, сверка")
-class ClientDocumentController(private val service: DocumentService, private val queries: DocumentQueryService) {
-
-    @PostMapping(consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Загрузить документ (PDF, PNG, JPEG до 10 МБ): распознаётся сразу, показатели сверяются с заявкой")
-    fun upload(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @RequestPart("file") file: MultipartFile): DocumentView =
-        service.upload(CurrentUser.from(jwt), id, file.originalFilename, file.bytes)
-
-    @GetMapping
-    @Operation(summary = "Документы заявки со сверкой")
-    fun list(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID) = queries.list(CurrentUser.from(jwt), id)
-
-    @GetMapping("/{documentId}/file")
-    @Operation(summary = "Скачать файл документа")
-    fun file(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable documentId: UUID) =
-        download(queries.file(CurrentUser.from(jwt), id, documentId))
-
-    @DeleteMapping("/{documentId}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Удалить документ (пока заявка — черновик или ждёт ответа на запрос банка)")
-    fun delete(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable documentId: UUID) =
-        service.delete(CurrentUser.from(jwt), id, documentId)
-}
-
-@RestController
 @RequestMapping("/api/v1/bank/applications/{id}/documents")
 @Tag(name = "bank", description = "Рабочее место сотрудника банка")
-class BankDocumentController(private val queries: DocumentQueryService) {
+class BankDocumentController(private val queries: DocumentFileQuery) {
 
     @GetMapping("/{documentId}/file")
     @Operation(summary = "Скачать файл документа клиента")
     fun file(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable documentId: UUID) =
-        download(queries.file(CurrentUser.from(jwt), id, documentId))
+        downloadDocument(queries.file(CurrentUser.from(jwt), id, documentId))
 }
 
 @RestController
@@ -78,7 +52,7 @@ class BankDocumentController(private val queries: DocumentQueryService) {
 @Tag(name = "client-documents", description = "Документы клиента: загрузка, распознавание, сверка")
 class DemoDocumentController(
     private val accounting: AccountingClient,
-    private val companies: CompanyRepository,
+    private val company: DemoDocumentCompany,
     private val props: AppProperties,
 ) {
 
@@ -86,7 +60,7 @@ class DemoDocumentController(
     @Operation(summary = "Документы из бухгалтерии клиента для проверки загрузки (только в демо-режиме)")
     fun list(@AuthenticationPrincipal jwt: Jwt): List<DemoDocument> {
         if (!props.demoMode) return emptyList()
-        return accounting.list(innOf(jwt))
+        return accounting.list(company.innOf(jwt))
     }
 
     @GetMapping("/{form}")
@@ -94,23 +68,28 @@ class DemoDocumentController(
     fun download(@AuthenticationPrincipal jwt: Jwt, @PathVariable form: String, @RequestParam(defaultValue = "pdf") format: String): ResponseEntity<ByteArray> {
         if (!props.demoMode) throw NotFoundException("Документ не найден")
         if (format !in setOf("pdf", "png")) throw BadRequestException("BAD_FORMAT", "Формат: pdf или png")
-        val inn = innOf(jwt)
+        val inn = company.innOf(jwt)
         val bytes = accounting.download(inn, form, format)
         val type = if (format == "pdf") FileType.PDF else FileType.PNG
         val name = when (form) {
             "USN_DECLARATION" -> "Декларация УСН ${DocumentEvidencePolicy.latestYear()} ($inn)"
             else -> "Отчёт о финансовых результатах ${DocumentEvidencePolicy.latestYear()} ($inn)"
         } + (if (format == "png") " — скан" else "") + ".${type.extension}"
-        return download(DocumentFile(name, type.contentType, bytes))
+        return downloadDocument(DocumentFile(name, type.contentType, bytes))
     }
 
-    private fun innOf(jwt: Jwt): String {
+
+}
+
+internal fun downloadDocument(file: DocumentFile): ResponseEntity<ByteArray> = ResponseEntity.ok()
+    .contentType(MediaType.parseMediaType(file.contentType))
+    .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(file.fileName, StandardCharsets.UTF_8).build().toString())
+    .body(file.bytes)
+
+@org.springframework.stereotype.Component
+class DemoDocumentCompany(private val companies: CompanyRepository) {
+    fun innOf(jwt: Jwt): String {
         val user = CurrentUser.from(jwt)
         return companies.findById(user.requireCompany())?.inn ?: throw NotFoundException("Компания не найдена")
     }
 }
-
-private fun download(file: DocumentFile): ResponseEntity<ByteArray> = ResponseEntity.ok()
-    .contentType(MediaType.parseMediaType(file.contentType))
-    .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(file.fileName, StandardCharsets.UTF_8).build().toString())
-    .body(file.bytes)

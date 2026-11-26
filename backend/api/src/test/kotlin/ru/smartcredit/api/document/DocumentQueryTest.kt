@@ -15,7 +15,8 @@ import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.assessment.SourceResultRepository
 import ru.smartcredit.api.assessment.InfoRequestDraft
 import ru.smartcredit.api.company.CompanyRepository
-import ru.smartcredit.api.document.query.DocumentQueryService
+import ru.smartcredit.api.document.query.DocumentEvidenceQuery
+import ru.smartcredit.api.document.query.DocumentNamesQuery
 import ru.smartcredit.api.integration.SourceCode
 import ru.smartcredit.api.integration.StatementsData
 import ru.smartcredit.fns.reports.ReportKind
@@ -34,7 +35,8 @@ class DocumentQueryTest : ApiTest() {
     @Autowired private lateinit var storage: DocumentStorage
     @Autowired private lateinit var assessments: CreditDecisionRepository
     @Autowired private lateinit var sourceResults: SourceResultRepository
-    @Autowired private lateinit var queries: DocumentQueryService
+    @Autowired private lateinit var queries: DocumentEvidenceQuery
+    @Autowired private lateinit var names: DocumentNamesQuery
     @Autowired private lateinit var jdbc: JdbcClient
 
     @Test
@@ -120,7 +122,7 @@ class DocumentQueryTest : ApiTest() {
         document(another, "another-application.pdf", since)
         jdbc.sql("update applications set status = 'INFO_REQUESTED' where id = :id").param("id", app.id).update()
 
-        assertThat(queries.uploadedFileNamesSince(app.id, since)).containsExactly("at-request.pdf", "after-request.pdf")
+        assertThat(names.uploadedFileNamesSince(app.id, since)).containsExactly("at-request.pdf", "after-request.pdf")
         mvc.post("/api/v1/client/applications/${app.id}/info-response") {
             header("Authorization", "Bearer $owner")
             contentType = MediaType.APPLICATION_JSON

@@ -4,11 +4,11 @@ import org.springframework.stereotype.Component
 import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.common.ConflictException
-import ru.smartcredit.api.document.query.DocumentQueryService
+import ru.smartcredit.api.document.query.DocumentNamesQuery
 import java.util.UUID
 
 @Component
-internal class InformationReply(private val assessments: CreditDecisionRepository, private val documents: DocumentQueryService) {
+internal class InformationReply(private val assessments: CreditDecisionRepository, private val documents: DocumentNamesQuery) {
     fun record(applicationId: UUID, answer: String): Long {
         val request = assessments.latestInfoRequest(applicationId)?.takeIf { it.state == "OPEN" }
             ?: throw ConflictException("NO_OPEN_REQUEST", "Нет открытого запроса информации")

@@ -18,12 +18,14 @@ import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.auth.UserRepository
 import ru.smartcredit.api.document.usecase.DocumentService
+import ru.smartcredit.api.document.usecase.DocumentDeletionService
 import java.time.OffsetDateTime
 import java.util.UUID
 
 /** Реальная транзакция команды; тест не оборачивает файловое хранилище в транзакцию БД. */
 class DocumentCommandTransactionTest : ApiTest() {
     @Autowired private lateinit var service: DocumentService
+    @Autowired private lateinit var deletion: DocumentDeletionService
     @Autowired private lateinit var documents: DocumentRepository
     @Autowired private lateinit var applications: ApplicationRepository
     @Autowired private lateinit var users: UserRepository
@@ -60,7 +62,7 @@ class DocumentCommandTransactionTest : ApiTest() {
         }.`when`(events).append(app, EventTypes.DOCUMENT_REMOVED, ActorType.CLIENT, user.id, user.name,
             payload = mapOf("documentId" to id, "fileName" to doc.fileName))
 
-        assertThatThrownBy { service.delete(user, app.id, id) }.isSameAs(failure)
+        assertThatThrownBy { deletion.delete(user, app.id, id) }.isSameAs(failure)
         assertThat(documents.findById(id)).isEqualTo(saved)
         assertThat(events.listByApplication(app.id)).isEqualTo(history)
         assertThat(storage.get(doc.storageKey)).isEqualTo(bytes)
@@ -72,7 +74,7 @@ class DocumentCommandTransactionTest : ApiTest() {
             assertThat(events.listByApplication(app.id)).hasSize(history.size + 1)
             invocation.callRealMethod()
         }.`when`(storage).delete(doc.storageKey)
-        service.delete(user, app.id, id)
+        deletion.delete(user, app.id, id)
         assertThat(documents.findById(id)).isNull()
         assertThat(events.listByApplication(app.id).last().type).isEqualTo(EventTypes.DOCUMENT_REMOVED)
         assertThatThrownBy { storage.get(doc.storageKey) }.isInstanceOf(java.nio.file.NoSuchFileException::class.java)

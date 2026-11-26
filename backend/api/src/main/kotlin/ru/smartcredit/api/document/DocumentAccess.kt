@@ -17,13 +17,23 @@ class DocumentAccess(private val applications: ApplicationRepository) {
         return app
     }
 
+    fun loadForUpload(user: CurrentUser, applicationId: UUID): Application {
+        val app = loadForClient(user, applicationId)
+        if (!DocumentModificationPolicy.allowed(app)) throw ru.smartcredit.api.common.ConflictException(
+            "UPLOAD_NOT_ALLOWED", "Документы можно приложить к черновику или в ответ на запрос банка")
+        return app
+    }
+
     fun loadForDownload(user: CurrentUser, applicationId: UUID): Application {
         val app = applications.findById(applicationId) ?: throw NotFoundException("Документ не найден")
         if (!user.isEmployee && app.companyId != user.companyId) throw NotFoundException("Документ не найден")
         return app
     }
 
-    fun canModify(app: Application): Boolean = when (app.status) {
+}
+
+object DocumentModificationPolicy {
+    fun allowed(app: Application): Boolean = when (app.status) {
         ApplicationStatus.DRAFT, ApplicationStatus.INFO_REQUESTED -> true
         else -> false
     }
