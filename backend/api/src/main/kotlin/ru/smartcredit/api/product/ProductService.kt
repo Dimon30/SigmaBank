@@ -1,5 +1,6 @@
 package ru.smartcredit.api.product
 
+import jakarta.validation.constraints.DecimalMax
 import jakarta.validation.constraints.DecimalMin
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
@@ -29,11 +30,12 @@ data class ProductView(
     val repaymentTitle: String,
     val requiredDocuments: List<String>,
     val advantages: List<String>,
+    val termOptions: List<Int> = emptyList(),
 )
 
 data class CalculationRequest(
-    @field:NotNull @field:DecimalMin("1") val amount: BigDecimal,
-    @field:NotNull @field:Min(1) @field:Max(120) val termMonths: Int,
+    @field:NotNull @field:DecimalMin("1") @field:DecimalMax(CreditInputPolicy.MAX_AMOUNT) val amount: BigDecimal,
+    @field:NotNull @field:Min(1) @field:Max(CreditInputPolicy.MAX_TERM_MONTHS.toLong()) val termMonths: Int,
 )
 
 data class CalculationResult(
@@ -51,8 +53,8 @@ data class CalculationResult(
 
 data class RecommendationRequest(
     @field:NotNull val purpose: Purpose,
-    @field:NotNull @field:DecimalMin("1") val amount: BigDecimal,
-    @field:NotNull @field:Min(1) @field:Max(120) val termMonths: Int,
+    @field:NotNull @field:DecimalMin("1") @field:DecimalMax(CreditInputPolicy.MAX_AMOUNT) val amount: BigDecimal,
+    @field:NotNull @field:Min(1) @field:Max(CreditInputPolicy.MAX_TERM_MONTHS.toLong()) val termMonths: Int,
 )
 
 data class Recommendation(

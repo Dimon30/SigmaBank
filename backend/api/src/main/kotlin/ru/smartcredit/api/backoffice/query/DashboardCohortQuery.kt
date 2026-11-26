@@ -72,7 +72,7 @@ internal class DashboardCohortQuery(private val jdbc: JdbcClient) {
             FunnelStep("Кредит выдан", reached("ISSUED")),
         )
 
-        return DashboardCohort(submitted, decisions, issued.first, issued.second, funnel, share(decisions.auto, decisions.decided), share(decisions.approved, decisions.decided))
+        return DashboardCohort(submitted, decisions, issued.first, issued.second, FunnelShares.apply(funnel), share(decisions.auto, decisions.decided), share(decisions.approved, decisions.decided))
     }
 
     private fun share(part: Int, total: Int): BigDecimal? =

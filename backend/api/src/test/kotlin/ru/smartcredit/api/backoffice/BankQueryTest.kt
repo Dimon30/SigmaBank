@@ -83,6 +83,9 @@ class BankQueryTest : ApiTest() {
             .containsExactly("Сумма выше авто-лимита", "Техническая ошибка")
         assertThat(byId[closed.toString()]!!.get("flags").nodes()).isEmpty()
         assertThat(byId[mine.toString()]!!.get("slaOverdue").asBoolean()).isTrue()
+        assertThat(byId[mine.toString()]!!.get("slaRemainingMinutes").asLong()).isNegative()
+        assertThat(byId[other.toString()]!!.get("slaRemainingMinutes").asLong()).isPositive()
+        assertThat(byId[closed.toString()]!!.get("slaRemainingMinutes").isNull).isTrue()
         assertThat(OffsetDateTime.parse(byId[mine.toString()]!!.get("slaDueAt").asString()).toInstant())
             .isEqualTo(since.plusHours(8).toInstant())
         assertThat(byId[other.toString()]!!.get("slaOverdue").asBoolean()).isFalse()
@@ -94,6 +97,8 @@ class BankQueryTest : ApiTest() {
         assertThat(filtered.get("items").nodes().map { it.get("id").asString() }).containsExactly(mine.toString())
         assertThat(filtered.get("counts").get("REVIEW").asInt()).isGreaterThanOrEqualTo(2)
         assertThat(filtered.get("counts").get("CLOSED").asInt()).isGreaterThanOrEqualTo(1)
+        assertThat(filtered.get("total").asInt()).isEqualTo(all.get("total").asInt())
+        assertThat(filtered.get("total").asInt()).isEqualTo(all.get("counts").properties().sumOf { it.value.asInt() })
     }
 
     @Test

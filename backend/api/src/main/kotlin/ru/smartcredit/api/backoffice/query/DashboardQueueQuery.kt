@@ -3,6 +3,7 @@ package ru.smartcredit.api.backoffice.query
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 import ru.smartcredit.api.backoffice.DashboardNow
+import ru.smartcredit.api.backoffice.ReviewSla
 
 /** Очередь и SLA на текущий момент, независимо от периода когорты. */
 @Service
@@ -15,7 +16,7 @@ internal class DashboardQueueQuery(private val jdbc: JdbcClient) {
                 count(*) filter (where a.status = 'MANUAL_REVIEW') as waiting_specialist,
                 count(*) filter (where a.status = 'MANUAL_REVIEW' and coalesce(
                     (select max(e.created_at) from application_events e where e.application_id = a.id and e.to_status = 'MANUAL_REVIEW'),
-                    a.updated_at) < now() - interval '8 hours') as overdue,
+                    a.updated_at) < now() - interval '${ReviewSla.HOURS} hours') as overdue,
                 count(*) filter (where a.status in ('INFO_REQUESTED', 'APPROVED', 'COUNTER_OFFER', 'OFFER_ACCEPTED')) as waiting_client
             from applications a
             """,

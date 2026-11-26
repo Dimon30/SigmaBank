@@ -45,10 +45,12 @@ class DashboardQueryTest : ApiTest() {
         assertThat(cohort.submitted).isEqualTo(2)
         assertThat(cohort.decisions).isEqualTo(DashboardDecisions(2, 1, 1, 0, 1, 95, 2))
         assertThat(cohort.funnel.map { it.count }).containsExactly(2, 1, 2, 1, 0, 0, 0)
+        assertThat(cohort.funnel[1].share).isEqualByComparingTo("0.5")
         assertThat(cohort.issuedCount).isZero()
         assertThat(cohort.issuedAmount).isZero()
         val journey = journeys.load(since)
         assertThat(journey.funnel.map { it.count }).containsExactly(2, 1, 1, 1, 0, 0)
+        assertThat(journey.funnel[1].share).isEqualByComparingTo("0.5")
         assertThat(journey.declineReasons).containsExactly(ReasonStat("rate", "Высокая ставка", 1))
     }
 

@@ -10,9 +10,10 @@ data class DashboardNow(
     /** Ждут специалиста дольше SLA (8 часов). */
     val overdue: Int,
     val waitingClient: Int,
+    val specialistSlaHours: Int = ReviewSla.HOURS,
 )
 
-data class FunnelStep(val title: String, val count: Int)
+data class FunnelStep(val title: String, val count: Int, val share: BigDecimal? = null)
 
 data class ProductStat(val name: String, val applications: Int, val approved: Int, val requestedAmount: BigDecimal, val averageRate: BigDecimal?)
 

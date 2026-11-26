@@ -9,6 +9,8 @@ import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.backoffice.QueueGroup
 import ru.smartcredit.api.backoffice.QueueItem
 import ru.smartcredit.api.backoffice.QueueResponse
+import ru.smartcredit.api.backoffice.ReviewSla
+import java.time.Duration
 import ru.smartcredit.api.common.Jsonb
 import java.sql.ResultSet
 import java.time.OffsetDateTime
@@ -18,7 +20,7 @@ import java.util.UUID
 @Service
 class BankQueueQueryService(private val jdbc: JdbcClient, private val json: Jsonb) {
     fun queue(group: QueueGroup?, mine: Boolean, query: String?, user: CurrentUser): QueueResponse {
-        val rows = rows()
+        val rows = rows(OffsetDateTime.now())
 
         val filtered = rows.filter { (item, assigneeId) ->
             matches(item, assigneeId, group, mine, query, user)
@@ -29,7 +31,7 @@ class BankQueueQueryService(private val jdbc: JdbcClient, private val json: Json
     }
 
 
-    private fun rows(): List<Pair<QueueItem, UUID?>> {
+    private fun rows(asOf: OffsetDateTime): List<Pair<QueueItem, UUID?>> {
         return jdbc.sql(
             """
             select a.id, a.number, a.status, a.amount, a.term_months, a.submitted_at, a.updated_at, a.assignee_id,
@@ -47,15 +49,15 @@ class BankQueueQueryService(private val jdbc: JdbcClient, private val json: Json
             order by a.updated_at desc
             limit 500
             """,
-        ).query { rs, _ -> row(rs) }.list()
+        ).query { rs, _ -> row(rs, asOf) }.list()
     }
 
-    private fun row(rs: ResultSet): Pair<QueueItem, UUID?> {
+    private fun row(rs: ResultSet, asOf: OffsetDateTime): Pair<QueueItem, UUID?> {
             val status = ApplicationStatus.valueOf(rs.getString("status"))
             val since = rs.getObject("status_since", OffsetDateTime::class.java) ?: rs.getObject("updated_at", OffsetDateTime::class.java)
             val due = when (status) {
-                ApplicationStatus.MANUAL_REVIEW -> since.plusHours(8)
-                in QueueGroup.PIPELINE.statuses -> since.plusMinutes(15)
+                ApplicationStatus.MANUAL_REVIEW -> since.plusHours(ReviewSla.HOURS.toLong())
+                in QueueGroup.PIPELINE.statuses -> since.plusMinutes(ReviewSla.PIPELINE_MINUTES.toLong())
                 else -> null
             }
             val reasons = json.readList(rs.getString("reasons"), Reason::class.java)
@@ -78,7 +80,8 @@ class BankQueueQueryService(private val jdbc: JdbcClient, private val json: Json
                 submittedAt = rs.getObject("submitted_at", OffsetDateTime::class.java),
                 updatedAt = rs.getObject("updated_at", OffsetDateTime::class.java),
                 slaDueAt = due,
-                slaOverdue = due != null && due.isBefore(OffsetDateTime.now()),
+                slaOverdue = due != null && due.isBefore(asOf),
+                slaRemainingMinutes = due?.let { Math.round(Duration.between(asOf, it).toMillis() / 60_000.0) },
             ) to rs.getObject("assignee_id", UUID::class.java)
     }
 

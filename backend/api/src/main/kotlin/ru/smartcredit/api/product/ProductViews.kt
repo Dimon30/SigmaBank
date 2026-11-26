@@ -21,6 +21,7 @@ internal object ProductViews {
         repaymentTitle = p.repayment.title,
         requiredDocuments = p.requiredDocuments,
         advantages = p.advantages,
+        termOptions = CreditInputPolicy.terms(p.minTermMonths, p.maxTermMonths),
     )
 
 }

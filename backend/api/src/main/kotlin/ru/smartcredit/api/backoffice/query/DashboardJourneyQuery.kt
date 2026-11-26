@@ -42,7 +42,7 @@ internal class DashboardJourneyQuery(private val jdbc: JdbcClient) {
             ReasonStat(code, DECLINE_TITLES[code] ?: code, rs.getInt("n"))
         }.list()
 
-        return DashboardJourney(productFunnel, declineReasons)
+        return DashboardJourney(FunnelShares.apply(productFunnel), declineReasons)
     }
 
     companion object {

@@ -40,7 +40,14 @@ data class OfferView(
     val state: String,
     val expiresAt: OffsetDateTime,
     val changes: List<String>,
+    val presentation: OfferPresentation = OfferPresentation(false, false, false, false),
 )
+
+data class OfferPresentation(val isCounterOffer: Boolean, val canAccept: Boolean, val canDecline: Boolean, val canSign: Boolean, val expired: Boolean = false)
+
+data class InformationResponseState(val open: Boolean, val attachedDocumentCount: Int,
+    val minAnswerLength: Int = ru.smartcredit.api.application.InformationReplyRules.MIN_LENGTH,
+    val maxAnswerLength: Int = ru.smartcredit.api.application.InformationReplyRules.MAX_LENGTH)
 
 data class InfoRequestView(
     val id: Long,
@@ -50,6 +57,7 @@ data class InfoRequestView(
     val answer: String?,
     val fromSpecialist: Boolean,
     val createdAt: OffsetDateTime,
+    val response: InformationResponseState = InformationResponseState(false, 0),
 )
 
 /** Договор: подпись и выдача. График платежей появляется после выдачи. */

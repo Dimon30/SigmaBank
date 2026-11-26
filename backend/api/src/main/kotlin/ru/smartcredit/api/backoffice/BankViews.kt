@@ -47,9 +47,10 @@ data class QueueItem(
     val updatedAt: OffsetDateTime,
     val slaDueAt: OffsetDateTime?,
     val slaOverdue: Boolean,
+    val slaRemainingMinutes: Long? = null,
 )
 
-data class QueueResponse(val items: List<QueueItem>, val counts: Map<QueueGroup, Int>)
+data class QueueResponse(val items: List<QueueItem>, val counts: Map<QueueGroup, Int>, val total: Int = counts.values.sum())
 
 data class SourceView(
     val source: SourceCode,

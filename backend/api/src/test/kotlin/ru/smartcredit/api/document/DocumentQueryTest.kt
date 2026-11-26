@@ -122,6 +122,12 @@ class DocumentQueryTest : ApiTest() {
         document(another, "another-application.pdf", since)
         jdbc.sql("update applications set status = 'INFO_REQUESTED' where id = :id").param("id", app.id).update()
 
+        val pending = apiJson(mvc.get("/api/v1/client/applications/${app.id}") {
+            header("Authorization", "Bearer $owner")
+        }.andExpect { status { isOk() } }.andReturn().response.contentAsString).get("infoRequest").get("response")
+        assertThat(pending.get("open").asBoolean()).isTrue()
+        assertThat(pending.get("attachedDocumentCount").asInt()).isEqualTo(2)
+        assertThat(pending.get("minAnswerLength").asInt()).isEqualTo(2)
         assertThat(names.uploadedFileNamesSince(app.id, since)).containsExactly("at-request.pdf", "after-request.pdf")
         mvc.post("/api/v1/client/applications/${app.id}/info-response") {
             header("Authorization", "Bearer $owner")
