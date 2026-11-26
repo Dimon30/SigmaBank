@@ -408,24 +408,6 @@ const TEMPLATES: Record<DecisionInput['outcome'], string> = {
 
 function ActionsCard({ d }: { d: Dossier }) {
   const assign = useAssign(d.application.id);
-  const decide = useDecide(d.application.id);
-  const requestInfo = useRequestInfo(d.application.id);
-  const rec = d.recommendedOffer;
-  const [outcome, setOutcome] = useState<DecisionInput['outcome']>('APPROVED');
-  const [amount, setAmount] = useState<string>('');
-  const [term, setTerm] = useState<string>('');
-  const [rate, setRate] = useState<string>('');
-  const [message, setMessage] = useState(TEMPLATES.APPROVED);
-  const [comment, setComment] = useState('');
-  const [question, setQuestion] = useState('');
-  const [docs, setDocs] = useState('');
-
-  useEffect(() => {
-    setAmount(String(rec?.amount ?? d.application.amount ?? ''));
-    setTerm(String(rec?.termMonths ?? d.application.termMonths ?? ''));
-    setRate(rec ? String(rec.rate) : '');
-  }, [d.application.id, rec, d.application.amount, d.application.termMonths]);
-
   const { actions } = d;
   if (!actions.canDecide && !actions.canRequestInfo && !actions.canAssign) {
     return (
@@ -436,6 +418,38 @@ function ActionsCard({ d }: { d: Dossier }) {
       </Card>
     );
   }
+  return (
+    <Card title='Действия' className='sc-actions'>
+      <Typography.Text view='primary-small' color='secondary'>
+        {d.application.assignee ? `В работе у: ${d.application.assignee}` : 'Заявка ещё не назначена'}
+      </Typography.Text>
+      {actions.canAssign && (
+        <Button view='secondary' size={40} loading={assign.isPending} onClick={() => assign.mutate()}>
+          Взять в работу
+        </Button>
+      )}
+      {actions.canDecide && <DecisionForm d={d} />}
+      {actions.canRequestInfo && <InfoRequestForm appId={d.application.id} />}
+    </Card>
+  );
+}
+
+function DecisionForm({ d }: { d: Dossier }) {
+  const decide = useDecide(d.application.id);
+  const { actions } = d;
+  const rec = d.recommendedOffer;
+  const [outcome, setOutcome] = useState<DecisionInput['outcome']>('APPROVED');
+  const [amount, setAmount] = useState<string>('');
+  const [term, setTerm] = useState<string>('');
+  const [rate, setRate] = useState<string>('');
+  const [message, setMessage] = useState(TEMPLATES.APPROVED);
+  const [comment, setComment] = useState('');
+
+  useEffect(() => {
+    setAmount(String(rec?.amount ?? d.application.amount ?? ''));
+    setTerm(String(rec?.termMonths ?? d.application.termMonths ?? ''));
+    setRate(rec ? String(rec.rate) : '');
+  }, [d.application.id, rec, d.application.amount, d.application.termMonths]);
 
   const submit = () => {
     const body: DecisionInput = { outcome, clientMessage: message, comment: comment || undefined };
@@ -448,82 +462,76 @@ function ActionsCard({ d }: { d: Dossier }) {
   };
 
   return (
-    <Card title='Действия' className='sc-actions'>
-      <Typography.Text view='primary-small' color='secondary'>
-        {d.application.assignee ? `В работе у: ${d.application.assignee}` : 'Заявка ещё не назначена'}
-      </Typography.Text>
-      {actions.canAssign && (
-        <Button view='secondary' size={40} loading={assign.isPending} onClick={() => assign.mutate()}>
-          Взять в работу
-        </Button>
+    <>
+      {rec && (
+        <Plate view='common' title='Рекомендация системы'>
+          {formatMoney(rec.amount)} на {rec.termMonths} мес. под {rec.rate}% — платёж {formatMoney(rec.monthlyPayment)}
+        </Plate>
       )}
-      {actions.canDecide && (
-        <>
-          {rec && (
-            <Plate view='common' title='Рекомендация системы'>
-              {formatMoney(rec.amount)} на {rec.termMonths} мес. под {rec.rate}% — платёж {formatMoney(rec.monthlyPayment)}
-            </Plate>
-          )}
-          <div className='sc-segment' role='radiogroup'>
-            {(['APPROVED', 'COUNTER_OFFER', 'REJECTED'] as const).map((o) => (
-              <button
-                key={o}
-                role='radio'
-                aria-checked={outcome === o}
-                className={`sc-segment__item ${outcome === o ? 'sc-segment__item--active' : ''}`}
-                onClick={() => {
-                  setOutcome(o);
-                  setMessage(TEMPLATES[o]);
-                }}
-              >
-                {OUTCOME_TITLES[o]}
-              </button>
-            ))}
-          </div>
-          {outcome !== 'REJECTED' && (
-            <div className='sc-grid sc-actions__terms'>
-              <Input
-                className='sc-actions__amount'
-                label='Сумма, ₽'
-                block
-                inputMode='numeric'
-                value={amount ? formatNumber(Number(amount)) : ''}
-                onChange={(_, { value }) => setAmount(value.replace(/\D/g, ''))}
-              />
-              <Input label='Срок, мес.' block value={term} onChange={(_, { value }) => setTerm(value.replace(/\D/g, ''))} />
-              <Input label='Ставка, %' block value={rate} placeholder='по грейду' onChange={(_, { value }) => setRate(value)} />
-            </div>
-          )}
-          <Textarea label='Объяснение для клиента' aria-label='Объяснение для клиента' block minRows={3} value={message} onChange={(_, { value }) => setMessage(value)} />
-          <Textarea label='Внутренний комментарий (аудит)' aria-label='Внутренний комментарий (аудит)' block minRows={2} value={comment} onChange={(_, { value }) => setComment(value)} />
-          {actions.decisionLimit != null && (
-            <Typography.Text view='primary-small' color='secondary'>
-              Ваш лимит решения — {formatMoney(actions.decisionLimit)}; выше — решение руководителя.
-            </Typography.Text>
-          )}
-          <Button view='accent' block loading={decide.isPending} disabled={message.trim().length < 5} onClick={submit}>
-            Принять решение
-          </Button>
-          {decide.error && <ErrorPlate error={decide.error} title='Решение не принято' />}
-        </>
-      )}
-      {actions.canRequestInfo && (
-        <details className='sc-details'>
-          <summary>Запросить информацию у клиента</summary>
-          <Textarea label='Вопрос клиенту' aria-label='Вопрос клиенту' block minRows={2} value={question} onChange={(_, { value }) => setQuestion(value)} />
-          <Input label='Документы (через точку с запятой)' block value={docs} onChange={(_, { value }) => setDocs(value)} />
-          <Button
-            view='secondary'
-            block
-            loading={requestInfo.isPending}
-            disabled={question.trim().length < 5}
-            onClick={() => requestInfo.mutate({ question, requiredDocuments: docs.split(';').map((x) => x.trim()).filter(Boolean) })}
+      <div className='sc-segment' role='radiogroup'>
+        {(['APPROVED', 'COUNTER_OFFER', 'REJECTED'] as const).map((o) => (
+          <button
+            key={o}
+            role='radio'
+            aria-checked={outcome === o}
+            className={`sc-segment__item ${outcome === o ? 'sc-segment__item--active' : ''}`}
+            onClick={() => {
+              setOutcome(o);
+              setMessage(TEMPLATES[o]);
+            }}
           >
-            Отправить запрос в кабинет клиента
-          </Button>
-          {requestInfo.error && <ErrorPlate error={requestInfo.error} />}
-        </details>
+            {OUTCOME_TITLES[o]}
+          </button>
+        ))}
+      </div>
+      {outcome !== 'REJECTED' && (
+        <div className='sc-grid sc-actions__terms'>
+          <Input
+            className='sc-actions__amount'
+            label='Сумма, ₽'
+            block
+            inputMode='numeric'
+            value={amount ? formatNumber(Number(amount)) : ''}
+            onChange={(_, { value }) => setAmount(value.replace(/\D/g, ''))}
+          />
+          <Input label='Срок, мес.' block value={term} onChange={(_, { value }) => setTerm(value.replace(/\D/g, ''))} />
+          <Input label='Ставка, %' block value={rate} placeholder='по грейду' onChange={(_, { value }) => setRate(value)} />
+        </div>
       )}
-    </Card>
+      <Textarea label='Объяснение для клиента' aria-label='Объяснение для клиента' block minRows={3} value={message} onChange={(_, { value }) => setMessage(value)} />
+      <Textarea label='Внутренний комментарий (аудит)' aria-label='Внутренний комментарий (аудит)' block minRows={2} value={comment} onChange={(_, { value }) => setComment(value)} />
+      {actions.decisionLimit != null && (
+        <Typography.Text view='primary-small' color='secondary'>
+          Ваш лимит решения — {formatMoney(actions.decisionLimit)}; выше — решение руководителя.
+        </Typography.Text>
+      )}
+      <Button view='accent' block loading={decide.isPending} disabled={message.trim().length < 5} onClick={submit}>
+        Принять решение
+      </Button>
+      {decide.error && <ErrorPlate error={decide.error} title='Решение не принято' />}
+    </>
+  );
+}
+
+function InfoRequestForm({ appId }: { appId: string }) {
+  const requestInfo = useRequestInfo(appId);
+  const [question, setQuestion] = useState('');
+  const [docs, setDocs] = useState('');
+  return (
+    <details className='sc-details'>
+      <summary>Запросить информацию у клиента</summary>
+      <Textarea label='Вопрос клиенту' aria-label='Вопрос клиенту' block minRows={2} value={question} onChange={(_, { value }) => setQuestion(value)} />
+      <Input label='Документы (через точку с запятой)' block value={docs} onChange={(_, { value }) => setDocs(value)} />
+      <Button
+        view='secondary'
+        block
+        loading={requestInfo.isPending}
+        disabled={question.trim().length < 5}
+        onClick={() => requestInfo.mutate({ question, requiredDocuments: docs.split(';').map((x) => x.trim()).filter(Boolean) })}
+      >
+        Отправить запрос в кабинет клиента
+      </Button>
+      {requestInfo.error && <ErrorPlate error={requestInfo.error} />}
+    </details>
   );
 }

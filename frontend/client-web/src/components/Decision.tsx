@@ -14,11 +14,6 @@ const reasonsOf = (app: ApplicationView) => app.decision?.reasons.filter((r) => 
 
 /** Предложение банка: условия, чем отличаются от запроса, почему так — и действия клиента. */
 export function OfferCard({ app }: { app: ApplicationView }) {
-  const { token } = useAuth();
-  const [showDecline, setShowDecline] = useState(false);
-  const [reason, setReason] = useState('');
-  const accept = useAcceptOffer(app.id);
-  const decline = useDeclineOffer(app.id);
   const offer = app.offer;
   if (!offer) return null;
   const active = offer.state === 'ACTIVE' && (app.status === 'APPROVED' || app.status === 'COUNTER_OFFER');
@@ -26,6 +21,19 @@ export function OfferCard({ app }: { app: ApplicationView }) {
 
   return (
     <Card className={`sc-offer-card ${counter ? 'sc-offer-card--counter' : ''}`}>
+      <OfferHeader app={app} offer={offer} active={active} counter={counter} />
+      <OfferTerms offer={offer} />
+      <OfferReasons app={app} counter={counter} />
+      <OfferActions appId={app.id} active={active} />
+    </Card>
+  );
+}
+
+type Offer = NonNullable<ApplicationView['offer']>;
+
+function OfferHeader({ app, offer, active, counter }: { app: ApplicationView; offer: Offer; active: boolean; counter: boolean }) {
+  return (
+    <>
       <div className='sc-card__head'>
         <Typography.Title tag='h2' view='small' font='system' weight='bold'>
           {active ? (counter ? 'Банк предлагает другие условия' : 'Кредит одобрен') : 'Условия кредита'}
@@ -37,6 +45,13 @@ export function OfferCard({ app }: { app: ApplicationView }) {
           {app.decision.message}
         </Typography.Text>
       )}
+    </>
+  );
+}
+
+function OfferTerms({ offer }: { offer: Offer }) {
+  return (
+    <>
       <div className='sc-offer-terms'>
         <Fact label='Сумма'>{formatMoney(offer.amount)}</Fact>
         <Fact label='Срок'>{formatMonths(offer.termMonths)}</Fact>
@@ -54,20 +69,37 @@ export function OfferCard({ app }: { app: ApplicationView }) {
           </ul>
         </Plate>
       )}
-      {reasonsOf(app).length > 0 && (
-        <div>
-          <Typography.Text view='primary-medium' weight='medium' tag='div'>
-            Почему такое решение
-          </Typography.Text>
-          <ul className='sc-checklist'>
-            {reasonsOf(app).map((r) => (
-              <li key={r} className={counter ? 'sc-checklist__warn' : 'sc-checklist__ok'}>
-                {r}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+    </>
+  );
+}
+
+function OfferReasons({ app, counter }: { app: ApplicationView; counter: boolean }) {
+  const reasons = reasonsOf(app);
+  if (reasons.length === 0) return null;
+  return (
+    <div>
+      <Typography.Text view='primary-medium' weight='medium' tag='div'>
+        Почему такое решение
+      </Typography.Text>
+      <ul className='sc-checklist'>
+        {reasons.map((r) => (
+          <li key={r} className={counter ? 'sc-checklist__warn' : 'sc-checklist__ok'}>
+            {r}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function OfferActions({ appId, active }: { appId: string; active: boolean }) {
+  const { token } = useAuth();
+  const [showDecline, setShowDecline] = useState(false);
+  const [reason, setReason] = useState('');
+  const accept = useAcceptOffer(appId);
+  const decline = useDeclineOffer(appId);
+  return (
+    <>
       {active && (
         <div className='sc-row'>
           <Button view='accent' loading={accept.isPending} disabled={decline.isPending} onClick={() => accept.mutate()}>
@@ -86,8 +118,8 @@ export function OfferCard({ app }: { app: ApplicationView }) {
       {active && showDecline && (
         <div className='sc-stack'>
           <Plate view='attention' title='Отказаться от предложения?'>Заявка будет закрыта. Причину можно не указывать.</Plate>
-          <label className='sc-muted' htmlFor={`decline-reason-${app.id}`}>Что не подошло?</label>
-          <select id={`decline-reason-${app.id}`} value={reason} onChange={(e) => setReason(e.target.value)}>
+          <label className='sc-muted' htmlFor={`decline-reason-${appId}`}>Что не подошло?</label>
+          <select id={`decline-reason-${appId}`} value={reason} onChange={(e) => setReason(e.target.value)}>
             <option value=''>Не указывать</option>
             <option value='amount'>Сумма</option>
             <option value='rate'>Ставка</option>
@@ -98,14 +130,14 @@ export function OfferCard({ app }: { app: ApplicationView }) {
           <div className='sc-row'>
             <Button view='secondary' onClick={() => setShowDecline(false)}>Вернуться</Button>
             <Button view='accent' loading={decline.isPending} onClick={() => decline.mutate(undefined, {
-              onSuccess: () => { if (reason) trackProductEvent(token, 'OFFER_DECLINE_REASON', app.id, reason); },
+              onSuccess: () => { if (reason) trackProductEvent(token, 'OFFER_DECLINE_REASON', appId, reason); },
             })}>Закрыть заявку</Button>
           </div>
         </div>
       )}
       {accept.error && <ErrorPlate error={accept.error} />}
       {decline.error && <ErrorPlate error={decline.error} />}
-    </Card>
+    </>
   );
 }
 
