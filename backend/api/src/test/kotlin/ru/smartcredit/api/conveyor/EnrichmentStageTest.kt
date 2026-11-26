@@ -54,8 +54,8 @@ class EnrichmentStageTest {
     private val manager = mockk<PlatformTransactionManager>()
     private val props = ConveyorProperties(sourceAttempts = 3, retryBackoff = Duration.ofSeconds(3))
     private val stage = EnrichmentStage(
-        applications, transitions, events, tasks, companies, registry, sources, assessments,
-        props, TransactionTemplate(manager), metrics,
+        applications, transitions, events, tasks, EnrichmentSources(companies, registry, sources, assessments, metrics),
+        props, TransactionTemplate(manager),
     )
     private val now = OffsetDateTime.parse("2026-11-25T23:30:00Z")
     private val company = Company(
