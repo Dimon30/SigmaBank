@@ -1090,11 +1090,6 @@ export interface components {
             createdAt: string;
         };
         JsonNode: {
-            float: boolean;
-            string: boolean;
-            boolean: boolean;
-            /** @enum {string} */
-            nodeType: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             integralNumber: boolean;
             missingNode: boolean;
             valueNode: boolean;
@@ -1109,10 +1104,15 @@ export interface components {
             /** @deprecated */
             textual: boolean;
             binary: boolean;
-            number: boolean;
-            container: boolean;
             object: boolean;
+            float: boolean;
+            container: boolean;
+            string: boolean;
+            boolean: boolean;
+            number: boolean;
             null: boolean;
+            /** @enum {string} */
+            nodeType: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             array: boolean;
             empty: boolean;
             embeddedValue: boolean;
@@ -1399,11 +1399,11 @@ export interface components {
                 [key: string]: number;
             };
             revenue: number | null;
+            netProfit: number | null;
             interestPayable: number | null;
             totalAssets: number | null;
             equity: number | null;
             borrowings: number;
-            netProfit: number | null;
         };
         TaxpayerData: {
             inn: string;

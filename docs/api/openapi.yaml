@@ -11,10 +11,10 @@ servers:
 security:
 - bearer: []
 tags:
-- name: assistant
-  description: ИИ-помощник с шаблонными ответами, если модель недоступна
 - name: bank-applications
   description: 'Рабочее место: очередь заявок, досье клиента, решения специалиста'
+- name: assistant
+  description: ИИ-помощник с шаблонными ответами, если модель недоступна
 - name: events
   description: 'Поток событий (SSE): изменения заявок в реальном времени'
 - name: client-documents
@@ -28,12 +28,12 @@ tags:
 - name: client-feed
   description: 'Персональная лента: следующие шаги, предложения, новости и советы
     под клиента'
-- name: auth
-  description: Вход и профиль пользователя
 - name: bank
   description: Рабочее место сотрудника банка
 - name: client-applications
   description: 'Заявки клиента: черновик, автосохранение, отправка, статус'
+- name: auth
+  description: Вход и профиль пользователя
 paths:
   /api/v1/telemetry/vitals:
     post:
@@ -1791,24 +1791,6 @@ components:
     JsonNode:
       type: object
       properties:
-        float:
-          type: boolean
-        string:
-          type: boolean
-        boolean:
-          type: boolean
-        nodeType:
-          type: string
-          enum:
-          - ARRAY
-          - BINARY
-          - BOOLEAN
-          - MISSING
-          - 'NULL'
-          - NUMBER
-          - OBJECT
-          - POJO
-          - STRING
         integralNumber:
           type: boolean
         missingNode:
@@ -1836,14 +1818,32 @@ components:
           deprecated: true
         binary:
           type: boolean
-        number:
+        object:
+          type: boolean
+        float:
           type: boolean
         container:
           type: boolean
-        object:
+        string:
+          type: boolean
+        boolean:
+          type: boolean
+        number:
           type: boolean
         'null':
           type: boolean
+        nodeType:
+          type: string
+          enum:
+          - ARRAY
+          - BINARY
+          - BOOLEAN
+          - MISSING
+          - 'NULL'
+          - NUMBER
+          - OBJECT
+          - POJO
+          - STRING
         array:
           type: boolean
         empty:
@@ -2479,6 +2479,10 @@ components:
           type:
           - number
           - 'null'
+        netProfit:
+          type:
+          - number
+          - 'null'
         interestPayable:
           type:
           - number
@@ -2493,10 +2497,6 @@ components:
           - 'null'
         borrowings:
           type: number
-        netProfit:
-          type:
-          - number
-          - 'null'
     TaxpayerData:
       type: object
       properties:
