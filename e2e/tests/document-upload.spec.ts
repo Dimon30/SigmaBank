@@ -107,3 +107,27 @@ test('ошибки файла и бухгалтерии сменяют друг 
     return app.documents.length === 1 && app.form.finance?.annualRevenue > 0;
   }).toBeTruthy();
 });
+
+test('потерянный ответ удаления обновляет список документов с сервера без SSE', async ({ page }) => {
+  await page.route('**/api/v1/events/stream', route => route.abort());
+  const { draft, headers, file, uploadPath } = await draftWithDocument(page);
+  const uploaded = await page.request.post(`${CLIENT_URL}${uploadPath}`, { headers, multipart: { file } });
+  expect(uploaded.ok()).toBeTruthy();
+  const document = await uploaded.json();
+  await page.reload();
+  await page.getByRole('button', { name: 'Далее', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Удалить', exact: true })).toBeVisible();
+  let committed = false;
+  await page.route(url => url.pathname === `${uploadPath}/${document.id}`, async route => {
+    if (route.request().method() !== 'DELETE') return route.continue();
+    const response = await route.fetch();
+    expect(response.ok()).toBeTruthy();
+    committed = true;
+    await route.abort('connectionreset');
+  });
+  await page.getByRole('button', { name: 'Удалить', exact: true }).click();
+  await expect.poll(() => committed).toBeTruthy();
+  await expect(page.getByRole('button', { name: 'Удалить', exact: true })).toBeHidden();
+  const saved = apiPayload(await (await page.request.get(`${CLIENT_URL}/api/v1/client/applications/${draft.id}`, { headers })).json());
+  expect(saved.documents).toHaveLength(0);
+});
