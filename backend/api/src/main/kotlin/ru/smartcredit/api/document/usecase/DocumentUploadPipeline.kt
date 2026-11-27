@@ -8,13 +8,20 @@ import java.util.UUID
 import ru.smartcredit.api.document.*
 @Service
 internal class DocumentUploadPipeline(private val factory: UploadedDocumentFactory, private val storage: DocumentStorage,
-    private val writer: DocumentUploadWriter) {
+    private val writer: DocumentUploadWriter, private val files: DocumentFileTasks, private val cleanup: DocumentFileCleanup) {
     private val log = LoggerFactory.getLogger(javaClass)
     fun persist(request: DocumentUpload): UUID {
         val stored = factory.create(request)
-        storage.put(stored.storageKey, request.bytes)
-        writer.save(request, stored)
-        log.info("Документ {} к заявке {}: {} ({}, {} мс)", stored.id, request.applicationId, stored.status, stored.method, stored.recognitionMs)
-        return stored.id
+        files.stageUpload(stored.storageKey)
+        try {
+            storage.put(stored.storageKey, request.bytes)
+            val savedId = writer.save(request, stored)
+            if (savedId != stored.id) cleanup.discardUpload(stored.storageKey)
+            log.info("Документ {} к заявке {} сохранён", savedId, request.applicationId)
+            return savedId
+        } catch (error: Exception) {
+            cleanup.discardUpload(stored.storageKey)
+            throw error
+        }
     }
 }

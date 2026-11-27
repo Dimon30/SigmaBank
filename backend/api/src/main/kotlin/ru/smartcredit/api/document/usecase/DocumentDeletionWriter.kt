@@ -2,21 +2,24 @@ package ru.smartcredit.api.document.usecase
 
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
-import ru.smartcredit.api.application.ActorType
-import ru.smartcredit.api.application.EventRepository
-import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.auth.CurrentUser
+import ru.smartcredit.api.common.NotFoundException
+import ru.smartcredit.api.document.DocumentAccess
+import ru.smartcredit.api.document.DocumentFileCleanup
+import ru.smartcredit.api.document.DocumentFileTasks
 import ru.smartcredit.api.document.DocumentRepository
-import ru.smartcredit.api.document.StoredDocument
+import java.util.UUID
 
-import ru.smartcredit.api.document.*
 @Service
-class DocumentDeletionWriter(private val documents: DocumentRepository, private val events: EventRepository, private val tx: TransactionTemplate) {
-    fun remove(app: ru.smartcredit.api.application.Application, user: CurrentUser, doc: StoredDocument) {
-        tx.executeWithoutResult {
-            documents.delete(doc.id)
-            events.append(app, EventTypes.DOCUMENT_REMOVED, ActorType.CLIENT, user.id, user.name,
-                payload = mapOf("documentId" to doc.id, "fileName" to doc.fileName))
-        }
+class DocumentDeletionWriter(private val documents: DocumentRepository, private val access: DocumentAccess,
+    private val events: DocumentCommandEvents, private val files: DocumentFileTasks,
+    private val cleanup: DocumentFileCleanup, private val tx: TransactionTemplate) {
+    fun remove(user: CurrentUser, applicationId: UUID, documentId: UUID) = tx.executeWithoutResult {
+        val app = access.lockForDeletion(user, applicationId)
+        val document = documents.findById(documentId)?.takeIf { it.applicationId == app.id } ?: throw NotFoundException("Документ не найден")
+        documents.delete(document.id)
+        events.removed(app, user, document)
+        files.enqueueDeletion(document.storageKey)
+        cleanup.afterCommit(document.storageKey)
     }
 }
