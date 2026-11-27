@@ -75,6 +75,66 @@ test('черновик сохраняет неудачный патч вмест
   await page.reload();
   await expect(page.getByRole('heading', { name: `Заявка ${draft.number}`, exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Далее', exact: true }).click();
-  await expect(field(page, 'Выручка за год')).toHaveValue(/86\s400\s000/);
-  await expect(field(page, 'Чистая прибыль за год')).toHaveValue(/7\s400\s000/);
+  await expect(field(page, 'Выручка за год')).toHaveValue(/^86\s*400\s*000$/);
+  await expect(field(page, 'Чистая прибыль за год')).toHaveValue(/^7\s*400\s*000$/);
+});
+
+async function openDraft(page: Page) {
+  await page.goto(`${CLIENT_URL}/login`);
+  const login = page.waitForResponse(response => response.url().endsWith('/api/v1/auth/demo-login'));
+  await page.getByRole('button', { name: /Профиль-М/ }).click();
+  const { accessToken } = await (await login).json();
+  await expect(page.getByRole('navigation', { name: 'Основная навигация' })).toBeVisible();
+  const headers = { Authorization: `Bearer ${accessToken}` };
+  const created = await page.request.post(`${CLIENT_URL}/api/v1/client/applications`, {
+    headers, data: { productCode: 'INVESTMENT', amount: 20_000_000, termMonths: 60, purpose: 'EQUIPMENT' },
+  });
+  expect(created.ok()).toBeTruthy();
+  const draft = apiPayload(await created.json());
+  const path = `/api/v1/client/applications/${draft.id}`;
+  await page.goto(`${CLIENT_URL}/applications/${draft.id}`);
+  await expect(page.getByRole('heading', { name: `Заявка ${draft.number}`, exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Далее', exact: true }).click();
+  return { draft, path, headers };
+}
+
+test('неудачное сохранение можно повторить без новых изменений формы', async ({ page }) => {
+  const { path, headers } = await openDraft(page);
+  let failed = false;
+  await page.route(url => url.pathname === path, async route => {
+    if (route.request().method() !== 'PATCH' || failed) return route.continue();
+    failed = true;
+    await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({
+      code: 'SAVE_UNAVAILABLE', message: 'Сохранение временно недоступно',
+    }) });
+  });
+  await field(page, 'Выручка за год').fill('86400000');
+  await expect(page.getByText('Черновик не сохранился', { exact: true })).toBeVisible();
+  await expect(field(page, 'Выручка за год')).toHaveValue(/^86\s*400\s*000$/);
+  await page.getByRole('button', { name: 'Повторить сохранение', exact: true }).click();
+  await expect(page.getByText('Черновик не сохранился', { exact: true })).toBeHidden();
+  const saved = apiPayload(await (await page.request.get(`${CLIENT_URL}${path}`, { headers })).json());
+  expect(saved.form.finance.annualRevenue).toBe(86_400_000);
+});
+
+test('явное разрешение конфликта сохраняет местные поля и остальные поля другой вкладки', async ({ page }) => {
+  const { path, headers } = await openDraft(page);
+  const latest = apiPayload(await (await page.request.get(`${CLIENT_URL}${path}`, { headers })).json());
+  await field(page, 'Выручка за год').fill('86400000');
+  // Другой клиент меняет соседнее поле до автосохранения текущего окна.
+  const remote = await page.request.patch(`${CLIENT_URL}${path}`, {
+    headers: { ...headers, 'If-Match': String(latest.version) }, data: { form: { finance: { netProfit: 7_400_000 } } },
+  });
+  expect(remote.ok()).toBeTruthy();
+  await expect(page.getByText('Черновик не сохранился', { exact: true })).toBeVisible();
+  await expect(field(page, 'Выручка за год')).toHaveValue(/^86\s*400\s*000$/);
+  await page.getByRole('button', { name: 'Сохранить мои изменения', exact: true }).click();
+  await expect(page.getByText('Черновик не сохранился', { exact: true })).toBeHidden();
+  await expect(field(page, 'Чистая прибыль за год')).toHaveValue(/^7\s*400\s*000$/);
+  const saved = apiPayload(await (await page.request.get(`${CLIENT_URL}${path}`, { headers })).json());
+  expect(saved.form.finance).toMatchObject({ annualRevenue: 86_400_000, netProfit: 7_400_000 });
+  await page.reload();
+  await page.getByRole('button', { name: 'Далее', exact: true }).click();
+  await expect(field(page, 'Выручка за год')).toHaveValue(/^86\s*400\s*000$/);
+  await expect(field(page, 'Чистая прибыль за год')).toHaveValue(/^7\s*400\s*000$/);
 });

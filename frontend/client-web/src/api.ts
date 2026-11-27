@@ -225,7 +225,7 @@ export function useDeleteDocument(appId: string) {
   return useMutation({
     mutationFn: (documentId: string) =>
       unwrap(api.DELETE('/api/v1/client/applications/{id}/documents/{documentId}', { params: { path: { id: appId, documentId } } })),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['application', appId] }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['application', appId] }),
   });
 }
 

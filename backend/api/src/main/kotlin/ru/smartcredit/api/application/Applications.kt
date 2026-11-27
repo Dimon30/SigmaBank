@@ -92,6 +92,10 @@ class ApplicationRepository(private val jdbc: JdbcClient) {
     fun findById(id: UUID): Application? =
         jdbc.sql("select * from applications where id = :id").param("id", id).query(mapper).optional().orElse(null)
 
+    /** Блокировка короткой команды документов; распознавание и файловый ввод-вывод выполняются вне неё. */
+    fun lockById(id: UUID): Application? =
+        jdbc.sql("select * from applications where id = :id for update").param("id", id).query(mapper).optional().orElse(null)
+
     fun listByCompany(companyId: UUID): List<Application> =
         jdbc.sql("select * from applications where company_id = :company order by created_at desc")
             .param("company", companyId).query(mapper).list()

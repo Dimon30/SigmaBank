@@ -12,7 +12,24 @@ import java.util.UUID
 @Component
 class DocumentAccess(private val applications: ApplicationRepository) {
     fun loadForClient(user: CurrentUser, applicationId: UUID): Application {
-        val app = applications.findById(applicationId) ?: throw NotFoundException("Заявка не найдена")
+        return requireClient(user, applications.findById(applicationId))
+    }
+
+    fun lockForClient(user: CurrentUser, applicationId: UUID): Application =
+        requireClient(user, applications.lockById(applicationId))
+
+    fun lockForUpload(user: CurrentUser, applicationId: UUID): Application = lockForClient(user, applicationId).also {
+        if (!DocumentModificationPolicy.allowed(it)) throw ru.smartcredit.api.common.ConflictException(
+            "UPLOAD_NOT_ALLOWED", "Документы можно приложить к черновику или в ответ на запрос банка")
+    }
+
+    fun lockForDeletion(user: CurrentUser, applicationId: UUID): Application = lockForClient(user, applicationId).also {
+        if (!DocumentModificationPolicy.allowed(it)) throw ru.smartcredit.api.common.ConflictException(
+            "DELETE_NOT_ALLOWED", "Заявка уже на рассмотрении — документ удалить нельзя")
+    }
+
+    private fun requireClient(user: CurrentUser, found: Application?): Application {
+        val app = found ?: throw NotFoundException("Заявка не найдена")
         if (user.isEmployee || app.companyId != user.companyId) throw NotFoundException("Заявка не найдена")
         return app
     }
@@ -26,6 +43,7 @@ class DocumentAccess(private val applications: ApplicationRepository) {
 
     fun loadForDownload(user: CurrentUser, applicationId: UUID): Application {
         val app = applications.findById(applicationId) ?: throw NotFoundException("Документ не найден")
+        if (user.isEmployee && app.status == ApplicationStatus.DRAFT) throw NotFoundException("Документ не найден")
         if (!user.isEmployee && app.companyId != user.companyId) throw NotFoundException("Документ не найден")
         return app
     }

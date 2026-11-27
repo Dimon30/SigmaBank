@@ -30,6 +30,7 @@ import { DraftTermsStep } from '../components/application/DraftTermsStep';
 import { DraftFinanceStep } from '../components/application/DraftFinanceStep';
 import { DraftCollateralStep } from '../components/application/DraftCollateralStep';
 import { selectableTerms } from '../components/credit/termOptions';
+import { DraftSaveError } from '../components/application/DraftSaveError';
 import { DraftReviewStep } from '../components/application/DraftReviewStep';
 
 export function ApplicationPage() {
@@ -98,7 +99,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
   useEffect(() => { trackProductEvent(token, 'DRAFT_OPENED', app.id); }, [token, app.id]);
   useEffect(() => { trackProductEvent(token, 'FORM_STEP_VIEWED', app.id, ['terms', 'finance', 'collateral', 'review'][step]); }, [token, app.id, step]);
   const [problems, setProblems] = useState<FieldProblem[]>([]);
-  const { draft, saveState, saveError, change, setForm, flush, discardPending } = useDraftAutosave(app, (touched) => {
+  const { draft, saveState, saveError, conflict, retry, change, setForm, flush, discardPending } = useDraftAutosave(app, (touched) => {
     setProblems((ps) => ps.filter((p) => !touched.some((f) => p.field === f || p.field.startsWith(`${f}.`))));
   });
 
@@ -160,11 +161,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
         </ol>
 
         <div className='sc-stack' key={step}>
-          {saveError && (
-            <Plate view='negative' title='Черновик не сохранился'>
-              {saveError}
-            </Plate>
-          )}
+          <DraftSaveError message={saveError} conflict={conflict} saving={saveState === 'saving'} retry={retry} />
 
           {step === 0 && (
             <DraftTermsStep
