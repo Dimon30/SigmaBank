@@ -73,6 +73,7 @@ services:
       - documents:/data/documents
     expose:
       - "8080"
+    networks: [default, web]
     logging: *default-logging
 
   client-web:
@@ -86,9 +87,7 @@ services:
         condition: service_healthy
     environment:
       API_UPSTREAM: api:8080
-    ports:
-      - "80:8080"
-      - "8081:8080"
+    networks: [web]
     logging: *default-logging
 
   bank-web:
@@ -102,8 +101,52 @@ services:
         condition: service_healthy
     environment:
       API_UPSTREAM: api:8080
+    networks: [web]
+    logging: *default-logging
+
+  gateway:
+    build: ./https/gateway
+    restart: unless-stopped
+    depends_on:
+      client-web:
+        condition: service_healthy
+      bank-web:
+        condition: service_healthy
+    environment:
+      PUBLIC_IP: ${PUBLIC_IP:?Set PUBLIC_IP in shared/.env}
+    volumes:
+      - letsencrypt:/etc/letsencrypt:ro
+      - acme-webroot:/var/www/acme:ro
     ports:
-      - "127.0.0.1:3001:8080"
+      - "80:80"
+      - "443:443"
+      - "8444:8444"
+    networks: [web]
+    healthcheck:
+      # Ждём HTTP, которым CA проверит IP до появления первого сертификата.
+      test:
+        - CMD-SHELL
+        - printf 'HEAD / HTTP/1.0\r\n\r\n' | nc -w 2 127.0.0.1 80 | grep -q '^HTTP/1[.]1 308 '
+      interval: 10s
+      timeout: 4s
+      retries: 6
+    logging: *default-logging
+
+  certbot:
+    image: certbot/certbot:v5.10.0
+    restart: unless-stopped
+    init: true
+    depends_on:
+      gateway:
+        condition: service_healthy
+    environment:
+      PUBLIC_IP: ${PUBLIC_IP:?Set PUBLIC_IP in shared/.env}
+    entrypoint: ["python", "/opt/sigma/issuer.py"]
+    volumes:
+      - ./https/certbot/issuer.py:/opt/sigma/issuer.py:ro
+      - letsencrypt:/etc/letsencrypt
+      - acme-webroot:/var/www/acme
+    networks: [acme]
     logging: *default-logging
 
   llm:
@@ -135,3 +178,9 @@ volumes:
   pgdata:
   documents:
   ollama:
+  letsencrypt:
+  acme-webroot:
+
+networks:
+  web:
+  acme:

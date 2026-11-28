@@ -1,0 +1,57 @@
+map $server_port $web_upstream {
+    443  client-web:8080;
+    8444 bank-web:8080;
+}
+map $server_port $public_authority {
+    443  "${PUBLIC_AUTHORITY}";
+    8444 "${PUBLIC_AUTHORITY}:8444";
+}
+
+server {
+    listen 443 ssl default_server;
+    listen [::]:443 ssl default_server;
+    listen 8444 ssl default_server;
+    listen [::]:8444 ssl default_server;
+    server_name _;
+    server_tokens off;
+    access_log /var/log/nginx/access.log sigma_gateway;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_certificate     "${CERT_CHAIN}";
+    ssl_certificate_key "${CERT_KEY}";
+
+    # Resolve Compose services again when their containers change during a release.
+    resolver 127.0.0.11 valid=5s;
+    set $api_upstream api:8080;
+    client_max_body_size 12m;
+
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $public_authority;
+    proxy_set_header X-Forwarded-Host $public_authority;
+    proxy_set_header X-Forwarded-Port $server_port;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header Forwarded "";
+    proxy_set_header X-Request-Id $request_id;
+
+    location /api/ {
+        proxy_pass http://$api_upstream;
+        proxy_read_timeout 60s;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options DENY always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+        add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; base-uri 'none'" always;
+
+        location /api/v1/events/ {
+            proxy_pass http://$api_upstream;
+            proxy_buffering off;
+            proxy_read_timeout 1h;
+        }
+    }
+
+    location / {
+        proxy_pass http://$web_upstream;
+    }
+}
