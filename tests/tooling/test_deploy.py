@@ -38,6 +38,9 @@ with open(os.environ['COMMAND_LOG'], 'a') as log:
     log.write(json.dumps(sys.argv[1:]) + '\\n')
 if os.environ.get('FAIL_COMMAND') in sys.argv[1:]:
     sys.exit(42)
+# Compose --wait считает завершившийся одноразовый контейнер ошибкой.
+if 'up' in sys.argv and '--wait' in sys.argv and ('api' not in sys.argv or 'llm-init' in sys.argv):
+    sys.exit(17)
 ''')
         self.executable('curl', '''#!/bin/sh
 if [ "${FAIL_HEALTH:-}" = "1" ]; then exit 22; fi
@@ -81,6 +84,12 @@ printf '%s\\n' '{"schemaVersion":"1"}'
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual((self.root / 'current').resolve(), self.previous)
         self.assertIn('ps', self.commands()[-2])
+        self.assertIn('logs', self.commands()[-1])
+
+    def test_failed_model_initialization_does_not_promote_release(self):
+        result = self.release(FAIL_COMMAND='run')
+        self.assertEqual(result.returncode, 42)
+        self.assertEqual((self.root / 'current').resolve(), self.previous)
         self.assertIn('logs', self.commands()[-1])
 
     @unittest.skipUnless(shutil.which('docker'), 'Docker Compose CLI is not installed')
