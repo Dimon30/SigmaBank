@@ -24,7 +24,11 @@ function defaultMessage(status: number): string {
 export function responseError(status: number, value: unknown, fallback?: string): ApiError {
   const body = isRecord(value) ? value : {};
   const code = typeof body['code'] === 'string' && body['code'].trim() ? body['code'] : `HTTP_${status}`;
-  const message = typeof body['message'] === 'string' && body['message'].trim() ? body['message'] : fallback ?? defaultMessage(status);
+  const message = typeof body['message'] === 'string' && body['message'].trim()
+    ? body['message']
+    : status === 413
+      ? defaultMessage(status)
+      : fallback ?? defaultMessage(status);
   return new ApiError(status, code, message, body['details']);
 }
 
