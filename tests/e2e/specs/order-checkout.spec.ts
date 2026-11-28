@@ -9,7 +9,7 @@ const field = (page: Page, name: string) => page.getByRole('textbox', { name, ex
 
 const feederQuantity = (page: Page) => page.getByRole('combobox', { name: 'Количество: Модуль автоматической подачи', exact: true });
 const kitTotal = (page: Page) => page.locator('.order-total').filter({ hasText: 'Стоимость комплекта' });
-const shopDeadline = /Начать оформление заказа по этой цене можно до\s+\d{1,2}\s+[а-я]+.*\d{1,2}:\d{2}/i;
+const shopDeadline = /Условия действительны до\s+\d{1,2}\s+[а-я]+.*\d{1,2}:\d{2}/i;
 const invitationDeadline = /Приглашение действительно до\s+\d{1,2}\s+[а-я]+.*\d{1,2}:\d{2}/i;
 
 async function configureFullKit(client: Page) {

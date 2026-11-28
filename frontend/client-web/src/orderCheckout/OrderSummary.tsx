@@ -17,7 +17,7 @@ export function OrderSummary({ order, agentName, showDeadline = false }: {
       </li>)}</ul>
       <div className='order-total'><span>Итого по заказу</span><strong>{formatMoney(order.totalRub)}</strong></div>
       {showDeadline && <div className='sc-muted'>
-        {order.source === 'SHOP' ? 'Начать оформление заказа по этой цене можно до ' : 'Приглашение действительно до '}
+        {order.source === 'SHOP' ? 'Условия действительны до ' : 'Приглашение действительно до '}
         <time dateTime={order.expiresAt}>{formatDateTime(order.expiresAt)}</time>
       </div>}
     </div>
