@@ -7,6 +7,17 @@ const bankUrl = process.env.BANK_URL ?? 'http://localhost:3001';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
 
+const feederQuantity = (page: Page) => page.getByRole('combobox', { name: 'Количество: Модуль автоматической подачи', exact: true });
+const kitTotal = (page: Page) => page.locator('.order-total').filter({ hasText: 'Стоимость комплекта' });
+
+async function configureFullKit(client: Page) {
+  await client.goto(clientUrl + '/shop');
+  await client.getByRole('link', { name: 'Выбрать комплектацию', exact: true }).click();
+  await expect(client).toHaveURL(clientUrl + '/shop/checkout');
+  await feederQuantity(client).selectOption('1');
+  await expect(kitTotal(client)).toContainText(/22\s000\s000\s₽/);
+}
+
 async function quoteAndLogin(client: Page) {
   await button(client, 'Рассчитать кредит').click();
   const quote = client.waitForResponse(r => r.url().endsWith('/products/INVESTMENT/calculation') &&
@@ -55,9 +66,50 @@ async function takeApplication(bank: Page, loanNumber: string) {
   await openDecisionForm(bank);
 }
 
+test('гость осматривает витрину, возвращается к комплектации и оформляет только базовый станок', async ({ page: client }) => {
+  let ordersCreated = 0;
+  client.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/public/shop/orders') ordersCreated++;
+  });
+  await client.goto(clientUrl + '/shop');
+  const storefront = client.getByRole('main');
+  await expect(storefront).toContainText(/17\s000\s000\s₽/);
+  await expect(storefront).toContainText(/5\s000\s000\s₽/);
+  const configure = client.getByRole('link', { name: 'Выбрать комплектацию', exact: true });
+  await configure.click();
+  const feeder = feederQuantity(client);
+  await expect(feeder).toHaveValue('0');
+  await expect(kitTotal(client)).toContainText(/17\s000\s000\s₽/);
+  await feeder.selectOption('1');
+  await expect(kitTotal(client)).toContainText(/22\s000\s000\s₽/);
+  await feeder.selectOption('0');
+  await expect(kitTotal(client)).toContainText(/17\s000\s000\s₽/);
+  await client.reload();
+  await expect(feeder).toBeVisible();
+  await client.getByRole('link', { name: 'Вернуться к товару', exact: true }).click();
+  await expect(client).toHaveURL(clientUrl + '/shop');
+  await configure.click();
+  await expect(feeder).toHaveValue('0');
+  await expect(button(client, 'Перейти к заказу')).toBeEnabled();
+  expect(ordersCreated).toBe(0);
+
+  await button(client, 'Перейти к заказу').click();
+  const summary = client.locator('section').filter({ has: client.getByRole('heading', { name: /^Заказ № / }) });
+  await expect(summary).toContainText('Станок с ЧПУ и обязательная установка');
+  await expect(summary).not.toContainText('Модуль автоматической подачи');
+  await expect(summary).toContainText(/17\s000\s000\s₽/);
+  await button(client, 'Рассчитать кредит').click();
+  const quote = client.waitForResponse(r => r.url().endsWith('/products/INVESTMENT/calculation') &&
+    r.request().method() === 'POST' && r.request().postDataJSON().amount === 15_000_000);
+  await client.getByLabel('Собственные средства', { exact: true }).fill('2000000');
+  expect((await quote).ok()).toBeTruthy();
+  await expect(button(client, 'Войти в SigmaBank')).toBeEnabled();
+  expect(ordersCreated).toBe(1);
+});
+
 test('заказ магазина → гостевой расчёт и вход → отказ банка → возврат к оплате своими средствами', async ({ page: client, browser }) => {
   test.setTimeout(210_000);
-  await client.goto(clientUrl + '/shop');
+  await configureFullKit(client);
   await button(client, 'Перейти к заказу').click();
   await expect(client).toHaveURL(/\/orders\//);
   const orderUrl = client.url();
@@ -142,7 +194,7 @@ test('заказ агента → предложение банка → выда
 });
 
 test('оплата покупки своими средствами закрывает расчёт без кредитной заявки и вознаграждения', async ({ page: client, browser }) => {
-  await client.goto(clientUrl + '/shop');
+  await configureFullKit(client);
   await button(client, 'Перейти к заказу').click();
   const number = (await client.getByRole('heading', { name: /^Заказ № / }).innerText()).replace('Заказ № ', '');
   const orderUrl = client.url();
@@ -170,7 +222,7 @@ test('оплата покупки своими средствами закрыв
 });
 
 test('регистрация из расчёта сохраняет заказ, взнос и выбранный срок', async ({ page: client, request }) => {
-  await client.goto(clientUrl + '/shop');
+  await configureFullKit(client);
   await button(client, 'Перейти к заказу').click();
   const heading = client.getByRole('heading', { name: /^Заказ № / });
   const title = await heading.innerText();

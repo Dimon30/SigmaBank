@@ -15,6 +15,7 @@ const SalesWorkspace = lazy(() => import('./referrals/SalesWorkspace').then((mod
 const InvitationPage = lazy(() => import('./referrals/InvitationPage').then((module) => ({ default: module.InvitationPage })));
 
 const ShopPage = lazy(() => import('./orderCheckout/ShopPage').then((module) => ({ default: module.ShopPage })));
+const ShopCheckoutPage = lazy(() => import('./orderCheckout/ShopPage').then((module) => ({ default: module.ShopCheckoutPage })));
 const OrderCheckoutPage = lazy(() => import('./orderCheckout/OrderCheckoutPage').then((module) => ({ default: module.OrderCheckoutPage })));
 const PurchasePage = lazy(() => import('./pages/PurchasePage').then((module) => ({ default: module.PurchasePage })));
 
@@ -43,7 +44,7 @@ function Shell() {
 
 const PAGE_TITLES: Record<string, string> = {
   '/login': 'Вход в кабинет', '/register': 'Подключение компании', '/credit': 'Подобрать кредит',
-  '/shop': 'Магазин оборудования', '/company': 'Компания', '/applications': 'Мои заявки',
+  '/shop': 'Магазин оборудования', '/shop/checkout': 'Комплектация заказа', '/company': 'Компания', '/applications': 'Мои заявки',
 };
 
 function pageTitle(pathname: string): string {
@@ -64,7 +65,7 @@ export function App() {
   }, [pathname]);
   return (
     <>
-    <div className='sigma-public-theme'><ThemeButton /></div>
+    {!['/shop', '/shop/checkout'].includes(pathname) && <div className='sigma-public-theme'><ThemeButton /></div>}
     <Routes>
       <Route
         path='/login'
@@ -91,6 +92,7 @@ export function App() {
         demoTitle='Демонстрационный вход' register={<Link to='/login'>Вход для клиента</Link>}
       />} />
       <Route path='/shop' element={<Suspense fallback={<Loading />}><ShopPage /></Suspense>} />
+      <Route path='/shop/checkout' element={<Suspense fallback={<Loading />}><ShopCheckoutPage /></Suspense>} />
       <Route path='/orders/:token' element={<Suspense fallback={<Loading />}><OrderCheckoutPage /></Suspense>} />
       <Route path='/purchases/:id' element={user
         ? (user.role === 'CLIENT' ? <Shell /> : <Navigate to='/sales' replace />)

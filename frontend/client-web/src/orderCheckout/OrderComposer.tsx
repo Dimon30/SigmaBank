@@ -24,8 +24,9 @@ function Composition({ source, onCreated, catalog }: Props & { catalog: Catalog 
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const pendingKey = useRef<{ cart: string; id: string } | null>(null);
   const storageKey = 'sigma:order-request:' + source + ':' + (user?.id ?? 'guest');
-  const selection: Selection = catalog.items.map(({ sku }) => ({ sku, quantity: quantities[sku] ?? 1 })).filter((i) => i.quantity > 0);
-  const total = catalog.items.reduce((sum, i) => sum + i.unitPriceRub * (quantities[i.sku] ?? 1), 0);
+  const quantityOf = (sku: string) => quantities[sku] ?? (source === 'AGENT' || sku === 'CNC_BASE' ? 1 : 0);
+  const selection: Selection = catalog.items.map(({ sku }) => ({ sku, quantity: quantityOf(sku) })).filter((i) => i.quantity > 0);
+  const total = catalog.items.reduce((sum, i) => sum + i.unitPriceRub * quantityOf(i.sku), 0);
   const create = useMutation({
     mutationFn: ({ items, requestId }: { items: Selection; requestId: string }) => createOrder(api, source, items, requestId),
     onSuccess: (order) => {
@@ -50,7 +51,7 @@ function Composition({ source, onCreated, catalog }: Props & { catalog: Catalog 
     {source === 'SHOP' && <p>{catalog.merchantName}</p>}
     <ul className='order-items'>{catalog.items.map((item) => {
       const required = item.sku === 'CNC_BASE';
-      const quantity = quantities[item.sku] ?? 1;
+      const quantity = quantityOf(item.sku);
       return <li key={item.sku}><div><strong>{item.name}</strong>
         <small>{formatMoney(item.unitPriceRub)} за единицу</small></div>
         <select aria-label={'Количество: ' + item.name} className='order-choice'
