@@ -18,7 +18,7 @@ createRoot(document.getElementById('root')!).render(
       <AuthProvider
         storageKey='sc-client-session'
         roles={['CLIENT', 'SALES_AGENT']}
-        wrongAppMessage='Это кабинет клиента. Сотрудники банка входят в рабочее место — http://localhost:3001'
+        wrongAppMessage='Учётная запись сотрудника банка не подходит для этого входа.'
       >
         <ThemeProvider><App /></ThemeProvider>
       </AuthProvider>

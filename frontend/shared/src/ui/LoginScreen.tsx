@@ -37,7 +37,10 @@ export function LoginScreen({
   const demo = useQuery({
     queryKey: ['demo-accounts'],
     enabled: API_AVAILABLE,
-    queryFn: () => unwrap(api.GET('/api/v1/auth/demo-accounts')),
+    queryFn: ({ signal }) => unwrap(api.GET('/api/v1/auth/demo-accounts', {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+    })),
+    retry: false,
   });
 
   if (user) return <Navigate to='/' replace />;
@@ -132,9 +135,9 @@ export function LoginScreen({
           </section>
         )}
       </div>
-      <footer className='sc-login__footer'>
-        <SystemStatus />
-      </footer>
+      {demo.data === undefined && (
+        <SystemStatus status={demo.isPaused ? 'paused' : demo.status} onRetry={() => void demo.refetch()} />
+      )}
     </div>
   );
 }
