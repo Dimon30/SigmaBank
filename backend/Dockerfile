@@ -51,5 +51,5 @@ COPY --from=build /workspace/api/build/libs/api.jar /app/app.jar
 USER app
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=60s --retries=12 \
-  CMD curl -fsS http://localhost:8080/actuator/health || exit 1
+  CMD test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' http://localhost:8080/actuator/health)" = 200
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
