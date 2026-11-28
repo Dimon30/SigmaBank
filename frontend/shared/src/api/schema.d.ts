@@ -1414,34 +1414,10 @@ export interface components {
             /** Format: int32 */
             maxAnswerLength: number;
         };
+        /** @description JSON value stored in a form or metrics payload. */
         JsonNode: {
-            array: boolean;
-            empty: boolean;
-            null: boolean;
-            float: boolean;
-            string: boolean;
-            boolean: boolean;
-            /** @enum {string} */
-            nodeType: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            missingNode: boolean;
-            valueNode: boolean;
-            short: boolean;
-            double: boolean;
-            bigDecimal: boolean;
-            bigInteger: boolean;
-            /** @deprecated */
-            textual: boolean;
-            binary: boolean;
-            pojo: boolean;
-            int: boolean;
-            long: boolean;
-            container: boolean;
-            number: boolean;
-            object: boolean;
-            integralNumber: boolean;
-            floatingPointNumber: boolean;
-            embeddedValue: boolean;
-        };
+            [key: string]: components["schemas"]["JsonNode"];
+        } | components["schemas"]["JsonNode"][] | string | number | boolean | null;
         OfferPresentation: {
             canAccept: boolean;
             canDecline: boolean;
@@ -1836,7 +1812,9 @@ export interface components {
             /** @enum {string|null} */
             purpose: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT" | null;
             purposeDescription: string | null;
-            form: components["schemas"]["JsonNode"] | null;
+            form: {
+                [key: string]: components["schemas"]["JsonNode"];
+            } | null;
             bkiConsent: boolean | null;
         };
         SystemInfo: {

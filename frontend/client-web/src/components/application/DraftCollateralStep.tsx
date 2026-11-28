@@ -6,7 +6,7 @@ import { Typography } from '@alfalab/core-components-typography';
 import { Card, COLLATERAL_TITLES, type ApplicationForm } from '@smartcredit/shared';
 import { MoneyField } from '../MoneyField';
 
-const COLLATERAL_TYPES = Object.entries(COLLATERAL_TITLES).map(([key, content]) => ({ key, content }));
+const COLLATERAL_TYPES = (['EQUIPMENT', 'VEHICLE', 'REAL_ESTATE'] as const).map(key => ({ key, content: COLLATERAL_TITLES[key] }));
 
 interface Props {
   productName: string | undefined;
@@ -42,10 +42,10 @@ export function DraftCollateralStep({
               label='Что будет в залоге'
               block
               options={COLLATERAL_TYPES}
-              selected={collateral?.type ?? undefined}
+              selected={collateral?.type ?? null}
               error={problemFor('form.collateral.type')}
               onChange={({ selected }) =>
-                onCollateralChange({ type: (selected?.key ?? null) as NonNullable<ApplicationForm['collateral']>['type'] })
+                onCollateralChange({ type: COLLATERAL_TYPES.find(option => option.key === selected?.key)?.key ?? null })
               }
             />
             <MoneyField

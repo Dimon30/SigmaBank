@@ -1,6 +1,6 @@
 import { Button } from '@alfalab/core-components-button';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, ErrorPlate, formatDateTime, unwrap, useAuth } from '@smartcredit/shared';
+import { requestId, Card, ErrorPlate, formatDateTime, unwrap, useAuth } from '@smartcredit/shared';
 import { useEffect, useRef, useState } from 'react';
 import { useHref } from 'react-router';
 import { referralNumber, tariffText } from './presentation';
@@ -43,7 +43,7 @@ function ReferralLink({ token, expiresAt }: { token: string; expiresAt: string }
   </div>;
 }
 
-export function CreateReferral({ portfolio }: { portfolio?: ReferralPortfolio }) {
+export function CreateReferral({ portfolio }: { portfolio: ReferralPortfolio | undefined }) {
   const { api, user } = useAuth();
   const cache = useQueryClient();
   const storageKey = 'sc-referral-create:' + user?.id;
@@ -75,7 +75,7 @@ export function CreateReferral({ portfolio }: { portfolio?: ReferralPortfolio })
       <div className='sc-row'>
         {key && !invitation && <Button view='secondary' loading={create.isPending} onClick={() => run(key)}>Восстановить ссылку</Button>}
         <Button view={invitation ? 'secondary' : 'accent'} disabled={create.isPending}
-          onClick={() => run(crypto.randomUUID())}>{invitation ? 'Создать ещё одно приглашение' : 'Создать приглашение'}</Button>
+          onClick={() => run(requestId())}>{invitation ? 'Создать ещё одно приглашение' : 'Создать приглашение'}</Button>
       </div>
     </div>
   </Card>;

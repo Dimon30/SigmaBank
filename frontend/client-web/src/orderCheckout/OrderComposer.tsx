@@ -1,6 +1,6 @@
 import { Button } from '@alfalab/core-components-button';
 import { useMutation } from '@tanstack/react-query';
-import { ErrorPlate, formatMoney, Loading, useAuth } from '@smartcredit/shared';
+import { requestId, ErrorPlate, formatMoney, Loading, useAuth } from '@smartcredit/shared';
 import { useRef, useState } from 'react';
 import { createOrder, useCatalog, type Catalog, type Selection } from './api';
 import './orders.css';
@@ -40,7 +40,7 @@ function Composition({ source, onCreated, catalog }: Props & { catalog: Catalog 
       try { pendingKey.current = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null'); } catch { /* Ключ сохранится в форме. */ }
     }
     if (pendingKey.current?.cart !== cart || !pendingKey.current.id) {
-      pendingKey.current = { cart, id: crypto.randomUUID() };
+      pendingKey.current = { cart, id: requestId() };
       try { sessionStorage.setItem(storageKey, JSON.stringify(pendingKey.current)); } catch { /* Повтор в этой вкладке сохранит ключ. */ }
     }
     create.mutate({ items: selection, requestId: pendingKey.current.id });

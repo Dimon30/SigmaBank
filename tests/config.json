@@ -1,0 +1,32 @@
+{
+  "environment": "local",
+  "environments": {
+    "local": {
+      "api_url": "http://127.0.0.1:8080",
+      "client_url": "http://127.0.0.1:3000",
+      "bank_url": "http://127.0.0.1:3001",
+      "mocks_url": "http://127.0.0.1:8090"
+    },
+    "server": {
+      "ssh_host": "",
+      "api_url": "http://127.0.0.1:8080",
+      "client_url": "http://127.0.0.1:80",
+      "bank_url": "http://127.0.0.1:3001",
+      "mocks_url": "http://127.0.0.1:8090"
+    }
+  },
+  "load": {
+    "vus": 5,
+    "duration": "30s",
+    "graceful_stop": "120s",
+    "repetitions": 3,
+    "warmup_iterations": 1,
+    "poll_interval_seconds": 0.5,
+    "decision_timeout_seconds": 100,
+    "request_timeout_seconds": 30,
+    "http_p95_ms": 2000,
+    "decision_p95_ms": 30000,
+    "max_error_rate": 0.01,
+    "min_completion_rate": 1.0
+  }
+}

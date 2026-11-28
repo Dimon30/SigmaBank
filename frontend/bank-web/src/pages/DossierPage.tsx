@@ -17,6 +17,9 @@ import {
   formatDateTime,
   formatMoney,
   formatNumber,
+  numericField,
+  textField,
+  isFiniteNumber,
   Loading,
   Page,
   StatusBadge,
@@ -32,7 +35,7 @@ const OUTCOME_TITLES: Record<string, string> = {
   MANUAL_REVIEW: 'Ручное рассмотрение',
 };
 
-const pct = (x: unknown) => (typeof x === 'number' ? `${(x * 100).toFixed(1).replace('.0', '')}%` : '—');
+const pct = (x: unknown) => (isFiniteNumber(x) ? `${(x * 100).toFixed(1).replace('.0', '')}%` : '—');
 
 export function DossierPage() {
   const location = useLocation();
@@ -171,7 +174,12 @@ function SystemDecisionCard({ d }: { d: Dossier }) {
   return (
     <Card title='Решения'>
       {[...d.decisions].reverse().map((dec) => {
-        const m = dec.metrics as Record<string, unknown>;
+        const debtLoad = numericField(dec.metrics, 'debtLoad');
+        const maxDebtLoad = numericField(dec.metrics, 'maxDebtLoad');
+        const rate = numericField(dec.metrics, 'rate');
+        const revenueForLoad = numericField(dec.metrics, 'revenueForLoad');
+        const verifiedRevenueSource = textField(dec.metrics, 'verifiedRevenueSource');
+        const existingMonthlyPayments = numericField(dec.metrics, 'existingMonthlyPayments');
         return (
           <div key={dec.id} className='sc-decision'>
             <div className='sc-row'>
@@ -186,14 +194,14 @@ function SystemDecisionCard({ d }: { d: Dossier }) {
                 <li key={r.code + r.title}>{r.title}</li>
               ))}
             </ul>
-            {dec.decidedBy === 'SYSTEM' && m.debtLoad !== undefined && (
+            {dec.decidedBy === 'SYSTEM' && debtLoad !== undefined && (
               <div className='sc-facts sc-metrics'>
-                <Fact label='Нагрузка с новым платежом'>{pct(m.debtLoad)} (порог {pct(m.maxDebtLoad)})</Fact>
-                <Fact label='Ставка'>{String(m.rate)}%</Fact>
+                <Fact label='Нагрузка с новым платежом'>{pct(debtLoad)} (порог {pct(maxDebtLoad)})</Fact>
+                <Fact label='Ставка'>{rate === undefined ? '—' : `${formatNumber(rate)}%`}</Fact>
                 <Fact label='Выручка для расчёта'>
-                  {formatMoney(m.revenueForLoad as number)} {m.verifiedRevenueSource ? `(${String(m.verifiedRevenueSource)})` : '(заявленная)'}
+                  {formatMoney(revenueForLoad)} {verifiedRevenueSource ? `(${verifiedRevenueSource})` : '(заявленная)'}
                 </Fact>
-                <Fact label='Текущие платежи'>{formatMoney(m.existingMonthlyPayments as number)} в месяц</Fact>
+                <Fact label='Текущие платежи'>{formatMoney(existingMonthlyPayments)} в месяц</Fact>
               </div>
             )}
             {dec.comment && <div className='sc-small sc-muted'>Комментарий: {dec.comment}</div>}
@@ -463,6 +471,7 @@ function DecisionForm({ d }: { d: Dossier }) {
   const [rate, setRate] = useState<string>('');
   const [message, setMessage] = useState(TEMPLATES.APPROVED);
   const [comment, setComment] = useState('');
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
     setAmount(String(rec?.amount ?? d.application.amount ?? ''));
@@ -471,11 +480,52 @@ function DecisionForm({ d }: { d: Dossier }) {
   }, [d.application.id, rec, d.application.amount, d.application.termMonths]);
 
   const submit = () => {
-    const body: DecisionInput = { outcome, clientMessage: message, comment: comment || undefined };
+    setValidationError(null);
+    if (message.trim().length < 5) {
+      setValidationError('Добавьте объяснение для клиента не короче 5 символов.');
+      return;
+    }
+    const body: DecisionInput = { outcome, clientMessage: message.trim(), comment: comment.trim() || null, amount: null, termMonths: null, rate: null };
     if (outcome !== 'REJECTED') {
-      body.amount = amount ? Number(amount) : undefined;
-      body.termMonths = term ? Number(term) : undefined;
-      body.rate = rate ? Number(rate.replace(',', '.')) : undefined;
+      const parsedAmount = amount.trim() ? Number(amount.replace(/\s/g, '')) : Number.NaN;
+      const parsedTerm = term.trim() ? Number(term) : Number.NaN;
+      const normalizedRate = rate.trim().replace(',', '.');
+      const parsedRate = normalizedRate ? Number(normalizedRate) : Number.NaN;
+      if (!Number.isSafeInteger(parsedAmount) || parsedAmount <= 0) {
+        setValidationError('Укажите сумму целым числом больше нуля.');
+        return;
+      }
+      if (d.application.productMinAmount != null && parsedAmount < d.application.productMinAmount) {
+        setValidationError(`Минимальная сумма для продукта — ${formatMoney(d.application.productMinAmount)}.`);
+        return;
+      }
+      if (d.application.productMaxAmount != null && parsedAmount > d.application.productMaxAmount) {
+        setValidationError(`Максимальная сумма для продукта — ${formatMoney(d.application.productMaxAmount)}.`);
+        return;
+      }
+      if (actions.decisionLimit != null && parsedAmount > actions.decisionLimit) {
+        setValidationError(`Сумма выше вашего лимита решения ${formatMoney(actions.decisionLimit)}.`);
+        return;
+      }
+      if (!Number.isSafeInteger(parsedTerm) || parsedTerm <= 0) {
+        setValidationError('Укажите срок целым числом месяцев больше нуля.');
+        return;
+      }
+      if (d.application.productMinTerm != null && parsedTerm < d.application.productMinTerm) {
+        setValidationError(`Минимальный срок для продукта — ${d.application.productMinTerm} мес.`);
+        return;
+      }
+      if (d.application.productMaxTerm != null && parsedTerm > d.application.productMaxTerm) {
+        setValidationError(`Максимальный срок для продукта — ${d.application.productMaxTerm} мес.`);
+        return;
+      }
+      if (!/^\d+(?:\.\d{1,2})?$/.test(normalizedRate) || !Number.isFinite(parsedRate) || parsedRate <= 0 || parsedRate > 100) {
+        setValidationError('Ставка должна быть числом больше 0 и не выше 100%.');
+        return;
+      }
+      body.amount = parsedAmount;
+      body.termMonths = parsedTerm;
+      body.rate = parsedRate;
     }
     decide.mutate(body);
   };
@@ -497,6 +547,7 @@ function DecisionForm({ d }: { d: Dossier }) {
             onClick={() => {
               setOutcome(o);
               setMessage(TEMPLATES[o]);
+              setValidationError(null);
             }}
           >
             {OUTCOME_TITLES[o]}
@@ -511,20 +562,21 @@ function DecisionForm({ d }: { d: Dossier }) {
             block
             inputMode='numeric'
             value={amount ? formatNumber(Number(amount)) : ''}
-            onChange={(_, { value }) => setAmount(value.replace(/\D/g, ''))}
+            onChange={(_, { value }) => { setAmount(value.replace(/\D/g, '')); setValidationError(null); }}
           />
-          <Input label='Срок, мес.' block value={term} onChange={(_, { value }) => setTerm(value.replace(/\D/g, ''))} />
-          <Input label='Ставка, %' block value={rate} placeholder='по грейду' onChange={(_, { value }) => setRate(value)} />
+          <Input label='Срок, мес.' block value={term} onChange={(_, { value }) => { setTerm(value.replace(/\D/g, '')); setValidationError(null); }} />
+          <Input label='Ставка, %' block value={rate} placeholder='по грейду' onChange={(_, { value }) => { setRate(value); setValidationError(null); }} />
         </div>
       )}
-      <Textarea label='Объяснение для клиента' aria-label='Объяснение для клиента' block minRows={3} value={message} onChange={(_, { value }) => setMessage(value)} />
-      <Textarea label='Внутренний комментарий (аудит)' aria-label='Внутренний комментарий (аудит)' block minRows={2} value={comment} onChange={(_, { value }) => setComment(value)} />
+      <Textarea label='Объяснение для клиента' aria-label='Объяснение для клиента' block minRows={3} value={message} onChange={(_, { value }) => { setMessage(value); setValidationError(null); }} />
+      <Textarea label='Внутренний комментарий (аудит)' aria-label='Внутренний комментарий (аудит)' block minRows={2} value={comment} onChange={(_, { value }) => { setComment(value); setValidationError(null); }} />
+      {validationError && <Plate view='attention' title='Проверьте условия'>{validationError}</Plate>}
       {actions.decisionLimit != null && (
         <Typography.Text view='primary-small' color='secondary'>
           Ваш лимит решения — {formatMoney(actions.decisionLimit)}; выше — решение руководителя.
         </Typography.Text>
       )}
-      <Button view='accent' block loading={decide.isPending} disabled={message.trim().length < 5} onClick={submit}>
+      <Button view='accent' block loading={decide.isPending} disabled={decide.isPending || message.trim().length < 5} onClick={submit}>
         Принять решение
       </Button>
       {decide.error && <ErrorPlate error={decide.error} title='Решение не принято' />}

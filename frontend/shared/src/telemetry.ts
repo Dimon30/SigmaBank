@@ -17,7 +17,7 @@ export function startTelemetry(app: 'client-web' | 'bank-web') {
   };
   // В изолированном headless-прогоне документ не становится скрытым при смене вкладки.
   // Там берём последнее наблюдение; обычная сборка отправляет финальные Web Vitals.
-  const options = { reportAllChanges: import.meta.env.VITE_METRICS_REPORT_ALL === 'true' };
+  const options = { reportAllChanges: import.meta.env['VITE_METRICS_REPORT_ALL'] === 'true' };
   // web-vitals использует объект options как ключ внутреннего состояния наблюдателя.
   onLCP(report, { ...options });
   onINP(report, { ...options });

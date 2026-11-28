@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Запускается по SSH: архив уже загружен в /tmp, настройки находятся вне релизов.
+set -euo pipefail
+commit=${1:?commit required}
+run=${2:?run id required}
+[[ "$commit" =~ ^[0-9a-f]{40}$ && "$run" =~ ^[0-9]+-[0-9]+$ ]] || { echo 'Invalid release identifier' >&2; exit 1; }
+root="$HOME/sigmabank"
+archive="/tmp/sigmabank-${run}.tar"
+release="$root/releases/${commit}-${run}"
+env_file="$root/shared/.env"
+[[ -f "$env_file" && -f "$archive" ]] || { echo 'Missing shared/.env or release archive' >&2; exit 1; }
+mkdir -p "$root/releases" "$release"
+tar -xf "$archive" -C "$release"
+rm -f "$archive"
+compose=(docker compose --project-name smart-credit --project-directory "$release" --env-file "$env_file" -f "$release/deploy/compose.production.yml")
+export APP_COMMIT="$commit"
+"${compose[@]}" config --quiet
+"${compose[@]}" up -d --build --wait --wait-timeout 300
+curl -fsS --max-time 10 http://127.0.0.1/healthz >/dev/null
+curl -fsS --max-time 10 http://127.0.0.1:8081/healthz >/dev/null
+curl -fsS --max-time 10 http://127.0.0.1:3001/healthz >/dev/null
+curl -fsS --max-time 10 http://127.0.0.1/api/v1/system/info | grep -q 'schemaVersion'
+curl -fsS --max-time 10 http://127.0.0.1:3001/api/v1/system/info | grep -q 'schemaVersion'
+ln -sfn "$release" "$root/current"
+printf 'Release %s is healthy\n' "$commit"

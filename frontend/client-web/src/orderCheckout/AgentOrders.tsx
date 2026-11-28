@@ -8,7 +8,7 @@ import { type Order, salesOrdersKey } from './api';
 import { OrderComposer } from './OrderComposer';
 import { OrderShare } from './OrderShare';
 
-function AgentOrder({ order, referral }: { order: Order; referral?: Referral }) {
+function AgentOrder({ order, referral }: { order: Order; referral: Referral | undefined }) {
   const { api } = useAuth();
   const cache = useQueryClient();
   const [confirming, setConfirming] = useState(false);
@@ -60,7 +60,7 @@ function AgentOrder({ order, referral }: { order: Order; referral?: Referral }) 
   </li>;
 }
 
-export function AgentOrders({ orders, referrals }: { orders: Order[]; referrals?: Referral[] }) {
+export function AgentOrders({ orders, referrals }: { orders: Order[]; referrals: Referral[] | undefined }) {
   const stageById = new Map(referrals?.map((r) => [r.id, r]));
   return <Card title='Заказы и заявки'>
     {orders.length ? <ul className='referral-list'>{orders.map((order) =>
@@ -69,7 +69,7 @@ export function AgentOrders({ orders, referrals }: { orders: Order[]; referrals?
   </Card>;
 }
 
-export function AgentComposer({ portfolio }: { portfolio?: ReferralPortfolio }) {
+export function AgentComposer({ portfolio }: { portfolio: ReferralPortfolio | undefined }) {
   const cache = useQueryClient();
   const [created, setCreated] = useState<{ order: Order; token: string } | null>(null);
   return <Card title='Предложить покупку клиенту'><div className='sc-stack'>

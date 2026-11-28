@@ -10,7 +10,7 @@ import { startTelemetry } from '@smartcredit/shared';
 startTelemetry('client-web');
 import '@smartcredit/shared/design.css';
 
-const Router = import.meta.env.VITE_PAGES === 'true' ? HashRouter : BrowserRouter;
+const Router = import.meta.env['VITE_PAGES'] === 'true' ? HashRouter : BrowserRouter;
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

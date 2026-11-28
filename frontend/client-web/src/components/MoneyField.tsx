@@ -13,8 +13,8 @@ export function MoneyField({
   label: string;
   value: number | null | undefined;
   onChange: (value: number | null) => void;
-  hint?: string;
-  error?: string;
+  hint?: string | undefined;
+  error?: string | undefined;
 }) {
   const [text, setText] = useState(value == null ? '' : formatNumber(value));
   useEffect(() => {

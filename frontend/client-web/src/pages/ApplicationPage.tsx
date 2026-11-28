@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { trackProductEvent } from '../analytics';
 import {
+  requestId,
   ApiError,
   Card,
   ErrorPlate,
@@ -11,6 +12,7 @@ import {
   formatDateTime,
   formatMoney,
   formatMonths,
+  fieldProblems,
   useAuth,
   Loading,
   Page,
@@ -142,13 +144,13 @@ function DraftWizard({ app }: { app: ApplicationView }) {
   const send = async () => {
     if (!await flush()) return;
     try {
-      await submit.mutateAsync({ idempotencyKey: crypto.randomUUID(), version: currentVersion() });
+      await submit.mutateAsync({ idempotencyKey: requestId(), version: currentVersion() });
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'INCOMPLETE_APPLICATION' && Array.isArray(e.details)) {
+      const details = e instanceof ApiError ? fieldProblems(e.details) : [];
+      if (e instanceof ApiError && e.code === 'INCOMPLETE_APPLICATION' && details.length > 0) {
         trackProductEvent(token, 'FORM_VALIDATION_FAILED', app.id);
-        const list = e.details as FieldProblem[];
-        setProblems(list);
-        setStep(Math.min(...list.map((p) => stepOf(p.field))));
+        setProblems(details);
+        setStep(Math.min(...details.map((p) => stepOf(p.field))));
       }
     }
   };

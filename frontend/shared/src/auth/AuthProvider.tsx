@@ -4,6 +4,7 @@ import { Navigate } from 'react-router';
 import { createApiClient, unwrap, type ApiClient } from '../api/client';
 import { ApiError } from '../api/http';
 import type { Role, TokenResponse, UserView } from '../api/types';
+import { isSession, isUser, readSession } from './session';
 
 interface AuthApi {
   api: ApiClient;
@@ -17,15 +18,6 @@ interface AuthApi {
 }
 
 const AuthContext = createContext<AuthApi | null>(null);
-
-function readSession<T>(key: string): T | null {
-  try {
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
-  } catch {
-    return null;
-  }
-}
 
 function writeSession(key: string, value: unknown) {
   try {
@@ -51,13 +43,12 @@ export function AuthProvider({
   wrongAppMessage: string;
   children: ReactNode;
 }) {
-  const [session, setSession] = useState<TokenResponse | null>(() => {
-    const saved = readSession<TokenResponse>(storageKey);
-    return saved?.user && roles.includes(saved.user.role) && new Date(saved.expiresAt) > new Date() ? saved : null;
-  });
+  const sessionGeneration = useRef(0);
+  const [session, setSession] = useState<TokenResponse | null>(() => readSession(storageKey, roles));
   const tokenRef = useRef<string | null>(session?.accessToken ?? null);
 
   const logout = useCallback(() => {
+    sessionGeneration.current += 1;
     tokenRef.current = null;
     writeSession(storageKey, null);
     setSession(null);
@@ -73,9 +64,13 @@ export function AuthProvider({
 
   const accept = useCallback(
     (response: TokenResponse) => {
+      if (!isSession(response)) {
+        throw new ApiError(502, 'INVALID_SESSION', 'Сервер вернул некорректную или истёкшую сессию');
+      }
       if (!roles.includes(response.user.role)) {
         throw new ApiError(403, 'WRONG_APP', wrongAppMessage);
       }
+      sessionGeneration.current += 1;
       tokenRef.current = response.accessToken;
       writeSession(storageKey, response);
       setSession(response);
@@ -101,16 +96,19 @@ export function AuthProvider({
   useEffect(() => {
     if (!token) return;
     let active = true;
-    api
-      .GET('/api/v1/auth/me')
+    const generation = sessionGeneration.current;
+    const isCurrentSession = () => active && generation === sessionGeneration.current && tokenRef.current === token;
+    api.GET('/api/v1/auth/me')
       .then(({ data, response }) => {
-        if (!active || token !== tokenRef.current) return;
+        if (!isCurrentSession()) return;
         if (response.status === 401 || response.status === 403) { logout(); return; }
-        if (!response.ok || !data) return;
-        if (!roles.includes(data.role)) { logout(); return; }
-        setSession((s) => (s ? { ...s, user: data } : s));
+        if (!response.ok) return;
+        if (!isUser(data) || !roles.includes(data.role)) { logout(); return; }
+        setSession((s) => s?.accessToken === token ? { ...s, user: data } : s);
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        if (isCurrentSession() && error instanceof ApiError && error.status === 401) logout();
+      });
     return () => { active = false; };
   }, [api, logout, roles, token]);
 

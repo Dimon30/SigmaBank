@@ -1,0 +1,211 @@
+import { expect, test, type Page } from '../fixtures';
+import { registerTestCompany } from './registration';
+import { openDecisionForm } from './underwriting';
+
+const clientUrl = process.env.CLIENT_URL ?? 'http://localhost:3000';
+const bankUrl = process.env.BANK_URL ?? 'http://localhost:3001';
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
+
+async function quoteAndLogin(client: Page) {
+  await button(client, 'Рассчитать кредит').click();
+  const quote = client.waitForResponse(r => r.url().endsWith('/products/INVESTMENT/calculation') &&
+    r.request().method() === 'POST' && r.request().postDataJSON().amount === 20_000_000);
+  await client.getByLabel('Собственные средства', { exact: true }).fill('2000000');
+  const response = await quote;
+  expect(response.ok()).toBeTruthy();
+  const { monthlyPayment } = await response.json() as { monthlyPayment: number };
+  const formatted = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(monthlyPayment);
+  await expect(client.getByText(formatted, { exact: false }).first()).toBeVisible();
+  await client.getByText('Войти в SigmaBank', { exact: true }).click();
+  await client.getByRole('button', { name: /Профиль-М/ }).click();
+  await expect(button(client, 'Создать заявку по заказу')).toBeEnabled();
+}
+
+async function financeOrder(client: Page) {
+  await quoteAndLogin(client);
+  await button(client, 'Создать заявку по заказу').click();
+  await expect(client.getByRole('heading', { name: /^Заявка КЗ-/ })).toBeVisible();
+  await expect(field(client, 'Сумма')).toHaveValue(/20\D?000\D?000/);
+  const terms = client.locator('section.sc-card').filter({ has: client.getByRole('heading', { name: 'Условия кредита' }) });
+  await expect(terms).toContainText('Купить оборудование или транспорт');
+  await expect(terms).toContainText('60 месяцев');
+}
+
+async function submitInvestment(client: Page) {
+  await button(client, 'Далее').click();
+  await field(client, 'Выручка за год').fill('86400000');
+  await field(client, 'Чистая прибыль за год').fill('7400000');
+  await field(client, 'Платежи по текущим кредитам в месяц').fill('405000');
+  await button(client, 'Далее').click();
+  await client.getByRole('combobox').first().click();
+  await client.getByText('Оборудование', { exact: true }).click();
+  await field(client, 'Примерная стоимость').fill('22000000');
+  await button(client, 'Далее').click();
+  await client.getByText(/Согласен на получение банком моей кредитной истории/).click();
+  await client.getByText('Подтверждаю, что сведения в заявке достоверны').click();
+  await button(client, 'Отправить заявку').click();
+  await expect(client.getByRole('heading', { name: 'Специалист банка рассматривает заявку' })).toBeVisible({ timeout: 60_000 });
+}
+
+async function takeApplication(bank: Page, loanNumber: string) {
+  await bank.goto(bankUrl + '/login');
+  await bank.getByRole('button', { name: /Аналитикова Мария Викторовна/ }).click();
+  await bank.getByRole('row', { name: new RegExp(loanNumber) }).click();
+  await openDecisionForm(bank);
+}
+
+test('заказ магазина → гостевой расчёт и вход → отказ банка → возврат к оплате своими средствами', async ({ page: client, browser }) => {
+  test.setTimeout(210_000);
+  await client.goto(clientUrl + '/shop');
+  await button(client, 'Перейти к заказу').click();
+  await expect(client).toHaveURL(/\/orders\//);
+  const orderUrl = client.url();
+  await button(client, 'Оплатить по счёту').click();
+  await expect(client.getByRole('heading', { name: 'Счёт на оплату' })).toBeVisible();
+  await financeOrder(client);
+  const draftUrl = client.url();
+  const orderLink = client.getByRole('link', { name: /^Вернуться к заказу/ });
+  await expect(orderLink).toBeVisible();
+  await client.goto(orderUrl);
+  await client.getByRole('link', { name: /Открыть мою заявку/ }).click();
+  await expect(client).toHaveURL(draftUrl);
+  const loanNumber = (await client.getByRole('heading', { name: /^Заявка КЗ-/ }).innerText()).replace('Заявка ', '');
+  await submitInvestment(client);
+  const bank = await browser.newPage();
+  try {
+    await takeApplication(bank, loanNumber);
+    await bank.getByRole('radio', { name: 'Отказать' }).click();
+    await bank.getByLabel('Объяснение для клиента', { exact: true }).fill('По этому заказу банк не смог подтвердить достаточность выручки.');
+    await button(bank, 'Принять решение').click();
+    await expect(client.getByRole('heading', { name: 'Сейчас банк не может выдать кредит' })).toBeVisible();
+  } finally {
+    await bank.close();
+  }
+  await orderLink.click();
+  await expect(client.getByRole('heading', { name: /^Оплата заказа/ })).toBeVisible();
+  await expect(client.getByRole('heading', { name: 'Счёт на оплату' })).toBeVisible();
+});
+
+test('заказ агента → предложение банка → выдача и начисление → счёт → получение оплаты', async ({ page: agent, browser }) => {
+  test.setTimeout(210_000);
+  const buyerContext = await browser.newContext();
+  const bankContext = await browser.newContext();
+  try {
+    await agent.goto(clientUrl + '/sales/login');
+    await agent.getByRole('button', { name: /Анна Орлова/ }).click();
+    await button(agent, 'Создать заказ для клиента').click();
+    const share = field(agent, 'Ссылка на заказ');
+    await expect(share).toBeVisible();
+    const client = await buyerContext.newPage();
+    await client.goto(await share.inputValue());
+    const orderHeading = client.getByRole('heading', { name: /^Заказ № / });
+    const orderNumber = (await orderHeading.innerText()).replace('Заказ № ', '');
+    await financeOrder(client);
+    const loanNumber = (await client.getByRole('heading', { name: /^Заявка КЗ-/ }).innerText()).replace('Заявка ', '');
+    const orderCard = agent.getByRole('listitem').filter({ hasText: orderNumber });
+    await button(agent, 'Обновить').click();
+    await expect(orderCard).toContainText('Клиент начал заявку');
+    await submitInvestment(client);
+
+    const bank = await bankContext.newPage();
+    await takeApplication(bank, loanNumber);
+    const decisionMessage = 'Предложенная сумма рассчитана по финансовой отчётности компании.';
+    await field(bank, 'Сумма, ₽').fill('15000000');
+    await bank.getByLabel('Объяснение для клиента', { exact: true }).fill(decisionMessage);
+    await button(bank, 'Принять решение').click();
+    await expect(client.getByText(decisionMessage, { exact: true }).first()).toBeVisible();
+    await expect(client.getByText(/До полной цены заказа не хватает 5\s000\s000/)).toBeVisible();
+    await button(client, 'Принять предложение').click();
+    await client.getByLabel('Пароль от кабинета').fill('demo1234');
+    await button(client, 'Подписать договор').click();
+    await expect(client.getByRole('heading', { name: 'Деньги зачислены на расчётный счёт' })).toBeVisible({ timeout: 60_000 });
+    await client.getByRole('link', { name: `Вернуться к заказу ${orderNumber}` }).click();
+    await expect(client.getByRole('heading', { name: 'Счёт на оплату' })).toBeVisible();
+    await expect(client.getByText('Оплата заказа ' + orderNumber, { exact: true }).first()).toBeVisible();
+
+    await button(agent, 'Обновить').click();
+    await expect(orderCard).toContainText('Кредит выдан');
+    await expect(orderCard).toContainText(/75\s000\s₽/);
+    await expect(orderCard).toContainText(/Ожидаем оплату/);
+    await expect(orderCard).not.toContainText(loanNumber);
+    await expect(agent.getByText(decisionMessage, { exact: true })).toHaveCount(0);
+    await orderCard.getByRole('button', { name: 'Подтвердить получение оплаты' }).click();
+    await button(agent, 'Оплата получена').click();
+    await expect(orderCard).toContainText(/Оплачен/);
+    await button(client, 'Обновить статус оплаты').click();
+    await expect(client.getByRole('heading', { name: 'Магазин получил оплату' })).toBeVisible();
+    await expect(client.getByRole('button', { name: 'Подтвердить получение оплаты' })).toHaveCount(0);
+  } finally {
+    await Promise.all([buyerContext.close(), bankContext.close()]);
+  }
+});
+
+test('оплата покупки своими средствами закрывает расчёт без кредитной заявки и вознаграждения', async ({ page: client, browser }) => {
+  await client.goto(clientUrl + '/shop');
+  await button(client, 'Перейти к заказу').click();
+  const number = (await client.getByRole('heading', { name: /^Заказ № / }).innerText()).replace('Заказ № ', '');
+  const orderUrl = client.url();
+  await quoteAndLogin(client);
+  const agent = await browser.newPage();
+  try {
+    await agent.goto(clientUrl + '/sales/login');
+    await agent.getByRole('button', { name: /Анна Орлова/ }).click();
+    const orderCard = agent.getByRole('listitem').filter({ hasText: number });
+    await orderCard.getByRole('button', { name: 'Подтвердить получение оплаты' }).click();
+    await button(agent, 'Оплата получена').click();
+    await expect(orderCard).toContainText('Кредитная заявка не создавалась');
+    await expect(orderCard).toContainText('При прямой оплате комиссия не начисляется');
+    const submission = button(client, 'Создать заявку по заказу');
+    if (await submission.isVisible()) {
+      await submission.click();
+      await expect(client.getByText(/Магазин уже подтвердил оплату|Магазин получил оплату/).first()).toBeVisible();
+    }
+    await client.goto(orderUrl);
+    await expect(client.getByRole('heading', { name: 'Магазин получил оплату' })).toBeVisible();
+    await expect(submission).toHaveCount(0);
+  } finally {
+    await agent.close();
+  }
+});
+
+test('регистрация из расчёта сохраняет заказ, взнос и выбранный срок', async ({ page: client, request }) => {
+  await client.goto(clientUrl + '/shop');
+  await button(client, 'Перейти к заказу').click();
+  const heading = client.getByRole('heading', { name: /^Заказ № / });
+  const title = await heading.innerText();
+  const orderUrl = client.url();
+  await button(client, 'Оплатить по счёту').click();
+  await client.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(clientUrl).origin });
+  await button(client, 'Скопировать реквизиты').click();
+  await expect(client.getByRole('status')).toHaveText('Реквизиты скопированы');
+  const copied = await client.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain('Учебные реквизиты SigmaBank');
+  expect(copied).toContain('Назначение платежа: Оплата заказа ' + title.replace('Заказ № ', ''));
+  expect(copied).toMatch(/Сумма: 22\s000\s000\s₽/);
+  await button(client, 'Рассчитать кредит').click();
+  await client.getByLabel('Собственные средства', { exact: true }).fill('3500000');
+  await client.getByLabel('Срок кредита', { exact: true }).selectOption('36');
+  await button(client, 'Подключить кабинет').click();
+  await client.reload();
+  await registerTestCompany(client, request);
+
+  await expect(client).toHaveURL(orderUrl + '?mode=credit');
+  await expect(heading).toHaveText(title);
+  await expect(field(client, 'Собственные средства')).toHaveValue(/3\D?500\D?000/);
+  await expect(client.getByLabel('Срок кредита', { exact: true })).toHaveValue('36');
+  let accepted = 0;
+  client.on('request', req => {
+    if (req.method() === 'POST' && req.url().endsWith('/client/referrals/accept')) accepted++;
+  });
+  await button(client, 'Создать заявку по заказу').click();
+  await expect(field(client, 'Сумма')).toHaveValue(/18\D?500\D?000/);
+  const draftUrl = client.url();
+  await client.goto(orderUrl);
+  await client.reload();
+  const resume = client.getByRole('link', { name: 'Открыть мою заявку' });
+  await expect(resume).toBeVisible();
+  await resume.click();
+  await expect(client).toHaveURL(draftUrl);
+  expect(accepted).toEqual(1);
+});

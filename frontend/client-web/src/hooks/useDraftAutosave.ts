@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, unwrap, useAuth, type ApplicationForm, type ApplicationView, type PurposeCode } from '@smartcredit/shared';
+import { ApiError, unwrap, useAuth, type ApplicationForm, type ApplicationView, type JsonNode, type PurposeCode } from '@smartcredit/shared';
 import { useSaveDraft, type DraftPatch } from '../api';
 
 export interface LocalDraft {
@@ -43,12 +43,14 @@ function changedFields(patch: DraftPatch): string[] {
 
 /** Слияние частичных изменений формы для очереди автосохранения. */
 function mergeForm(a: ApplicationForm = {}, b: ApplicationForm = {}): ApplicationForm {
-  const out: Record<string, unknown> = { ...a };
+  const out: ApplicationForm = { ...a };
   for (const [k, v] of Object.entries(b)) {
     const prev = out[k];
-    out[k] = v && typeof v === 'object' && prev && typeof prev === 'object' ? { ...prev, ...v } : v;
+    const mergeObjects = (value: JsonNode | undefined): value is Record<string, JsonNode> =>
+      typeof value === 'object' && value !== null && !Array.isArray(value);
+    out[k] = mergeObjects(v) && mergeObjects(prev) ? { ...prev, ...v } : v;
   }
-  return out as ApplicationForm;
+  return out;
 }
 
 function mergePatches(a: DraftPatch, b: DraftPatch): DraftPatch {
@@ -138,7 +140,7 @@ export function useDraftAutosave(app: ApplicationView, onFieldsChanged: (fields:
         setSaveState('saving');
         const latest = await unwrap(api.GET('/api/v1/client/applications/{id}', {
           params: { path: { id: app.id } },
-        })) as ApplicationView;
+        }));
         if (latest.status !== 'DRAFT') throw new ApiError(409, 'DRAFT_LOCKED', 'Заявка уже отправлена. Скопируйте несохранённые данные перед выходом');
         version.current = latest.version;
         setDraft(applyPatch(draftOf(latest), pending.current));

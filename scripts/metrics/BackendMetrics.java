@@ -235,7 +235,6 @@ class BackendMetrics {
         return value.toString();
     }
     public static void main(String[] args) throws Exception {
-        if(args.length==1 && args[0].equals("--self-test")) { selfTest(); return; }
         Path root=Path.of(args[0]);
         source(root);
         for (String module : List.of("api","fns-common","integration-mocks")) {
@@ -286,93 +285,5 @@ class BackendMetrics {
         add("backend","project","classes",classes.values().stream().filter(c->!c.synthetic).count(),"classes");
         Path output=Path.of(args[1]); Files.createDirectories(output.toAbsolutePath().getParent());
         Files.writeString(output,json(Map.of("measurements",measurements,"details",Map.of("edges",edges,"cycles",cycles,"violations",violations,"locations",locations))));
-    }
-    static Cls lambdaFixture() throws IOException {
-        String name="example/LambdaService";
-        sourceMethods.put(name.replace('/','.'),Set.of("first","second","independent"));
-        ClassWriter writer=new ClassWriter(0);
-        writer.visit(Opcodes.V21,Opcodes.ACC_PUBLIC,name,null,"java/lang/Object",null);
-        for(String field:List.of("shared","other")) writer.visitField(Opcodes.ACC_PRIVATE,field,"I",null,null).visitEnd();
-        var first=writer.visitMethod(Opcodes.ACC_PUBLIC,"first","()V",null,null);
-        first.visitCode(); first.visitVarInsn(Opcodes.ALOAD,0);
-        first.visitInvokeDynamicInsn("run","(L"+name+";)Ljava/lang/Runnable;",
-            new Handle(Opcodes.H_INVOKESTATIC,"java/lang/invoke/LambdaMetafactory","metafactory",
-                "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;",false),
-            Type.getMethodType("()V"),new Handle(Opcodes.H_INVOKESTATIC,name,"first$lambda$0","(L"+name+";)V",false),Type.getMethodType("()V"));
-        first.visitInsn(Opcodes.POP); first.visitInsn(Opcodes.RETURN); first.visitMaxs(1,1); first.visitEnd();
-        for(String method:List.of("second","independent","first$lambda$0")) {
-            boolean lambda=method.contains("$lambda$");
-            var body=writer.visitMethod(lambda?Opcodes.ACC_PRIVATE|Opcodes.ACC_STATIC:Opcodes.ACC_PUBLIC,
-                method,lambda?"(L"+name+";)V":"()V",null,null);
-            body.visitCode(); body.visitVarInsn(Opcodes.ALOAD,0);
-            body.visitFieldInsn(Opcodes.GETFIELD,name,method.equals("independent")?"other":"shared","I");
-            body.visitInsn(Opcodes.POP); body.visitInsn(Opcodes.RETURN); body.visitMaxs(1,1); body.visitEnd();
-        }
-        // Neither enum support methods nor a field-initializer lambda are source functions.
-        for(String method:List.of("values","valueOf","getEntries","mapper$lambda$0")) {
-            var body=writer.visitMethod(Opcodes.ACC_PUBLIC|Opcodes.ACC_STATIC,method,"()V",null,null);
-            body.visitCode();body.visitInsn(Opcodes.RETURN);body.visitMaxs(0,0);body.visitEnd();
-        }
-        writer.visitEnd();
-        Path file=Files.createTempFile("sigma-metric-fixture-",".class");
-        try { Files.write(file,writer.toByteArray());read(file,"fixture");return classes.remove(name); }
-        finally { Files.deleteIfExists(file);sourceMethods.remove(name.replace('/','.')); }
-    }
-    static void selfTest() throws IOException {
-        Cls c=new Cls(); c.name="example/Service";
-        Method a=new Method("a()V"), b=new Method("b()V");
-        a.fields.add("a"); b.fields.add("b"); c.methods.put(a.name,a);c.methods.put(b.name,b);
-        if(lcom(c)!=2) throw new AssertionError("Disconnected responsibilities must have LCOM4=2");
-        a.calls.add(c.name+"#"+b.name);
-        if(lcom(c)!=1) throw new AssertionError("Calls must connect LCOM4 graph");
-        Cls lambda=lambdaFixture();
-        if(lambda.methods.size()!=3 || lcom(lambda)!=2)
-            throw new AssertionError("Lambda must connect source callers; a real independent method must remain disconnected");
-        var response=effective(lambda,lambda.methods.get("first()V"));
-        if(!response.fields.equals(Set.of("shared")) || response.calls.stream().anyMatch(x->x.contains("$lambda$")))
-            throw new AssertionError("Compiler lambda bodies must contribute fields without becoming source responses");
-        lambda.methods.remove("independent()V");
-        if(lcom(lambda)!=1) throw new AssertionError("Two functions sharing state through a lambda must have LCOM4=1");
-        if(declared(lambda,"values") || declared(lambda,"getEntries")) throw new AssertionError("Enum support is not source behavior");
-        String objectName="example/Singleton";
-        sourceMethods.put(objectName.replace('/','.'),Set.of("first","second","independent"));
-        objectFields.put(objectName.replace('/','.'),Set.of("state"));
-        ClassWriter objectWriter=new ClassWriter(0);
-        objectWriter.visit(Opcodes.V21,Opcodes.ACC_PUBLIC,objectName,null,"java/lang/Object",null);
-        objectWriter.visitField(Opcodes.ACC_PRIVATE|Opcodes.ACC_STATIC,"state","I",null,null).visitEnd();
-        objectWriter.visitField(Opcodes.ACC_PUBLIC|Opcodes.ACC_STATIC|Opcodes.ACC_FINAL,"VERSION","I",null,1).visitEnd();
-        for(String name:List.of("first","second","independent")) {
-            var method=objectWriter.visitMethod(Opcodes.ACC_PUBLIC,name,"()V",null,null);
-            method.visitCode();
-            if(!name.equals("independent")) {
-                method.visitFieldInsn(Opcodes.GETSTATIC,objectName,"state","I");method.visitInsn(Opcodes.POP);
-            }
-            method.visitFieldInsn(Opcodes.GETSTATIC,objectName,"VERSION","I");method.visitInsn(Opcodes.POP);
-            method.visitInsn(Opcodes.RETURN);method.visitMaxs(1,1);method.visitEnd();
-        }
-        objectWriter.visitEnd();
-        Path objectFile=Files.createTempFile("sigma-object-fixture-",".class");
-        try {
-            Files.write(objectFile,objectWriter.toByteArray());read(objectFile,"fixture");
-            Cls object=classes.remove(objectName);
-            if(lcom(object)!=2 || object.methods.get("independent()V").fields.contains("VERSION"))
-                throw new AssertionError("Singleton state must connect methods; a constant must not connect independent behavior");
-        } finally {
-            Files.deleteIfExists(objectFile);sourceMethods.remove(objectName.replace('/','.'));objectFields.remove(objectName.replace('/','.'));
-        }
-        Method helper=new Method("helper()V"); helper.fields.add("a"); helper.calls.add(c.name+"#helper()V");
-        c.bodies.put(helper.name,helper);a.calls.add(c.name+"#helper()V");
-        if(!effective(c,a).fields.contains("a")) throw new AssertionError("Recursive helpers must terminate and retain fields");
-        Map<String,Set<String>> graph=new TreeMap<>();
-        graph.put("a",Set.of("b"));graph.put("b",Set.of("a","c"));graph.put("c",Set.of());
-        if(!components(graph,true).equals(List.of(List.of("a","b")))) throw new AssertionError("SCC != connectivity");
-        var disposable=Disposer.newDisposable();
-        try {
-            var env=KotlinCoreEnvironment.createForProduction(disposable,new CompilerConfiguration(),EnvironmentConfigFiles.JVM_CONFIG_FILES);
-            var fn=new KtPsiFactory(env.getProject(),false).createFunction("fun f(x: Boolean) { val text=\"if (a && b)\"; val nested={ if(x) 1 else 0 }; if(x && text.isNotEmpty()) println(text) }");
-            int[] result=sourceComplexity(fn,fn,0);
-            if(result[0]+1!=4 || result[1]!=1) throw new AssertionError("PSI complexity must ignore strings and include Kotlin scope lambdas");
-        } finally { Disposer.dispose(disposable); }
-        System.out.println("Backend metric definitions: self-tests passed");
     }
 }

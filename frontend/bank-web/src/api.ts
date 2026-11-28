@@ -1,29 +1,28 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  requestId,
   downloadFile,
   unwrap,
   useAuth,
-  type DashboardData,
   type DocumentView,
-  type DossierSummary,
   type Dossier,
   type QueueGroup,
-  type QueueResponse,
 } from '@smartcredit/shared';
 
 export function useQueue(group: QueueGroup | null, mine: boolean, q: string, page = 0) {
   const { api } = useAuth();
+  const safePage = Number.isSafeInteger(page) && page >= 0 && page <= 10_000 ? page : 0;
   return useQuery({
-    queryKey: ['bank', 'queue', group, mine, q, page],
+    queryKey: ['bank', 'queue', group, mine, q.slice(0, 200), safePage],
     placeholderData: keepPreviousData,
     // Остаток SLA вычисляет сервер; перечитываем его снимок раз в минуту.
     refetchInterval: 60_000,
     queryFn: () =>
       unwrap(
         api.GET('/api/v1/bank/applications', {
-          params: { query: { group: group ?? undefined, mine, q: q || undefined, page, size: 100 } },
+          params: { query: { ...(group ? { group } : {}), mine, ...(q ? { q: q.slice(0, 200) } : {}), page: safePage, size: 100 } },
         }),
-      ) as Promise<QueueResponse>,
+      ),
   });
 }
 
@@ -31,7 +30,8 @@ export function useDossier(id: string) {
   const { api } = useAuth();
   return useQuery({
     queryKey: ['bank', 'dossier', id],
-    queryFn: () => unwrap(api.GET('/api/v1/bank/applications/{id}', { params: { path: { id } } })) as Promise<Dossier>,
+    queryFn: () => unwrap(api.GET('/api/v1/bank/applications/{id}', { params: { path: { id } } })),
+    enabled: id.length > 0,
   });
 }
 
@@ -49,17 +49,17 @@ function useDossierMutation<T>(id: string, fn: (vars: T) => Promise<Dossier>) {
 export function useAssign(id: string) {
   const { api } = useAuth();
   return useDossierMutation<void>(id, () =>
-    unwrap(api.POST('/api/v1/bank/applications/{id}/assign', { params: { path: { id } } })) as Promise<Dossier>,
+    unwrap(api.POST('/api/v1/bank/applications/{id}/assign', { params: { path: { id } } })),
   );
 }
 
 export interface DecisionInput {
   outcome: 'APPROVED' | 'COUNTER_OFFER' | 'REJECTED';
-  amount?: number;
-  termMonths?: number;
-  rate?: number;
+  amount: number | null;
+  termMonths: number | null;
+  rate: number | null;
   clientMessage: string;
-  comment?: string;
+  comment: string | null;
 }
 
 export function useDecide(id: string) {
@@ -67,17 +67,17 @@ export function useDecide(id: string) {
   return useDossierMutation<DecisionInput>(id, (body) =>
     unwrap(
       api.POST('/api/v1/bank/applications/{id}/decision', {
-        params: { path: { id }, header: { 'Idempotency-Key': crypto.randomUUID() } },
-        body: body as never,
+        params: { path: { id }, header: { 'Idempotency-Key': requestId() } },
+        body,
       }),
-    ) as Promise<Dossier>,
+    ),
   );
 }
 
 export function useRequestInfo(id: string) {
   const { api } = useAuth();
   return useDossierMutation<{ question: string; requiredDocuments: string[] }>(id, (body) =>
-    unwrap(api.POST('/api/v1/bank/applications/{id}/info-request', { params: { path: { id } }, body })) as Promise<Dossier>,
+    unwrap(api.POST('/api/v1/bank/applications/{id}/info-request', { params: { path: { id } }, body })),
   );
 }
 
@@ -92,7 +92,7 @@ export function useDashboard(days: number) {
   const { api } = useAuth();
   return useQuery({
     queryKey: ['bank', 'dashboard', days],
-    queryFn: () => unwrap(api.GET('/api/v1/bank/dashboard', { params: { query: { days } } })) as Promise<DashboardData>,
+    queryFn: () => unwrap(api.GET('/api/v1/bank/dashboard', { params: { query: { days } } })),
   });
 }
 
@@ -101,7 +101,8 @@ export function useSummary(id: string) {
   const { api } = useAuth();
   return useQuery({
     queryKey: ['bank', 'summary', id],
-    queryFn: () => unwrap(api.GET('/api/v1/bank/applications/{id}/summary', { params: { path: { id } } })) as Promise<DossierSummary>,
+    queryFn: () => unwrap(api.GET('/api/v1/bank/applications/{id}/summary', { params: { path: { id } } })),
     staleTime: 30_000,
+    enabled: id.length > 0,
   });
 }

@@ -7,6 +7,7 @@ import { selectableTerms } from './termOptions';
 
 export function CreditTermsStep({ selection }: { selection: CreditSelection }) {
   const { amount, setAmount, term, setTerm, canSearch, recommend, search, purpose, inputOptions } = selection;
+  const terms = selectableTerms(inputOptions.data?.termOptions ?? [], term);
   return (
         <Card title='2. Сколько и на какой срок?'>
           <div className='sc-grid sc-grid--2'>
@@ -14,9 +15,12 @@ export function CreditTermsStep({ selection }: { selection: CreditSelection }) {
             <Select
               label='Срок'
               block
-              options={selectableTerms(inputOptions.data?.termOptions ?? [], term).map((t) => ({ key: String(t), content: formatMonths(t) }))}
+              options={terms.map((t) => ({ key: String(t), content: formatMonths(t) }))}
               selected={String(term)}
-              onChange={({ selected }) => selected && setTerm(Number(selected.key))}
+              onChange={({ selected }) => {
+                const option = terms.find((candidate) => String(candidate) === selected?.key);
+                if (option !== undefined && Number.isSafeInteger(option) && option > 0) setTerm(option);
+              }}
             />
           </div>
           {inputOptions.data && amount != null && amount > inputOptions.data.maxAmount && <p role='alert'>Максимальная сумма запроса — {formatMoney(inputOptions.data.maxAmount)}.</p>}

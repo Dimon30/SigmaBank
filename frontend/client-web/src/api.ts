@@ -1,20 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef } from 'react';
 import {
-  API_BASE,
+  requestId,
+  ApiError,
+  apiFetch,
+  documentView,
   downloadFile,
+  fetchBlob,
   unwrap,
   uploadFile,
   useAuth,
+  signingStatus,
   type ApplicationForm,
-  type ApplicationSummary,
-  type ApplicationView,
-  type CompanyView,
-  type DemoDocument,
   type DocumentView,
-  type Explanation,
-  type ParsedTask,
   type PurposeCode,
-  type RecommendationResponse,
 } from '@smartcredit/shared';
 
 /** Статусы, в которых заявка «едет» по конвейеру без участия клиента — обновляем экран сами. */
@@ -24,7 +23,7 @@ export function useCompany() {
   const { api } = useAuth();
   return useQuery({
     queryKey: ['company'],
-    queryFn: () => unwrap(api.GET('/api/v1/client/company')) as Promise<CompanyView>,
+    queryFn: () => unwrap(api.GET('/api/v1/client/company')),
   });
 }
 
@@ -32,7 +31,7 @@ export function useRefreshCompany() {
   const { api } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => unwrap(api.POST('/api/v1/client/company/refresh')) as Promise<CompanyView>,
+    mutationFn: () => unwrap(api.POST('/api/v1/client/company/refresh')),
     onSuccess: (data) => qc.setQueryData(['company'], data),
   });
 }
@@ -56,7 +55,7 @@ export function useRecommendations() {
   const { api } = useAuth();
   return useMutation({
     mutationFn: (body: { purpose: PurposeCode; amount: number; termMonths: number }) =>
-      unwrap(api.POST('/api/v1/products/recommendations', { body })) as Promise<RecommendationResponse>,
+      unwrap(api.POST('/api/v1/products/recommendations', { body })),
   });
 }
 
@@ -64,7 +63,7 @@ export function useApplications() {
   const { api } = useAuth();
   return useQuery({
     queryKey: ['applications'],
-    queryFn: () => unwrap(api.GET('/api/v1/client/applications')) as Promise<ApplicationSummary[]>,
+    queryFn: () => unwrap(api.GET('/api/v1/client/applications')),
   });
 }
 
@@ -73,7 +72,8 @@ export function useApplication(id: string) {
   return useQuery({
     queryKey: ['application', id],
     queryFn: () =>
-      unwrap(api.GET('/api/v1/client/applications/{id}', { params: { path: { id } } })) as Promise<ApplicationView>,
+      unwrap(api.GET('/api/v1/client/applications/{id}', { params: { path: { id } } })),
+    enabled: id.length > 0,
     // Основной канал обновлений — SSE; опрос раз в 10 с — страховка на случай обрыва потока
     refetchInterval: (query) => (query.state.data && (IN_PROGRESS.has(query.state.data.status) || query.state.data.documents.some(d => ['UPLOADED','PROCESSING'].includes(d.status)) || query.state.data.offer?.presentation.canAccept) ? 10_000 : false),
   });
@@ -91,8 +91,14 @@ export function useCreateDraft() {
   const { api } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: DraftParams) =>
-      unwrap(api.POST('/api/v1/client/applications', { body: body as never })) as Promise<ApplicationView>,
+    mutationFn: (draft: DraftParams) =>
+      unwrap(api.POST('/api/v1/client/applications', { body: {
+        productCode: draft.productCode ?? null,
+        amount: draft.amount ?? null,
+        termMonths: draft.termMonths ?? null,
+        purpose: draft.purpose ?? null,
+        purposeDescription: draft.purposeDescription ?? null,
+      } })),
     onSuccess: (app) => {
       qc.setQueryData(['application', app.id], app);
       void qc.invalidateQueries({ queryKey: ['applications'] });
@@ -116,9 +122,18 @@ export function useSaveDraft(id: string) {
         api.PATCH('/api/v1/client/applications/{id}', {
           keepalive: true,
           params: { path: { id }, header: { 'If-Match': String(version) } },
-          body: patch as never,
+          body: {
+            productCode: patch.productCode ?? null,
+            amount: patch.amount ?? null,
+            clearAmount: patch.clearAmount ?? false,
+            termMonths: patch.termMonths ?? null,
+            purpose: patch.purpose ?? null,
+            purposeDescription: patch.purposeDescription ?? null,
+            form: patch.form ?? null,
+            bkiConsent: patch.bkiConsent ?? null,
+          },
         }),
-      ) as Promise<ApplicationView>,
+      ),
     onSuccess: (app) => {
       qc.setQueryData(['application', id], app);
       void qc.invalidateQueries({ queryKey: ['applications'] });
@@ -135,7 +150,7 @@ export function useSubmit(id: string) {
         api.POST('/api/v1/client/applications/{id}/submit', {
           params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey, 'If-Match': String(version) } },
         }),
-      ) as Promise<ApplicationView>,
+      ),
     onSuccess: (app) => {
       qc.setQueryData(['application', id], app);
       void qc.invalidateQueries({ queryKey: ['applications'] });
@@ -148,7 +163,7 @@ export function useCancel(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      unwrap(api.POST('/api/v1/client/applications/{id}/cancel', { params: { path: { id } } })) as Promise<ApplicationView>,
+      unwrap(api.POST('/api/v1/client/applications/{id}/cancel', { params: { path: { id } } })),
     onSuccess: (app) => {
       qc.setQueryData(['application', id], app);
       void qc.invalidateQueries({ queryKey: ['applications'] });
@@ -163,9 +178,9 @@ export function useAcceptOffer(id: string) {
     mutationFn: () =>
       unwrap(
         api.POST('/api/v1/client/applications/{id}/offer/accept', {
-          params: { path: { id }, header: { 'Idempotency-Key': crypto.randomUUID() } },
+          params: { path: { id }, header: { 'Idempotency-Key': requestId() } },
         }),
-      ) as Promise<ApplicationView>,
+      ),
     onSuccess: (app) => qc.setQueryData(['application', id], app),
   });
 }
@@ -175,7 +190,7 @@ export function useDeclineOffer(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      unwrap(api.POST('/api/v1/client/applications/{id}/offer/decline', { params: { path: { id } } })) as Promise<ApplicationView>,
+      unwrap(api.POST('/api/v1/client/applications/{id}/offer/decline', { params: { path: { id } } })),
     onSuccess: (app) => qc.setQueryData(['application', id], app),
   });
 }
@@ -187,7 +202,7 @@ export function useAnswerInfo(id: string) {
     mutationFn: (answer: string) =>
       unwrap(
         api.POST('/api/v1/client/applications/{id}/info-response', { params: { path: { id } }, body: { answer } }),
-      ) as Promise<ApplicationView>,
+      ),
     onSuccess: (app) => qc.setQueryData(['application', id], app),
   });
 }
@@ -199,10 +214,10 @@ export function useSign(id: string) {
     mutationFn: (password: string) =>
       unwrap(
         api.POST('/api/v1/client/applications/{id}/sign', {
-          params: { path: { id }, header: { 'Idempotency-Key': crypto.randomUUID() } },
+          params: { path: { id }, header: { 'Idempotency-Key': requestId() } },
           body: { password },
         }),
-      ) as Promise<ApplicationView>,
+      ),
     onSuccess: async (app) => {
       qc.setQueryData(['application', id], app);
       await qc.invalidateQueries({ queryKey: ['signing-status', id] });
@@ -217,7 +232,7 @@ export function useUploadDocument(appId: string) {
   const { token } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (file: File) => uploadFile<DocumentView>(`/client/applications/${appId}/documents`, file, token),
+    mutationFn: (file: File) => uploadFile(`/client/applications/${appId}/documents`, file, token, documentView),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['application', appId] }),
   });
 }
@@ -244,7 +259,7 @@ export function useAccountingDocuments() {
   const { api } = useAuth();
   return useQuery({
     queryKey: ['accounting-documents'],
-    queryFn: () => unwrap(api.GET('/api/v1/client/demo-documents')) as Promise<DemoDocument[]>,
+    queryFn: () => unwrap(api.GET('/api/v1/client/demo-documents')),
     staleTime: Infinity,
   });
 }
@@ -255,14 +270,13 @@ export function useAttachFromAccounting(appId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ form, format }: { form: string; format: 'pdf' | 'png' }) => {
-      const response = await fetch(`${API_BASE}/client/demo-documents/${form}?format=${format}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!response.ok) throw new Error('Бухгалтерия не отдала документ');
-      const blob = await response.blob();
+      const blob = await fetchBlob(`/client/demo-documents/${encodeURIComponent(form)}?format=${format}`, token);
+      if (blob.size === 0 || (blob.type && blob.type !== (format === 'png' ? 'image/png' : 'application/pdf'))) {
+        throw new Error('Бухгалтерия вернула пустой файл или документ неизвестного формата');
+      }
       const base = form === 'USN_DECLARATION' ? 'Декларация УСН' : 'Отчёт о финансовых результатах';
       const name = format === 'png' ? `${base} — скан.png` : `${base}.pdf`;
-      return uploadFile<DocumentView>(`/client/applications/${appId}/documents`, new File([blob], name, { type: blob.type }), token);
+      return uploadFile(`/client/applications/${appId}/documents`, new File([blob], name, { type: blob.type }), token, documentView);
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['application', appId] }),
   });
@@ -274,7 +288,7 @@ export function useAttachFromAccounting(appId: string) {
 export function useParseTask() {
   const { api } = useAuth();
   return useMutation({
-    mutationFn: (text: string) => unwrap(api.POST('/api/v1/client/assistant/parse', { body: { text } })) as Promise<ParsedTask>,
+    mutationFn: (text: string) => unwrap(api.POST('/api/v1/client/assistant/parse', { body: { text } })),
   });
 }
 
@@ -283,16 +297,23 @@ export function useExplanation(id: string) {
   const { api } = useAuth();
   return useMutation({
     mutationFn: () =>
-      unwrap(api.GET('/api/v1/client/applications/{id}/explanation', { params: { path: { id } } })) as Promise<Explanation>,
+      unwrap(api.GET('/api/v1/client/applications/{id}/explanation', { params: { path: { id } } })),
   });
 }
 
 export function useSigningStatus(id: string, enabled: boolean) {
-  const { api } = useAuth();
+  const { token } = useAuth();
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
   return useQuery({
     queryKey: ['signing-status', id],
-    queryFn: ({ signal }) => unwrap(api.GET('/api/v1/client/applications/{id}/signing', { params: { path: { id } }, signal })),
-    enabled,
+    queryFn: async ({ signal }) => {
+      const requestToken = token;
+      const result = await apiFetch(`/client/applications/${encodeURIComponent(id)}/signing`, signingStatus, { signal }, requestToken);
+      if (tokenRef.current !== requestToken) throw new ApiError(0, 'SESSION_CHANGED', 'Сессия изменилась — обновите данные');
+      return result;
+    },
+    enabled: enabled && id.length > 0 && token !== null,
     refetchInterval: enabled ? 3000 : false,
   });
 }

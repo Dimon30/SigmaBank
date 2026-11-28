@@ -4,7 +4,7 @@
 Коллекцию открывают Bruno (open source, без учётной записи), Postman и Hoppscotch. Переменные
 (токены, id заявки, версия) сохраняются тестовыми скриптами вида
 pm.collectionVariables.set('name', pm.response.json().path) — тот же шаблон понимает
-scripts/check_collection.py, который прогоняет коллекцию по стенду без сторонних инструментов.
+tests/api/check_collection.py, который прогоняет коллекцию по стенду без сторонних инструментов.
 """
 import json
 import pathlib

@@ -176,7 +176,7 @@ flowchart TD
 
 ## 📐 Архитектура
 
-Три прикладных блока в отдельных контейнерах — кабинет клиента, сервер и рабочее место сотрудника банка — плюс БД и симулятор внешних систем.
+В базовом режиме три прикладных блока работают в отдельных контейнерах: кабинет клиента, сервер и рабочее место сотрудника банка; рядом запускаются БД и симулятор внешних систем. В раздельном режиме серверные роли вынесены в отдельные процессы, а документы хранятся в S3-совместимом хранилище.
 
 ```mermaid
 flowchart LR
@@ -201,13 +201,13 @@ flowchart LR
 > [!IMPORTANT]
 > Внешние системы — ЕГРЮЛ/ЕГРИП, ФНС, ГИР БО, БКИ, АБС и подписание — работают как симулятор по официальным форматам. Стенд не обращается к реальным сервисам и после сборки работает без интернета.
 
-Подробно: [docs/architecture.md](docs/architecture.md) — контейнеры, модули сервера, конвейер, надёжность, безопасность, ADR.
+Подробно: [базовая архитектура](docs/architecture.md) и [раздельное развёртывание](docs/scalable-deployment.md). Функциональные проверки раздельного режима и их ограничения описаны [отдельно](docs/scalable-validation.md).
 
 ## 💻 Требования к окружению
 
 | Что | Версия |
 |---|---|
-| Docker Engine (или Docker Desktop) с Docker Compose v2 | Docker 24+, Compose 2.20+ |
+| Docker Engine (или Docker Desktop) с Docker Compose v2 | Docker 24+, Compose 2.20+ для базового режима; для раздельного нужен Compose с поддержкой `!reset` |
 | Свободная память | ≈1 ГБ для базового запуска (замер `docker stats` после `make check`: 980 МиБ на 5 контейнеров — api 500 МиБ, симулятор 400 МиБ); +4 ГБ для профиля `ai` |
 | Диск | ≈2 ГБ для образов стенда и ≈2 ГБ кэша сборки (образы Gradle и Node); для профиля `ai` ещё ≈6 ГБ: образ Ollama (≈3,8 ГБ для amd64, ≈2,8 ГБ для arm64, сжатый) и модель (≈2,5 ГБ) |
 | Сеть | Нужна только при первой сборке (скачивание образов и зависимостей). Работа стенда не требует интернета |
@@ -284,6 +284,8 @@ LLM_BASE_URL=http://host.docker.internal:11434 LLM_MODEL=<модель из olla
 | `SC_LOG_FORMAT` | `logstash` | Формат структурных логов: `logstash`, `ecs`, `gelf` |
 
 </details>
+
+Для раздельного режима `DB_POOL_SIZE` в Compose зафиксирован на 6 соединениях на процесс; изменение `.env` само по себе его не переопределяет. `LLM_BASE_URL` там также задан в Compose. Подробнее — [настройка раздельного режима](docs/scalable-deployment.md).
 
 ## 📦 Компоненты
 
@@ -366,7 +368,11 @@ LLM_BASE_URL=http://host.docker.internal:11434 LLM_MODEL=<модель из olla
 
 | Документ | Содержание |
 |---|---|
-| [docs/architecture.md](docs/architecture.md) | Архитектурная схема, контейнеры, модули, конвейер, безопасность |
+| [docs/architecture.md](docs/architecture.md) | Базовая архитектура, модули, конвейер, безопасность |
+| [docs/target-architecture.md](docs/target-architecture.md), [docs/scalable-deployment.md](docs/scalable-deployment.md), [docs/scalable-validation.md](docs/scalable-validation.md) | Раздельные процессы, запуск и результаты функциональных проверок |
+| [docs/metrics.md](docs/metrics.md), [docs/product-analytics.md](docs/product-analytics.md) | Метрики проекта и продуктовая аналитика |
+| [docs/server-deployment.md](docs/server-deployment.md) | CI/CD и доставка базового стенда на сервер по SSH |
+| [docs/scoring-and-decision.md](docs/scoring-and-decision.md) | Скоринг и правила принятия решений |
 | [docs/process.md](docs/process.md) | Модель кредитного процесса, роли, границы MVP |
 | [docs/state-machine.md](docs/state-machine.md) | Диаграмма состояний заявки и таблица переходов |
 | [docs/data-model.md](docs/data-model.md) | Модель данных |
@@ -382,15 +388,23 @@ LLM_BASE_URL=http://host.docker.internal:11434 LLM_MODEL=<модель из olla
 
 ## 🧪 Тесты
 
+Все тестовые исходники и сценарии собраны в [`tests`](tests/README.md). Подготовка зависимостей, описание среды и границы покрытия — в инструкции этого каталога.
+
 ```bash
-make test-backend    # тесты сервера (JUnit 6 + Testcontainers, нужен Docker)
-make test-frontend   # проверка типов фронтенда
-make collection      # все запросы коллекции docs/api по запущенному стенду
-make e2e             # сквозной тест в браузере: заявка → решение аналитика → подпись и выдача
-make docs-build      # сборка сайта документации: битая ссылка или якорь — ошибка
+make test-up         # локальные тестовые сборки со source maps
+make metrics-up      # история метрик и её интеграционные тесты
+make test            # все наборы, включая API, браузеры и нагрузку
+make test-unit       # Python/Node
+make test-backend    # JVM + JaCoCo трёх модулей + контроль списка тестов
+make test-api        # health, семь сценариев, 47 запросов со сверкой JSON-контрактов
+make e2e             # браузерные сценарии и фактическое V8-покрытие
+make test-load       # k6 локально или на сервере по tests/config.json
+make docs-build      # сборка сайта документации и проверка ссылок
 ```
 
-`make e2e` использует установленный Google Chrome (Playwright, `channel: 'chrome'`) — браузеры Playwright не скачиваются.
+`tests/config.json` задаёт адреса и место выполнения нагрузки: `local` — эта машина, `server` — генератор на настроенном SSH-сервере. При незаданном сервере прогон завершается ошибкой. Параметры нагрузки и пороги тоже в конфигурации; результаты — `.metrics/tests/report.md`, исходные summaries k6 и история метрик. Для отдельного конфига: `make test TEST_CONFIG=/path/to/config.json`.
+
+Для браузеров используется установленный Chrome либо Chromium в `.metrics/browsers`; установка описана в `tests/README.md`.
 
 CI (GitHub Actions) на каждый push: тесты сервера (с Tesseract для теста распознавания сканов), сборка и проверка типов фронтенда, сборка сайта документации, проверка лицензий зависимостей сервера, фронтенда и сайта документации, сборка образов, smoke-проверка стенда, демо-сценарии через API, прогон коллекции запросов и сквозной тест в Chrome раннера.
 
@@ -400,7 +414,3 @@ CI (GitHub Actions) на каждый push: тесты сервера (с Tesser
 <br>
 <sub>Kotlin · Spring Boot · React · PostgreSQL · Docker · хакатон «Альфа-Будущее», 2026</sub>
 </div>
-
-## Раздельное развёртывание
-
-`make up-scalable` запускает API, кредитные и документные воркеры, SSE gateway и помощника отдельно, с общим S3-хранилищем. [Архитектура](docs/target-architecture.md) · [Запуск, масштабирование и проверка](docs/scalable-deployment.md).

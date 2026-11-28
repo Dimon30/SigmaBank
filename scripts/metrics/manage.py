@@ -180,7 +180,7 @@ def benchmark(upload=True, repetitions=3):
                               runner_class=('github-hosted' if os.environ.get('GITHUB_ACTIONS') else 'local') + ':' + platform.system(), k6='1.3.0',
                               runner_identity=os.environ.get('METRICS_RUNNER_CLASS') or
                                 ('github-hosted:'+platform.processor() if os.environ.get('GITHUB_ACTIONS') else platform.node()),
-                              harness=hashlib.sha256((ROOT/'scripts/metrics/load.js').read_bytes()+(MONITORING/'test-compose.yml').read_bytes()+
+                              harness=hashlib.sha256((ROOT/'tests/load/scenario.js').read_bytes()+(MONITORING/'test-compose.yml').read_bytes()+
                                                      (ROOT/'scripts/metrics/repeated.py').read_bytes()).hexdigest()))
             for name in ('k6.json', 'warmup.json', 'browser-results.json'):
                 (OUT / name).unlink(missing_ok=True)
@@ -241,10 +241,10 @@ def benchmark(upload=True, repetitions=3):
             if not chrome and not browser_env.get('PLAYWRIGHT_CHANNEL'):
                 browser_env['PLAYWRIGHT_CHANNEL'] = 'chromium'
                 browser_env['PLAYWRIGHT_BROWSERS_PATH'] = str(OUT / 'browsers')
-                command(['npx', '--no-install', 'playwright', 'install', 'chromium'], cwd=ROOT / 'e2e', env=browser_env)
+                command(['npx', '--no-install', 'playwright', 'install', 'chromium'], cwd=ROOT / 'tests/e2e', env=browser_env)
             browser_status = 'ok'
             try:
-                command(['npx', '--no-install', 'playwright', 'test'], cwd=ROOT / 'e2e', env=browser_env)
+                command(['npx', '--no-install', 'playwright', 'test'], cwd=ROOT / 'tests/e2e', env=browser_env)
             except subprocess.CalledProcessError:
                 browser_status = 'failed'
             browser_file = OUT / 'browser-results.json'
@@ -255,7 +255,7 @@ def benchmark(upload=True, repetitions=3):
                 browser_conditions = {**conditions, 'scenario': 'browser-journey-v1', 'viewport': '1440x900',
                                       'browser': browser.get('browser'), 'repetitions': 5, 'vitals_report_all_changes': True}
                 browser_harness = hashlib.sha256()
-                for file in sorted((ROOT/'e2e').glob('tests/*.ts')) + [ROOT/'e2e/browser-metrics.ts', ROOT/'e2e/metrics-teardown.mjs',ROOT/'e2e/playwright.config.ts']:
+                for file in sorted((ROOT/'tests/e2e').glob('specs/*.ts')) + [ROOT/'tests/e2e/browser-metrics.ts', ROOT/'tests/e2e/metrics-teardown.mjs',ROOT/'tests/e2e/playwright.config.ts']:
                     browser_harness.update(file.read_bytes())
                 browser_conditions['browser_harness'] = browser_harness.hexdigest()
                 b = envelope('browser', browser['measurements'], browser_conditions, browser.get('details'), browser_status, commit)

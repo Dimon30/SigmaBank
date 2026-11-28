@@ -54,7 +54,7 @@ export function FinancingForm({ order, children }: {
         hint='Сколько вы готовы внести в оплату заказа'
         error={ownFundsRub != null && !validAmount && product ? 'Сумма кредита должна быть от ' + formatMoney(product.minAmount) + ' до ' + formatMoney(product.maxAmount) : undefined} />
       <label className='order-field'>Срок кредита
-        <select className='order-choice' value={termMonths} disabled={!product} onChange={(e) => update({ termMonths: Number(e.target.value) })}>
+        <select aria-label='Срок кредита' className='order-choice' value={termMonths} disabled={!product} onChange={(e) => update({ termMonths: Number(e.target.value) })}>
           {(product?.termOptions ?? [termMonths]).map((t) => <option value={t} key={t}>{formatMonths(t)}</option>)}
         </select>
       </label>

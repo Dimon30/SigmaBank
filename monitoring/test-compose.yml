@@ -35,9 +35,9 @@ services:
     image: grafana/k6:1.3.0
     profiles: [load]
     volumes:
-      - ./scripts/metrics:/scripts:ro
+      - ./tests/load:/scripts:ro
       - ./.metrics:/results
     environment:
       API_URL: http://api:8080
     user: '${METRICS_UID:-1000}:${METRICS_GID:-1000}'
-    command: [run, /scripts/load.js]
+    command: [run, /scripts/scenario.js]
