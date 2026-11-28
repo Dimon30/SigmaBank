@@ -4,8 +4,12 @@ const BANK_URL = process.env.BANK_URL ?? 'http://localhost:3001';
 
 test('дашборд показывает сбой и восстанавливается при смене периода с реальными данными сервера', async ({ page }) => {
   test.setTimeout(45_000);
+  const login = await page.request.post(`${BANK_URL}/api/v1/auth/demo-login`, { data: { login: 'head' } });
+  expect(login.ok()).toBeTruthy();
+  const session = await login.json();
   await page.goto(`${BANK_URL}/login`);
-  await page.getByRole('button', { name: /Руководов Олег Павлович/ }).click();
+  await page.evaluate(value => sessionStorage.setItem('sc-bank-session', JSON.stringify(value)), session);
+  await page.reload();
   await expect(page.getByRole('heading', { name: 'Очередь заявок', exact: true })).toBeVisible();
   let unavailable = true;
   await page.route('**/api/v1/bank/dashboard?*', async route => {

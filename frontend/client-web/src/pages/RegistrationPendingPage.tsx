@@ -2,7 +2,7 @@ import { Button } from '@alfalab/core-components-button';
 import { Plate } from '@alfalab/core-components-plate';
 import { Typography } from '@alfalab/core-components-typography';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { ApiError, useAuth, unwrap } from '@smartcredit/shared';
 
 const TRACKING_KEY = 'sc-registration-tracking';
@@ -22,6 +22,8 @@ function readTracking(): Tracking | null {
 
 export function RegistrationPendingPage() {
   const { api } = useAuth();
+  const [searchParams] = useSearchParams();
+  const returnTo = safeReturnPath(searchParams.get('returnTo')) ?? '/login';
   const [tracking] = useState(readTracking);
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,9 +62,19 @@ export function RegistrationPendingPage() {
         {status?.status === 'REJECTED' && <Plate view='negative' title='Нужно исправить данные'>{status.message || 'Сотрудники банка не смогли подтвердить заявку.'}</Plate>}
         {!status && <Plate view='attention' title='Получаем статус заявки'>Номер заявки сохранён только в этой вкладке. Обновляем информацию автоматически.</Plate>}
         {error && <Typography.Text view='secondary-small' color='secondary'>{error}. Повторяем запрос…</Typography.Text>}
-        {status?.status === 'APPROVED' && <Link to='/login'><Button view='accent'>Перейти ко входу</Button></Link>}
+        {status?.status === 'APPROVED' && <Link to={returnTo}><Button view='accent'>Перейти ко входу</Button></Link>}
         {status?.status === 'REJECTED' && <Link to='/register'>Подать заявку повторно</Link>}
       </div>
     </div>
   );
+}
+
+function safeReturnPath(value: string | null): string | null {
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return null;
+  try {
+    const url = new URL(value, window.location.origin);
+    return url.origin === window.location.origin ? `${url.pathname}${url.search}${url.hash}` : null;
+  } catch {
+    return null;
+  }
 }

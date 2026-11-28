@@ -129,7 +129,8 @@ export function RegisterPage({ loginPath = '/login' }: { loginPath?: string }) {
       body.append('passportPage3', passportPage3, passportPage3.name);
       const response = await apiFetch('/auth/register', registrationSubmission, { method: 'POST', body });
       sessionStorage.setItem(REGISTRATION_TRACKING_KEY, JSON.stringify({ id: response.id, accessToken: response.accessToken }));
-      navigate('/registration/pending', { replace: true });
+      const pendingPath = '/registration/pending' + (loginPath === '/login' ? '' : `?returnTo=${encodeURIComponent(loginPath)}`);
+      navigate(pendingPath, { replace: true });
     } catch (err) {
       const details = err instanceof ApiError ? fieldProblems(err.details) : [];
       if (err instanceof ApiError && details.length > 0) {
