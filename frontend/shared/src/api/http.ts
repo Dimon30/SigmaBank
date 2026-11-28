@@ -49,9 +49,11 @@ export async function uploadFile<T>(path: string, file: File, token: string | nu
   const body = new FormData();
   body.append('file', file);
   const response = await fetchResponse(`${API_BASE}${path}`, { method: 'POST', headers: authHeaders(token), body });
-  if (!response.ok) throw await errorOf(response, response.status >= 500
-    ? 'Сервис загрузки временно недоступен — попробуйте ещё раз'
-    : 'Не удалось загрузить файл — проверьте формат и попробуйте ещё раз');
+  if (!response.ok) {
+    const hint = response.status >= 500 ? 'Сервис загрузки временно недоступен — попробуйте ещё раз'
+      : response.status === 415 ? 'Не удалось загрузить файл — проверьте формат и попробуйте ещё раз' : undefined;
+    throw await errorOf(response, hint);
+  }
   return decodeJson(response, decode);
 }
 
@@ -80,9 +82,9 @@ export async function downloadFile(path: string, token: string | null, fallbackN
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export async function fetchBlob(path: string, token: string | null): Promise<Blob> {
+export async function fetchBlob(path: string, token: string | null, serviceError?: string): Promise<Blob> {
   const response = await fetchResponse(`${API_BASE}${path}`, { headers: authHeaders(token) });
-  if (!response.ok) throw await errorOf(response);
+  if (!response.ok) throw await errorOf(response, response.status >= 500 ? serviceError : undefined);
   return response.blob();
 }
 
