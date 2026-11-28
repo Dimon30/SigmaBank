@@ -70,7 +70,7 @@ class DemoSeeder(
             }
         }
         sales.seed(hash)
-        log.info("Демо-данные готовы: {} клиентов, агент по продажам и 2 сотрудника (пароль для всех — {})", personas.size, DEMO_PASSWORD)
+        log.info("Демо-данные готовы: {} клиентов, 2 агента по продажам и 2 сотрудника кредитования", personas.size)
     }
 
     companion object {

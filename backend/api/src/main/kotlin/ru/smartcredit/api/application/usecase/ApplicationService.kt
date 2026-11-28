@@ -21,8 +21,8 @@ class ApplicationService internal constructor(
 ) {
     @Transactional
     fun createDraft(user: CurrentUser, request: CreateDraftRequest): ApplicationView {
-        val id = creation.createDraft(user, request)
-        return queries.view(user, id)
+        val app = creation.createDraft(user, request)
+        return queries.view(user, app.id)
     }
 
     @Transactional

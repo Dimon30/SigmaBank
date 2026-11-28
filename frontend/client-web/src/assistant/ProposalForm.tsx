@@ -13,7 +13,7 @@ export function ProposalForm({ busy, saving, request, clear, close }: {
   const [text, setText] = useState('');
   const [reply, setReply] = useState('');
   const [question, setQuestion] = useState<Clarification | null>(null);
-  const taskLabel = question?.revise ? 'Уточнённая задача' : 'Задача клиента';
+  const taskLabel = question?.revise ? 'Уточнённая задача' : 'Задача бизнеса';
   const answering = !!question && !question.revise;
   const task = answering ? [text.trim(), reply.trim()].join('. ') : text.trim();
   const tooLong = task.length > limit;
@@ -35,7 +35,7 @@ export function ProposalForm({ busy, saving, request, clear, close }: {
     {question && <div role='status'><strong>{question.prompt}</strong></div>}
     {question?.revise && <>
       <details><summary>Исходная задача</summary><p>{question.original}</p></details>
-      <p>Замените спорные значения в тексте. Оставьте точные сумму, срок и цель кредита, которые подтвердил клиент.</p>
+      <p>Замените спорные значения в тексте. Оставьте точные сумму, срок и цель кредита, которые вы хотите указать.</p>
     </>}
     <Textarea label={taskLabel} aria-label={taskLabel}
       value={text} block maxLength={limit} readOnly={answering} disabled={busy}

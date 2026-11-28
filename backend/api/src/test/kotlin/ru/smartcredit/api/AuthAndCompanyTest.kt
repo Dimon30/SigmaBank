@@ -8,13 +8,17 @@ import org.springframework.test.web.servlet.post
 class AuthAndCompanyTest : ApiTest() {
 
     @Test
-    fun `демо-панель показывает шесть клиентов, агента продаж и двух сотрудников`() {
+    fun `демо-панель показывает шесть клиентов, внешнего и внутреннего агентов и двух сотрудников кредитования`() {
         mvc.get("/api/v1/auth/demo-accounts").andExpect {
             status { isOk() }
-            jsonPath("$.length()") { value(9) }
+            jsonPath("$.length()") { value(10) }
             jsonPath("$[0].login") { value("demo-coffee") }
             jsonPath("$[6].role") { value("SALES_AGENT") }
             jsonPath("$[6].login") { value("demo-agent") }
+            jsonPath("$[7].role") { value("SALES_AGENT") }
+            jsonPath("$[7].login") { value("demo-agent-internal") }
+            jsonPath("$[8].role") { value("UNDERWRITER") }
+            jsonPath("$[9].role") { value("HEAD") }
             jsonPath("$[0].scenario") { exists() }
         }
     }

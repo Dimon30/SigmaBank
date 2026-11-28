@@ -27,6 +27,7 @@ x-runtime: &runtime
     ASYNC_PROCESSING: 'true'
     FLYWAY_ENABLED: 'false'
     DB_POOL_SIZE: '6'
+    SALES_REWARD_RUB: ${SALES_REWARD_RUB:-5000}
     DEMO_MODE: ${DEMO_MODE:-true}
     LLM_ENABLED: 'false'
     CONVEYOR_STAGE_DELAY: ${CONVEYOR_STAGE_DELAY:-0s}

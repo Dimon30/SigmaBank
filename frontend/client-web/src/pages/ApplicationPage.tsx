@@ -32,8 +32,7 @@ import { DraftCollateralStep } from '../components/application/DraftCollateralSt
 import { selectableTerms } from '../components/credit/termOptions';
 import { DraftSaveError } from '../components/application/DraftSaveError';
 import { DraftReviewStep } from '../components/application/DraftReviewStep';
-import { ClientSalesGrant } from '../sales/ClientSalesGrant';
-import { useClientGrant } from '../sales/api';
+import { DraftAssistant } from '../assistant/DraftAssistant';
 
 export function ApplicationPage() {
   const { id = '' } = useParams();
@@ -102,7 +101,8 @@ function DraftWizard({ app }: { app: ApplicationView }) {
   const purposes = usePurposes();
   const company = useCompany();
   const submit = useSubmit(app.id);
-  const access = useClientGrant(app.id);
+  const [showAssistant, setShowAssistant] = useState(false);
+  const [applied, setApplied] = useState(false);
   const cancel = useCancel(app.id);
 
   const [step, setStep] = useState(0);
@@ -163,8 +163,17 @@ function DraftWizard({ app }: { app: ApplicationView }) {
       subtitle={draftSubtitle(saveState)}
       actions={<StatusBadge status={app.status} title={app.stage.title} />}
     >
-      <ClientSalesGrant app={app} saveFirst={async () => await flush() ? currentVersion() : null} />
-      <div className='sc-wizard'>
+      {app.canUseAssistant && showAssistant ? <DraftAssistant id={app.id} version={app.version}
+        savePending={async () => await flush() ? currentVersion() : null}
+        onClose={() => setShowAssistant(false)} onApplied={() => { setShowAssistant(false); setApplied(true); }} /> :
+      <div className='sc-stack'>
+        {app.canUseAssistant && <div className='sc-row'>
+          <Button view='secondary' onClick={async () => {
+            if (await flush()) { setApplied(false); setShowAssistant(true); }
+          }}>ИИ-помощник по заявке</Button>
+          {applied && <span role='status'>Изменения сохранены в вашей заявке</span>}
+        </div>}
+        <div className='sc-wizard'>
         <ol className='sc-wizard__steps'>
           {STEPS.map((title, i) => (
             <li key={title}>
@@ -255,7 +264,6 @@ function DraftWizard({ app }: { app: ApplicationView }) {
             step={step}
             saving={saveState === 'saving'}
             submitting={submit.isPending}
-            waitingForAgent={access.data?.grant?.phase === 'EDITING'}
             cancelling={cancel.isPending}
             onPrevious={() => setStep(step - 1)}
             onNext={async () => { if (await flush()) setStep(step + 1); }}
@@ -269,6 +277,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
           />
         </div>
       </div>
+      </div>}
     </Page>
   );
 }
@@ -281,7 +290,6 @@ function StatusView({ app }: { app: ApplicationView }) {
     <Page title={`Заявка ${app.number}`} subtitle={app.product?.name} actions={<StatusBadge status={app.status} title={app.stage.title} />}>
       <div className='sc-stack'>
         <ApplicationStage app={app} />
-        <ClientSalesGrant app={app} />
         <InfoRequestCard app={app} />
         {app.status !== 'INFO_REQUESTED' && app.documents.length > 0 && (
           <Card title='Документы'>
@@ -328,11 +336,10 @@ function StatusView({ app }: { app: ApplicationView }) {
   );
 }
 
-function DraftNavigation({ step, saving, submitting, waitingForAgent, cancelling, onPrevious, onNext, onSubmit, onDelete }: {
+function DraftNavigation({ step, saving, submitting, cancelling, onPrevious, onNext, onSubmit, onDelete }: {
   step: number;
   saving: boolean;
   submitting: boolean;
-  waitingForAgent: boolean;
   cancelling: boolean;
   onPrevious: () => void;
   onNext: () => Promise<void>;
@@ -351,7 +358,7 @@ function DraftNavigation({ step, saving, submitting, waitingForAgent, cancelling
           Далее
         </Button>
       ) : (
-        <Button view='accent' loading={submitting || saving} disabled={waitingForAgent} onClick={onSubmit}>
+        <Button view='accent' loading={submitting || saving} onClick={onSubmit}>
           Отправить заявку
         </Button>
       )}

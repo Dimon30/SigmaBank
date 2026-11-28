@@ -12,6 +12,7 @@ import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.patch
 import org.springframework.transaction.support.TransactionSynchronizationManager
 import ru.smartcredit.api.ApiTest
 import ru.smartcredit.api.application.ActorType
@@ -33,6 +34,8 @@ import ru.smartcredit.api.company.CompanyRepository
 import ru.smartcredit.api.contract.disbursement.LoanDisbursementService
 import ru.smartcredit.api.contract.signing.ContractSigningService
 import ru.smartcredit.api.product.LoanMath
+import ru.smartcredit.api.salesagent.CreatedReferral
+import ru.smartcredit.api.salesagent.Referrals
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -45,6 +48,7 @@ class ContractTransactionTest : ApiTest() {
     @Autowired private lateinit var assessments: CreditDecisionRepository
     @Autowired private lateinit var events: EventRepository
     @Autowired private lateinit var users: UserRepository
+    @Autowired private lateinit var referrals: Referrals
     @Autowired private lateinit var companies: CompanyRepository
     @Autowired private lateinit var jdbc: JdbcClient
     @MockitoSpyBean private lateinit var queue: ApplicationProcessQueue
@@ -63,7 +67,9 @@ class ContractTransactionTest : ApiTest() {
 
     @Test
     fun `сбой очереди откатывает договор статус событие и ключ а повтор не дублирует подпись`() {
-        val app = acceptedApplication()
+        val invitation = referrals.create(account("demo-agent"), UUID.randomUUID())
+        val app = acceptedApplication(invitation)
+        assertThat(rewardCount(app.id)).isZero()
         val user = owner()
         val key = UUID.randomUUID().toString()
         val history = events.listByApplication(app.id)
@@ -76,6 +82,7 @@ class ContractTransactionTest : ApiTest() {
             assertThat(events.listByApplication(app.id)).hasSize(history.size + 1)
             assertThat(taskCount(app.id)).isEqualTo(1)
             assertThat(keyCount(user, key)).isEqualTo(1)
+            assertThat(rewardCount(app.id)).isEqualTo(1)
             throw failure
         }.`when`(queue).enqueueDisbursement(app.id)
 
@@ -85,6 +92,7 @@ class ContractTransactionTest : ApiTest() {
         assertThat(events.listByApplication(app.id)).isEqualTo(history)
         assertThat(taskCount(app.id)).isZero()
         assertThat(keyCount(user, key)).isZero()
+        assertThat(rewardCount(app.id)).isZero()
 
         reset(queue)
         signing.sign(user, app.id, "demo1234", key)
@@ -93,17 +101,29 @@ class ContractTransactionTest : ApiTest() {
         assertThat(applications.findById(app.id)!!.status).isEqualTo(ApplicationStatus.SIGNED)
         assertThat(taskCount(app.id)).isEqualTo(1)
         assertThat(keyCount(user, key)).isEqualTo(1)
+        assertThat(rewardCount(app.id)).isEqualTo(1)
+        val matchesSignedContract = jdbc.sql("""
+            select exists(select 1 from sales_referral_rewards w join sales_referrals r on r.id = w.referral_id
+                join contracts c on c.id = w.contract_id and c.application_id = w.application_id
+                where r.id = :invitation and w.contract_id = :contract and r.application_id = :app
+                  and w.amount_rub = r.reward_rub and w.accrued_at = c.signed_at)
+            """).param("invitation", invitation.id).param("contract", saved.id).param("app", app.id)
+            .query(Boolean::class.java).single()
+        assertThat(matchesSignedContract).isTrue()
         signing.sign(user, app.id, "demo1234", key)
         assertThat(contracts.findByApplication(app.id)).isEqualTo(saved)
         assertThat(events.listByApplication(app.id)).hasSize(history.size + 1)
         assertThat(taskCount(app.id)).isEqualTo(1)
         assertThat(signedHashes).hasSize(2)
+        assertThat(rewardCount(app.id)).isEqualTo(1)
     }
 
     @Test
     fun `ошибка перехода откатывает счета и график а повтор выдачи записывает один результат`() {
         val accepted = acceptedApplication()
+        assertThat(rewardCount(accepted.id)).isZero()
         signing.sign(owner(), accepted.id, "demo1234", UUID.randomUUID().toString())
+        assertThat(rewardCount(accepted.id)).isZero()
         val app = applications.findById(accepted.id)!!
         val signed = contracts.findByApplication(app.id)!!
         val history = events.listByApplication(app.id)
@@ -146,17 +166,32 @@ class ContractTransactionTest : ApiTest() {
         assertThat(externalCalls).isEqualTo(3)
     }
 
-    private fun owner(): CurrentUser = users.findByLogin("demo-coffee")!!.let {
+    private fun owner(): CurrentUser = account("demo-coffee")
+
+    private fun account(login: String): CurrentUser = users.findByLogin(login)!!.let {
         CurrentUser(it.id, it.role, it.companyId, it.fullName)
     }
 
-    private fun acceptedApplication(): Application {
-        val body = mvc.post("/api/v1/client/applications") {
-            header("Authorization", "Bearer ${tokenFor("demo-coffee")}")
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"productCode":"EXPRESS","amount":1000000,"termMonths":24,"purpose":"WORKING_CAPITAL"}"""
-        }.andExpect { status { isCreated() } }.andReturn().response.contentAsString
-        val id = UUID.fromString(apiJson(body).get("id").asString())
+    private fun acceptedApplication(invitation: CreatedReferral? = null): Application {
+        val authorization = "Bearer ${tokenFor("demo-coffee")}"
+        val termsJson = """{"productCode":"EXPRESS","amount":1000000,"termMonths":24,"purpose":"WORKING_CAPITAL"}"""
+        val id = if (invitation == null) {
+            val body = mvc.post("/api/v1/client/applications") {
+                header("Authorization", authorization)
+                contentType = MediaType.APPLICATION_JSON
+                content = termsJson
+            }.andExpect { status { isCreated() } }.andReturn().response.contentAsString
+            UUID.fromString(apiJson(body).get("id").asString())
+        } else {
+            val draft = referrals.accept(owner(), invitation.token).applicationId
+            mvc.patch("/api/v1/client/applications/$draft") {
+                header("Authorization", authorization)
+                header("If-Match", applications.findById(draft)!!.version.toString())
+                contentType = MediaType.APPLICATION_JSON
+                content = termsJson
+            }.andExpect { status { isOk() } }
+            draft
+        }
         jdbc.sql("update applications set status = 'OFFER_ACCEPTED' where id = :id").param("id", id).update()
         val app = applications.findById(id)!!
         val amount = BigDecimal("1000000")
@@ -170,6 +205,9 @@ class ContractTransactionTest : ApiTest() {
     }
 
     private fun taskCount(id: UUID): Long = jdbc.sql("select count(*) from process_tasks where application_id = :id")
+        .param("id", id).query(Long::class.java).single()
+
+    private fun rewardCount(id: UUID): Long = jdbc.sql("select count(*) from sales_referral_rewards where application_id = :id")
         .param("id", id).query(Long::class.java).single()
 
     private fun keyCount(user: CurrentUser, key: String): Long =

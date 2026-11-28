@@ -11,27 +11,27 @@ class AssistantRoutingTest {
     private val local = mockk<LlmClient>()
     private val cloud = mockk<RouterAiClient>()
     private val parser = mockk<TaskReplyParser>()
-    private val text = "2 млн на 24 месяца"
+    private val facts = DraftRequestEvidence.read("2 млн на 24 месяца")
 
     private fun service(provider: AppProperties.LlmProvider) =
         AssistantService(local, parser, AppProperties(llm = AppProperties.Llm(provider = provider)), cloud)
 
     @Test fun `local mode stays local even when the model is unavailable`() {
         every { local.chat(any(), any(), any(), any(), any()) } returns null
-        assertThat(service(AppProperties.LlmProvider.OLLAMA).parseSales(text).source).isEqualTo(AnswerSource.TEMPLATE)
+        assertThat(service(AppProperties.LlmProvider.OLLAMA).parseDraftEvidence(facts).source).isEqualTo(AnswerSource.TEMPLATE)
         verify(exactly = 0) { cloud.chat(any(), any(), any(), any(), any()) }
     }
 
-    @Test fun `remote mode is scoped to sales preparation and consults only the selected provider`() {
+    @Test fun `remote mode is scoped to client draft preparation and consults only the selected provider`() {
         val service = service(AppProperties.LlmProvider.ROUTERAI)
         every { local.chat(any(), any(), any(), any(), any()) } returns null
         every { cloud.chat(any(), any(), any(), any(), any()) } returns null
 
         service.parse("Свободный текст предпринимателя")
         verify(exactly = 0) { cloud.chat(any(), any(), any(), any(), any()) }
-        service.parseSales(text)
+        service.parseDraftEvidence(facts)
 
         verify(exactly = 1) { local.chat(any(), any(), any(), any(), any()) }
-        verify(exactly = 1) { cloud.chat(any(), text, any(), any(), any()) }
+        verify(exactly = 1) { cloud.chat(any(), facts.modelInput(), any(), any(), any()) }
     }
 }

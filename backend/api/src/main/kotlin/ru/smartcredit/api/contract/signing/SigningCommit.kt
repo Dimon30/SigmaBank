@@ -1,5 +1,6 @@
 package ru.smartcredit.api.contract.signing
 
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionTemplate
 import ru.smartcredit.api.application.ActorType
@@ -11,6 +12,7 @@ import ru.smartcredit.api.application.ApplicationTransitions
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.common.Idempotency
 import ru.smartcredit.api.contract.Contract
+import ru.smartcredit.api.contract.ContractSigned
 import ru.smartcredit.api.contract.ContractRepository
 import ru.smartcredit.api.contract.SignatureData
 import java.util.UUID
@@ -39,12 +41,14 @@ internal class SignedContractTransition(private val transitions: ApplicationTran
 @Component
 internal class SigningCommit(private val idempotency: Idempotency, private val applications: ApplicationRepository,
     private val store: SignedContractStore, private val transition: SignedContractTransition,
-    private val queue: ApplicationProcessQueue, private val tx: TransactionTemplate) {
+    private val events: ApplicationEventPublisher, private val queue: ApplicationProcessQueue,
+    private val tx: TransactionTemplate) {
     fun commit(prepared: PreparedSigning, signature: SignatureData, key: String) = tx.executeWithoutResult {
         if (!idempotency.claim(prepared.user.id, key, "sign:${prepared.application.id}")) return@executeWithoutResult
         val record = SignedContractRecord(prepared, applications.findById(prepared.application.id)!!, signature)
         store.save(record)
         transition.apply(record)
+        events.publishEvent(ContractSigned(record.application.id))
         queue.enqueueDisbursement(prepared.application.id)
     }
 }

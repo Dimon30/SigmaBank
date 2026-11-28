@@ -1,63 +1,64 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const clientUrl = process.env.CLIENT_URL ?? 'http://localhost:3000';
+const bankUrl = process.env.BANK_URL ?? 'http://localhost:3001';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
 
-test('клиент предоставляет доступ, агент применяет предложение помощника, клиент проверяет и отправляет заявку', async ({ page: client, browser }) => {
-  await client.goto(`${clientUrl}/login`);
-  await client.getByRole('button', { name: /Профиль-М/ }).click();
-  await client.getByRole('navigation', { name: 'Основная навигация' })
-    .getByRole('link', { name: 'Подобрать кредит', exact: true }).click();
-  await client.getByRole('button', { name: /Купить оборудование или транспорт/ }).click();
-  await field(client, 'Сумма').fill('20000000');
-  await client.getByRole('combobox').click();
-  await client.getByRole('option', { name: '60 месяцев', exact: true }).click();
-  await button(client, 'Подобрать').click();
-  await client.getByRole('article').filter({ has: client.getByRole('heading', { name: 'Инвестиционный кредит', exact: true }) })
-    .getByRole('button', { name: 'Оформить заявку', exact: true }).click();
-  await expect(client.getByRole('heading', { name: /^Заявка КЗ-/ })).toBeVisible();
-  const number = (await client.getByRole('heading', { name: /^Заявка КЗ-/ }).innerText()).replace('Заявка ', '').trim();
-
-  await button(client, 'Подключить агента').click();
-  await client.getByLabel('Агент по продажам', { exact: true }).selectOption('demo-agent');
-  await button(client, 'Предоставить доступ').click();
-  await expect(client.getByText(/Агент готовит черновик/)).toBeVisible();
-
-  const agentContext = await browser.newContext();
+test('приглашение продавца → собственная заявка клиента с ИИ → договор → начисление', async ({ page: agent, browser }) => {
+  test.setTimeout(210_000);
+  const clientContext = await browser.newContext();
+  const bankContext = await browser.newContext();
   try {
-    const agent = await agentContext.newPage();
-    await agent.goto(`${clientUrl}/sales/login`);
+    await agent.goto(clientUrl + '/sales/login');
     await agent.getByRole('button', { name: /Анна Орлова/ }).click();
-    await agent.getByRole('link', { name: `Открыть заявку ${number}`, exact: true }).click();
-    await button(agent, 'ИИ-помощник').click();
-    const saved: string[] = [];
-    agent.on('request', (request) => {
-      if (request.method() === 'PATCH' && new URL(request.url()).pathname.endsWith('/draft')) saved.push(request.url());
-    });
-    const unclear = 'Нужен кредит 20 млн или 21 млн рублей на оборудование на 48 месяцев';
-    await field(agent, 'Задача клиента').fill(unclear);
-    await button(agent, 'Предложить правки').click();
-    await expect(field(agent, 'Ответ на уточнение')).toBeVisible();
-    await expect(button(agent, 'Применить в черновик')).toHaveCount(0);
-    await field(agent, 'Ответ на уточнение').fill('21 млн рублей');
-    await button(agent, 'Исправить исходный текст').click();
-    await expect(field(agent, 'Уточнённая задача')).toHaveValue(unclear + '. 21 млн рублей');
-    await field(agent, 'Уточнённая задача').fill('Нужно 21 млн рублей на оборудование на 48 месяцев');
-    await button(agent, 'Проверить уточнение').click();
-    await expect(button(agent, 'Применить в черновик')).toBeEnabled();
-    expect(saved).toHaveLength(0);
-    await button(agent, 'Применить в черновик').click();
-    await expect(field(agent, 'Срок, мес.')).toHaveValue('48');
-    expect(saved).toHaveLength(1);
-    await button(agent, 'Передать клиенту на проверку').click();
-    await expect(button(agent, 'Передать клиенту на проверку')).toHaveCount(0);
+    const created = agent.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/sales/referrals'));
+    await button(agent, 'Создать приглашение').click();
+    const { id } = await (await created).json() as { id: string };
+    const item = agent.getByRole('listitem').filter({ hasText: id.slice(0, 8).toUpperCase() });
+    await expect(item).toContainText('Приглашение создано');
+    const reward = await item.getByText(/при подписании договора/).innerText();
+    const shareCard = agent.locator('section.sc-card').filter({ has: agent.getByRole('heading', { name: 'Пригласить клиента' }) });
+    await expect(shareCard).toContainText('Вознаграждение — ' + reward);
+    const invitation = await field(agent, 'Ссылка для клиента').inputValue();
+    const nextCreated = agent.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/sales/referrals'));
+    await button(agent, 'Создать ещё одно приглашение').click();
+    const other = await (await nextCreated).json() as { id: string };
+    expect(other.id).not.toBe(id);
+    const secondItem = agent.getByRole('listitem').filter({ hasText: other.id.slice(0, 8).toUpperCase() });
+    await expect(secondItem).toContainText('Приглашение создано');
 
-    await client.bringToFront();
-    const review = client.locator('section.sc-card').filter({ hasText: 'Черновик подготовлен. Проверьте условия' });
-    await expect(review).toBeVisible();
-    await expect(review).toContainText(/21\s?000\s?000/);
-    await expect(review).toContainText('48 месяцев');
+    const client = await clientContext.newPage();
+    await client.goto(invitation);
+    await client.getByRole('button', { name: /Профиль-М/ }).click();
+    await expect(client.getByRole('heading', { name: /Вас приглашает Анна Орлова/ })).toBeVisible();
+    await button(client, 'Начать заявку по приглашению').click();
+    const heading = client.getByRole('heading', { name: /^Заявка КЗ-/ });
+    await expect(heading).toBeVisible();
+    const number = (await heading.innerText()).replace('Заявка ', '').trim();
+    const draftUrl = client.url();
+    await client.goto(invitation);
+    await client.getByRole('link', { name: 'Открыть мою заявку' }).click();
+    await expect(client).toHaveURL(draftUrl);
+
+    const terms = client.locator('section.sc-card').filter({ has: client.getByRole('heading', { name: 'Условия кредита', exact: true }) });
+    await terms.getByRole('combobox').nth(0).click();
+    await client.getByRole('option', { name: /Инвестиционный кредит/ }).click();
+    await terms.getByRole('combobox').nth(1).click();
+    await client.getByRole('option', { name: 'Купить оборудование или транспорт', exact: true }).click();
+    await button(client, 'ИИ-помощник по заявке').click();
+    let writes = 0;
+    const draftEndpoint = '/api/v1/client' + new URL(draftUrl).pathname;
+    client.on('request', (r) => { if (r.method() === 'PATCH' && new URL(r.url()).pathname === draftEndpoint) writes++; });
+    await field(client, 'Задача бизнеса').fill('Нужен кредит 20 млн рублей на станок на 60 месяцев');
+    await button(client, 'Предложить правки').click();
+    await expect(button(client, 'Применить в черновик')).toBeEnabled();
+    expect(writes).toBe(0);
+    await button(client, 'Применить в черновик').click();
+    await expect(client.getByText('Изменения сохранены в вашей заявке')).toBeVisible();
+    expect(writes).toBe(1);
+    await expect(field(client, 'Сумма')).toHaveValue(/20\D?000\D?000/);
+
     await button(client, 'Далее').click();
     await field(client, 'Выручка за год').fill('86400000');
     await field(client, 'Чистая прибыль за год').fill('7400000');
@@ -69,16 +70,36 @@ test('клиент предоставляет доступ, агент прим�
     await button(client, 'Далее').click();
     await client.getByText(/Согласен на получение банком моей кредитной истории/).click();
     await client.getByText('Подтверждаю, что сведения в заявке достоверны').click();
-    const submitted = client.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith('/submit'));
     await button(client, 'Отправить заявку').click();
-    expect((await submitted).ok()).toBe(true);
-    await expect(review).toHaveCount(0);
-    await button(client, 'Отозвать доступ').click();
-    await expect(button(client, 'Отозвать доступ')).toHaveCount(0);
+    await expect(client.getByRole('heading', { name: 'Специалист банка рассматривает заявку', exact: true }))
+      .toBeVisible({ timeout: 60_000 });
+
+    const attribution = 'Заявка начата по приглашению агента';
+    await expect(client.getByText(attribution, { exact: true })).toHaveCount(1);
+
+    const bank = await bankContext.newPage();
+    await bank.goto(bankUrl + '/login');
+    await bank.getByRole('button', { name: /Аналитикова Мария Викторовна/ }).click();
+    await bank.getByRole('row', { name: new RegExp(number) }).click();
+    await expect(bank.getByText(attribution, { exact: true })).toHaveCount(1);
+    await button(bank, 'Взять в работу').click();
+    await button(bank, 'Принять решение').click();
+    await button(client, 'Принять предложение').click();
+    await button(agent, 'Обновить').click();
+    await expect(item).toContainText('Условия одобрены');
+    await expect(item).toContainText(reward);
+    await client.getByLabel('Пароль от кабинета').fill('demo1234');
+    await button(client, 'Подписать договор').click();
+    await expect(client.getByRole('heading', { name: 'Деньги зачислены на расчётный счёт', exact: true }))
+      .toBeVisible({ timeout: 60_000 });
+
     await agent.bringToFront();
     await button(agent, 'Обновить').click();
-    await expect(agent.getByText(/Доступ к этой заявке закрыт/)).toBeVisible();
+    await expect(item).toContainText('Кредит выдан');
+    await expect(item).toContainText('Начислено ' + reward.replace(' при подписании договора', '').trim());
+    await expect(secondItem).toContainText('Приглашение создано');
+    await expect(agent.getByText(number, { exact: false })).toHaveCount(0);
   } finally {
-    await agentContext.close();
+    await Promise.all([clientContext.close(), bankContext.close()]);
   }
 });

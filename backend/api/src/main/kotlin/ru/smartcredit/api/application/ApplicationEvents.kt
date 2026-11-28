@@ -2,6 +2,7 @@ package ru.smartcredit.api.application
 
 /** Типы событий жизненного цикла заявки. */
 object EventTypes {
+    const val REFERRAL_ACCEPTED = "REFERRAL_ACCEPTED"
     const val SALES_AGENT_GRANTED = "SALES_AGENT_GRANTED"
     const val SALES_AGENT_REVOKED = "SALES_AGENT_REVOKED"
     const val SALES_DRAFT_UPDATED = "SALES_DRAFT_UPDATED"
@@ -9,6 +10,7 @@ object EventTypes {
     const val SALES_DRAFT_RETURNED = "SALES_DRAFT_RETURNED"
 
     val salesTitles = mapOf(
+        REFERRAL_ACCEPTED to "Заявка начата по приглашению агента",
         SALES_AGENT_GRANTED to "Клиент предоставил агенту доступ к заявке",
         SALES_AGENT_REVOKED to "Клиент отозвал доступ агента",
         SALES_DRAFT_UPDATED to "Агент обновил условия черновика",

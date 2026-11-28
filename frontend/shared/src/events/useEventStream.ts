@@ -42,9 +42,6 @@ export function useEventStream(token: string | null, onEvent?: (e: StreamEvent) 
         if (message.event !== 'application-event') return;
         const event = JSON.parse(message.data) as StreamEvent;
         void queryClient.invalidateQueries({ queryKey: ['application', event.applicationId] });
-        if (event.type.startsWith('SALES_')) {
-          void queryClient.invalidateQueries({ queryKey: ['sales-grant', event.applicationId] });
-        }
         void queryClient.invalidateQueries({ queryKey: ['applications'] });
         void queryClient.invalidateQueries({ queryKey: ['feed'] });
         void queryClient.invalidateQueries({ queryKey: ['bank'] });

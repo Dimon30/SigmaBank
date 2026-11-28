@@ -13,8 +13,6 @@ security:
 tags:
 - name: bank-applications
   description: "Рабочее место: очередь заявок, досье клиента, решения специалиста"
-- name: sales-assistant
-  description: Помощь агенту продаж в выбранной заявке
 - name: assistant
   description: "ИИ-помощник с шаблонными ответами, если модель недоступна"
 - name: events
@@ -36,6 +34,8 @@ tags:
   description: "Заявки клиента: черновик, автосохранение, отправка, статус"
 - name: auth
   description: Вход и профиль пользователя
+- name: client-draft-assistant
+  description: Помощь клиенту в подготовке своего черновика
 paths:
   /api/v1/telemetry/vitals:
     post:
@@ -51,58 +51,38 @@ paths:
       responses:
         "204":
           description: No Content
-  /api/v1/sales/applications/{id}/handoff:
-    post:
+  /api/v1/sales/referrals:
+    get:
       tags:
-      - sales-agents
-      summary: Передать подготовленную версию клиенту
-      operationId: handoffSalesDraft
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/HandoffRequest"
-        required: true
+      - sales-referrals
+      summary: Этапы привлечения и вознаграждения агента
+      operationId: listSalesReferrals
       responses:
         "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/SalesCard"
-  /api/v1/sales/applications/{id}/assistant/proposal:
+                $ref: "#/components/schemas/ReferralPortfolio"
     post:
       tags:
-      - sales-assistant
-      summary: Подготовить изменения для проверки агентом
-      operationId: propose
+      - sales-referrals
+      summary: Создать персональное приглашение
+      operationId: createSalesReferral
       parameters:
-      - name: id
-        in: path
+      - name: Idempotency-Key
+        in: header
         required: true
         schema:
           type: string
           format: uuid
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ParseRequest"
-        required: true
       responses:
         "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/SalesAssistantProposal"
+                $ref: "#/components/schemas/CreatedReferral"
   /api/v1/products/{code}/calculation:
     post:
       tags:
@@ -148,6 +128,44 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/RecommendationResponse"
+  /api/v1/client/referrals/preview:
+    post:
+      tags:
+      - client-referrals
+      summary: Проверить приглашение перед подтверждением
+      operationId: previewSalesReferral
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReferralTokenRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ReferralPreview"
+  /api/v1/client/referrals/accept:
+    post:
+      tags:
+      - client-referrals
+      summary: Принять приглашение и открыть свой черновик
+      operationId: acceptSalesReferral
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReferralTokenRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AcceptedReferral"
   /api/v1/client/feed/{key}/read:
     post:
       tags:
@@ -298,96 +316,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApplicationView"
-  /api/v1/client/applications/{id}/sales-agent:
-    get:
-      tags:
-      - sales-grants
-      summary: Проверить доступ агента продаж к заявке
-      operationId: getSalesGrant
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ClientSalesAccess"
-    post:
-      tags:
-      - sales-grants
-      summary: Предоставить доступ к черновику по логину агента
-      operationId: grantSalesAccess
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/GrantAgentRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ClientSalesAccess"
-    delete:
-      tags:
-      - sales-grants
-      summary: Отозвать доступ к заявке
-      operationId: revokeSalesAccess
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ClientSalesAccess"
-  /api/v1/client/applications/{id}/sales-agent/return:
-    post:
-      tags:
-      - sales-grants
-      summary: Вернуть проверяемый черновик агенту с комментарием
-      operationId: returnSalesDraft
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ReturnDraftRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ClientSalesAccess"
   /api/v1/client/applications/{id}/offer/decline:
     post:
       tags:
@@ -538,6 +466,32 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApplicationView"
+  /api/v1/client/applications/{id}/assistant/proposal:
+    post:
+      tags:
+      - client-draft-assistant
+      summary: Предложить клиенту изменения в его черновике
+      operationId: propose
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ParseRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ClientAssistantProposal"
   /api/v1/client/analytics/events:
     post:
       tags:
@@ -709,32 +663,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/TokenResponse"
-  /api/v1/sales/applications/{id}/draft:
-    patch:
-      tags:
-      - sales-agents
-      summary: "Изменить сумму, срок или описание цели в черновике"
-      operationId: updateSalesDraft
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SalesDraftPatch"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/SalesCard"
   /api/v1/client/applications/{id}:
     get:
       tags:
@@ -799,41 +727,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/SystemInfo"
-  /api/v1/sales/portfolio:
-    get:
-      tags:
-      - sales-agents
-      summary: Просмотреть доступные заявки
-      operationId: salesPortfolio
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/SalesCard"
-  /api/v1/sales/applications/{id}/assistant/status:
-    get:
-      tags:
-      - sales-assistant
-      summary: Показать этап заявки и следующее действие
-      operationId: status
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/SalesAssistantStatus"
   /api/v1/products:
     get:
       tags:
@@ -915,22 +808,6 @@ paths:
             text/event-stream:
               schema:
                 $ref: "#/components/schemas/SseEmitter"
-  /api/v1/client/sales-agents:
-    get:
-      tags:
-      - sales-agent-directory
-      summary: "Агенты по продажам, которым клиент может поручить подготовку заявк\
-        и"
-      operationId: salesAgentDirectory
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/SalesAgentDirectoryEntry"
   /api/v1/client/feed:
     get:
       tags:
@@ -1333,115 +1210,19 @@ components:
         value:
           type: number
           format: double
-    HandoffRequest:
-      type: object
-      properties:
-        version:
-          type: integer
-          format: int64
-    SalesCard:
+    CreatedReferral:
       type: object
       properties:
         id:
           type: string
           format: uuid
-        number:
+        token:
           type: string
-        companyName:
-          type: string
-        status:
-          type: string
-          enum:
-          - DRAFT
-          - SUBMITTED
-          - CHECKING
-          - ENRICHMENT
-          - SCORING
-          - MANUAL_REVIEW
-          - INFO_REQUESTED
-          - APPROVED
-          - COUNTER_OFFER
-          - REJECTED
-          - OFFER_ACCEPTED
-          - SIGNED
-          - ISSUED
-          - DECLINED
-          - CANCELLED
-        statusTitle:
-          type: string
-        phase:
-          type: string
-          enum:
-          - EDITING
-          - REVIEW
-        version:
-          type: integer
-          format: int64
-        amount:
-          type:
-          - number
-          - "null"
-        termMonths:
-          type:
-          - integer
-          - "null"
-          format: int32
-        purposeDescription:
-          type:
-          - string
-          - "null"
-        comment:
-          type:
-          - string
-          - "null"
         expiresAt:
           type: string
           format: date-time
-        nextStep:
-          type: string
-        canEdit:
-          type: boolean
-    ParseRequest:
-      type: object
-      properties:
-        text:
-          type: string
-    SalesAssistantChange:
-      type: object
-      properties:
-        field:
-          type: string
-          enum:
-          - amount
-          - termMonths
-          - purposeDescription
-        before:
-          type:
-          - string
-          - "null"
-        after:
-          type: string
-        source:
-          type: string
-    SalesAssistantProposal:
-      type: object
-      properties:
-        version:
-          type: integer
-          format: int64
-        changes:
-          type: array
-          items:
-            $ref: "#/components/schemas/SalesAssistantChange"
-        question:
-          type:
-          - string
-          - "null"
-        source:
-          type: string
-          enum:
-          - AI
-          - TEMPLATE
+        rewardRub:
+          type: number
     CalculationRequest:
       type: object
       properties:
@@ -1644,6 +1425,35 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Recommendation"
+    ReferralTokenRequest:
+      type: object
+      properties:
+        token:
+          type: string
+    ReferralPreview:
+      type: object
+      properties:
+        agentName:
+          type: string
+        program:
+          type: string
+          enum:
+          - EXTERNAL
+          - INTERNAL
+        expiresAt:
+          type: string
+          format: date-time
+        applicationId:
+          type:
+          - string
+          - "null"
+          format: uuid
+    AcceptedReferral:
+      type: object
+      properties:
+        applicationId:
+          type: string
+          format: uuid
     ActivityView:
       type: object
       properties:
@@ -1791,6 +1601,11 @@ components:
           type:
           - string
           - "null"
+    ParseRequest:
+      type: object
+      properties:
+        text:
+          type: string
     ParsedTask:
       type: object
       properties:
@@ -1949,6 +1764,8 @@ components:
           - string
           - "null"
           format: date-time
+        canUseAssistant:
+          type: boolean
     ApplicationReview:
       type: object
       properties:
@@ -2365,53 +2182,47 @@ components:
       properties:
         password:
           type: string
-    GrantAgentRequest:
-      type: object
-      properties:
-        login:
-          type: string
-    ClientGrant:
-      type: object
-      properties:
-        agentName:
-          type: string
-        agentLogin:
-          type: string
-        phase:
-          type: string
-          enum:
-          - EDITING
-          - REVIEW
-        comment:
-          type:
-          - string
-          - "null"
-        expiresAt:
-          type: string
-          format: date-time
-    ClientSalesAccess:
-      type: object
-      properties:
-        grant:
-          oneOf:
-          - $ref: "#/components/schemas/ClientGrant"
-          - type: "null"
-        version:
-          type: integer
-          format: int64
-    ReturnDraftRequest:
-      type: object
-      properties:
-        version:
-          type: integer
-          format: int64
-        comment:
-          type: string
     InfoResponseRequest:
       type: object
       properties:
         answer:
           type: string
+    ClientAssistantChange:
+      type: object
+      properties:
+        field:
+          type: string
+          enum:
+          - amount
+          - termMonths
+          - purposeDescription
+        before:
+          type:
+          - string
+          - "null"
+        after:
+          type: string
+        source:
+          type: string
+    ClientAssistantProposal:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int64
+        changes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClientAssistantChange"
+        question:
+          type:
+          - string
+          - "null"
+        source:
+          type: string
+          enum:
+          - AI
+          - TEMPLATE
     ProductEventRequest:
       type: object
       properties:
@@ -3145,25 +2956,6 @@ components:
           minLength: 1
       required:
       - login
-    SalesDraftPatch:
-      type: object
-      properties:
-        version:
-          type: integer
-          format: int64
-        amount:
-          type:
-          - number
-          - "null"
-        termMonths:
-          type:
-          - integer
-          - "null"
-          format: int32
-        purposeDescription:
-          type:
-          - string
-          - "null"
     UpdateDraftRequest:
       type: object
       properties:
@@ -3218,16 +3010,55 @@ components:
         serverTime:
           type: string
           format: date-time
-    SalesAssistantStatus:
+    ReferralItem:
       type: object
       properties:
-        version:
-          type: integer
-          format: int64
-        status:
+        id:
           type: string
-        nextStep:
+          format: uuid
+        createdAt:
           type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        stage:
+          type: string
+          enum:
+          - INVITED
+          - EXPIRED
+          - DRAFT
+          - IN_PROGRESS
+          - ACTION_REQUIRED
+          - APPROVED
+          - SIGNED
+          - ISSUED
+          - CLOSED
+        program:
+          type: string
+          enum:
+          - EXTERNAL
+          - INTERNAL
+        rewardRub:
+          type: number
+        rewardStatus:
+          type: string
+          enum:
+          - PENDING
+          - ACCRUED
+          - CANCELLED
+    ReferralPortfolio:
+      type: object
+      properties:
+        program:
+          type: string
+          enum:
+          - EXTERNAL
+          - INTERNAL
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReferralItem"
     CreditInputOptions:
       type: object
       properties:
@@ -3252,13 +3083,6 @@ components:
         timeout:
           type: integer
           format: int64
-    SalesAgentDirectoryEntry:
-      type: object
-      properties:
-        login:
-          type: string
-        name:
-          type: string
     FeedCard:
       type: object
       properties:

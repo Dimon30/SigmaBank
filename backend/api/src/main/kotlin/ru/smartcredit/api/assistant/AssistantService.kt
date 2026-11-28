@@ -15,10 +15,11 @@ class AssistantService(
     /** Свободный текст клиента обрабатывается локально. */
     fun parse(text: String): ParsedTask = parseWith(text, llm::chat)
 
-    /** Вызывается только после отбора чисел, единиц и категории из задачи агента. */
-    internal fun parseSales(evidence: String): ParsedTask {
-        if (props.llm.provider == AppProperties.LlmProvider.OLLAMA) return parse(evidence)
-        return parseWith(evidence, routerAi::chat)
+    /** Вызывается только после отбора чисел, единиц и категории из задачи клиента. */
+    internal fun parseDraftEvidence(evidence: DraftRequestEvidence): ParsedTask {
+        val text = evidence.modelInput()
+        if (props.llm.provider == AppProperties.LlmProvider.OLLAMA) return parse(text)
+        return parseWith(text, routerAi::chat)
     }
 
     private fun parseWith(

@@ -10,7 +10,9 @@ import { CreditPage } from './pages/CreditPage';
 import { HomePage } from './pages/HomePage';
 import { RegisterPage } from './pages/RegisterPage';
 
-const SalesWorkspace = lazy(() => import('./sales/SalesWorkspace').then((module) => ({ default: module.SalesWorkspace })));
+const SalesWorkspace = lazy(() => import('./referrals/SalesWorkspace').then((module) => ({ default: module.SalesWorkspace })));
+
+const InvitationPage = lazy(() => import('./referrals/InvitationPage').then((module) => ({ default: module.InvitationPage })));
 
 function Shell() {
   const { token } = useAuth();
@@ -41,6 +43,7 @@ const PAGE_TITLES: Record<string, string> = {
 };
 
 function pageTitle(pathname: string): string {
+  if (pathname.startsWith('/referral/')) return 'Приглашение на кредит';
   if (pathname.startsWith('/sales')) return 'Кабинет агента по продажам';
   if (pathname.startsWith('/applications/')) return 'Заявка';
   return PAGE_TITLES[pathname] ?? 'Кредитный кабинет';
@@ -78,11 +81,12 @@ export function App() {
       />
       <Route path='/sales/login' element={<LoginScreen
         title='Вход для агента по продажам' product='Кабинет агента' roles={['SALES_AGENT']}
-        subtitle='Откройте портфель клиентов и подготовьте заявки, к которым вам выдали доступ.'
+        subtitle='Приглашайте действующих клиентов оформить кредит и следите за начислением вознаграждения.'
         demoTitle='Демонстрационный вход' register={<Link to='/login'>Вход для клиента</Link>}
       />} />
       <Route path='/sales' element={salesPage} />
-      <Route path='/sales/:id' element={salesPage} />
+      <Route path='/sales/:id' element={<Navigate to='/sales' replace />} />
+      <Route path='/referral/:token' element={<Suspense fallback={<Loading />}><InvitationPage /></Suspense>} />
       <Route path='/register' element={user?.role === 'SALES_AGENT' ? <Navigate to='/sales' replace /> : <RegisterPage />} />
       <Route
         element={

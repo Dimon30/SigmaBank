@@ -7,7 +7,7 @@ import java.math.BigDecimal
 internal data class QuotedValue<T>(val value: T, val quote: String)
 
 /** Для каждого предлагаемого поля нужна однозначная цитата из текущего запроса. */
-internal data class SalesRequestEvidence(
+internal data class DraftRequestEvidence(
     val amount: QuotedValue<BigDecimal>?,
     val term: QuotedValue<Int>?,
     val purpose: QuotedValue<Purpose>?,
@@ -47,7 +47,7 @@ internal data class SalesRequestEvidence(
         )
         private val maxAmount = CreditInputPolicy.MAX_AMOUNT.toBigDecimal()
 
-        fun read(text: String): SalesRequestEvidence {
+        fun read(text: String): DraftRequestEvidence {
             val money = scales.findAll(text).toList()
             val times = durations.findAll(text).toList()
             val amount = loanAmount(text, money)
@@ -63,7 +63,7 @@ internal data class SalesRequestEvidence(
                     "Укажите одним сообщением точную сумму кредита в рублях и срок."
                 else -> null
             }
-            return SalesRequestEvidence(amount, term,
+            return DraftRequestEvidence(amount, term,
                 purposes.singleOrNull()?.let { (purpose, quote) -> QuotedValue(purpose, quote) }, question)
         }
 

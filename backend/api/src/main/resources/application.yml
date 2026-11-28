@@ -62,6 +62,8 @@ app:
     role: ${RUNTIME_ROLE:all}
     asynchronous: ${ASYNC_PROCESSING:false}
   version: ${APP_VERSION:0.1.0}
+  sales:
+    reward-rub: ${SALES_REWARD_RUB:5000}
   demo-mode: ${DEMO_MODE:true}
   jwt:
     secret: ${JWT_SECRET:change-me-local-demo-secret-at-least-32-bytes}

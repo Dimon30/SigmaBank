@@ -17,9 +17,10 @@ import ru.smartcredit.api.config.AppProperties
 import ru.smartcredit.api.runtime.RuntimeRole
 import ru.smartcredit.api.observability.RuntimeMetrics
 import ru.smartcredit.api.product.Purpose
-import ru.smartcredit.api.salesagent.SalesCard
-import ru.smartcredit.api.salesagent.SalesPhase
-import ru.smartcredit.api.salesagent.SalesPortfolio
+import ru.smartcredit.api.application.Application
+import ru.smartcredit.api.application.ApplicationAccess
+import ru.smartcredit.api.application.ApplicationRepository
+import ru.smartcredit.api.common.ApiException
 import tools.jackson.databind.json.JsonMapper
 import java.math.BigDecimal
 import java.net.InetSocketAddress
@@ -29,46 +30,57 @@ import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-class SalesAssistantTest {
+class ClientAssistantTest {
     private val id = UUID.randomUUID()
-    private val user = CurrentUser(UUID.randomUUID(), Role.SALES_AGENT, null, "Агент")
-    private val portfolio = mockk<SalesPortfolio>()
+    private val companyId = UUID.randomUUID()
+    private val user = CurrentUser(UUID.randomUUID(), Role.CLIENT, companyId, "Клиент")
+    private val applications = mockk<ApplicationRepository>()
+    private val access = ApplicationAccess(applications)
     private val parser = mockk<AssistantService>()
-    private val service = SalesAssistantService(portfolio, parser)
-    private val draft = SalesCard(id, "TEST", "Компания клиента", ApplicationStatus.DRAFT, "Черновик",
-        SalesPhase.EDITING, 7, null, null, null, "Личный комментарий", OffsetDateTime.now().plusDays(1), "Подготовьте условия")
+    private val service = ClientAssistantService(access, parser)
+    private val now = OffsetDateTime.now()
+    private val draft = Application(id = id, number = "TEST", companyId = companyId, applicantId = user.id,
+        productId = null, status = ApplicationStatus.DRAFT, amount = null, termMonths = null, purpose = null,
+        purposeDescription = null, form = "{}", bkiConsentAt = null, submittedAt = null, decidedAt = null,
+        assigneeId = null, version = 7, createdAt = now, updatedAt = now)
     private val task = "Нужно 20 млн рублей на станок на пять лет"
     private val safeText = "20 млн; пять лет; Купить оборудование или транспорт"
 
     @Test
     fun `предложение содержит три цитаты и только проверенные значения`() {
-        every { portfolio.card(user, id) } returns draft
-        every { parser.parseSales(safeText) } returns ParsedTask(Purpose.EQUIPMENT, Purpose.EQUIPMENT.title,
-            BigDecimal("20000000"), 60, AnswerSource.AI)
-        val response = service.proposal(user, id, "$task. Контакт Иван Иванов, ivan@example.com, +7 (912) 345-67-89")
+        every { applications.findById(id) } returns draft
+        val local = mockk<LlmClient>()
+        val cloud = mockk<RouterAiClient>()
+        val options = AppProperties(llm = AppProperties.Llm(provider = AppProperties.LlmProvider.ROUTERAI))
+        val model = AssistantService(local, TaskReplyParser(Jsonb(JsonMapper.builder().build())), options, cloud)
+        every { cloud.chat(any(), safeText, any(), any(), options.llm.parseTimeout) } returns
+            """{"purpose":"EQUIPMENT","amount":20000000,"termMonths":60}"""
+        val response = ClientAssistantService(access, model).proposal(user, id,
+            "$task. Контакт Иван Иванов, ivan@example.com, +7 (912) 345-67-89")
         assertThat(response.version).isEqualTo(7L)
         assertThat(response.source).isEqualTo(AnswerSource.AI)
         assertThat(response.question).isNull()
         assertThat(response.changes).containsExactly(
-            SalesAssistantChange(SalesAssistantField.amount, null, "20000000", "20 млн"),
-            SalesAssistantChange(SalesAssistantField.termMonths, null, "60", "пять лет"),
-            SalesAssistantChange(SalesAssistantField.purposeDescription, null, "На станок", "на станок"),
+            ClientAssistantChange(ClientAssistantField.amount, null, "20000000", "20 млн"),
+            ClientAssistantChange(ClientAssistantField.termMonths, null, "60", "пять лет"),
+            ClientAssistantChange(ClientAssistantField.purposeDescription, null, "На станок", "на станок"),
         )
-        verify(exactly = 1) { parser.parseSales(safeText) }
+        verify(exactly = 1) { cloud.chat(any(), safeText, any(), any(), any()) }
+        verify(exactly = 0) { local.chat(any(), any(), any(), any(), any()) }
     }
 
     @Test
     fun `выдуманное значение модели заменяется подтверждёнными фактами`() {
-        every { portfolio.card(user, id) } returns draft.copy(amount = BigDecimal("15000000.00"))
-        every { parser.parseSales(any()) } returns ParsedTask(Purpose.CONTRACT, null, BigDecimal.ONE, 12, AnswerSource.AI)
+        every { applications.findById(id) } returns draft.copy(amount = BigDecimal("15000000.00"))
+        every { parser.parseDraftEvidence(any()) } returns ParsedTask(Purpose.CONTRACT, null, BigDecimal.ONE, 12, AnswerSource.AI)
         val response = service.proposal(user, id, task)
         assertThat(response.source).isEqualTo(AnswerSource.TEMPLATE)
-        assertThat(response.changes.first()).isEqualTo(SalesAssistantChange(SalesAssistantField.amount, "15000000", "20000000", "20 млн"))
+        assertThat(response.changes.first()).isEqualTo(ClientAssistantChange(ClientAssistantField.amount, "15000000", "20000000", "20 млн"))
     }
 
     @Test
     fun `неоднозначные и неполные запросы возвращают один вопрос без правок`() {
-        every { portfolio.card(user, id) } returns draft
+        every { applications.findById(id) } returns draft
         val asks = listOf("Станок стоит 22 млн, своих 2 млн, срок пять лет", "Нужно 10 млн или 20 млн на пять лет",
             "Нужно 18–20 млн на 3 года", "Нужно 20 млн на 2 года или 3 года", "Нужно 20 млн на станок",
             "Нужно 20 млн долларов на пять лет", "Нужно 20 млн на 999 месяцев", "Нужно -5 млн на пять лет",
@@ -84,13 +96,13 @@ class SalesAssistantTest {
             assertThat(response.question).describedAs(ask).isNotBlank()
             assertThat(response.changes).isEmpty()
         }
-        verify(exactly = 0) { parser.parseSales(any()) }
+        verify(exactly = 0) { parser.parseDraftEvidence(any()) }
     }
 
     @Test
     fun `конкретная замена неоднозначного текста даёт предложение без повторного вопроса`() {
-        every { portfolio.card(user, id) } returns draft
-        every { parser.parseSales(any()) } answers { TaskParser.parse(firstArg()) }
+        every { applications.findById(id) } returns draft
+        every { parser.parseDraftEvidence(any()) } answers { TaskParser.parse(firstArg<DraftRequestEvidence>().modelInput()) }
         assertThat(service.proposal(user, id, "2 или 4 млн для станка, срок 24 месяца").question).isNotNull()
         val corrected = service.proposal(user, id, "Сумма кредита 4 млн для станка, срок 24 месяца")
         assertThat(corrected.question).isNull()
@@ -101,22 +113,22 @@ class SalesAssistantTest {
 
     @Test
     fun `выбирает явно названные сумму и срок кредита среди цены станка и срока поставки`() {
-        every { portfolio.card(user, id) } returns draft
-        every { parser.parseSales(any()) } answers { TaskParser.parse(firstArg()) }
+        every { applications.findById(id) } returns draft
+        every { parser.parseDraftEvidence(any()) } answers { TaskParser.parse(firstArg<DraftRequestEvidence>().modelInput()) }
         val text = "Цена станка 22 млн, собственных 2 млн. Кредит 20 млн. Срок поставки 6 месяцев, срок кредита 5 лет"
         val response = service.proposal(user, id, text)
         assertThat(response.question).isNull()
-        assertThat(response.changes.single { it.field == SalesAssistantField.amount }.after).isEqualTo("20000000")
-        assertThat(response.changes.single { it.field == SalesAssistantField.termMonths }.after).isEqualTo("60")
+        assertThat(response.changes.single { it.field == ClientAssistantField.amount }.after).isEqualTo("20000000")
+        assertThat(response.changes.single { it.field == ClientAssistantField.termMonths }.after).isEqualTo("60")
     }
 
     @Test
     fun `если Ollama не ответила или ответ испорчен сохраняется подтверждаемая подсказка`() {
-        every { portfolio.card(user, id) } returns draft
+        every { applications.findById(id) } returns draft
         val llm = mockk<LlmClient>()
         val props = AppProperties()
         val json = Jsonb(JsonMapper.builder().build())
-        val realService = SalesAssistantService(portfolio, AssistantService(llm, TaskReplyParser(json), props, mockk()))
+        val realService = ClientAssistantService(access, AssistantService(llm, TaskReplyParser(json), props, mockk()))
         every { llm.chat(any(), safeText, any(), any(), props.llm.parseTimeout) } returns null andThen "ошибка"
         repeat(2) {
             val result = realService.proposal(user, id, task)
@@ -127,7 +139,7 @@ class SalesAssistantTest {
 
     @Test
     fun `при настоящем сетевом таймауте используется шаблон`() {
-        every { portfolio.card(user, id) } returns draft
+        every { applications.findById(id) } returns draft
         val releaseChat = CountDownLatch(1)
         val enteredChat = CountDownLatch(1)
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -148,7 +160,7 @@ class SalesAssistantTest {
                 parseTimeout = Duration.ofMillis(200)))
             val json = Jsonb(JsonMapper.builder().build())
             val llm = LlmClient(props, json, mockk<RuntimeMetrics>(relaxed = true), RuntimeRole(), mockk())
-            val helper = SalesAssistantService(portfolio, AssistantService(llm, TaskReplyParser(json), props, mockk()))
+            val helper = ClientAssistantService(access, AssistantService(llm, TaskReplyParser(json), props, mockk()))
             val response = helper.proposal(user, id, task)
             assertThat(enteredChat.count).isZero()
             assertThat(response.source).isEqualTo(AnswerSource.TEMPLATE)
@@ -161,27 +173,44 @@ class SalesAssistantTest {
 
     @Test
     fun `сохраняет согласованные поля при изменении одного значения с выключенной моделью`() {
-        every { portfolio.card(user, id) } returns draft.copy(amount = BigDecimal("2000000.00"), termMonths = 12)
-        every { parser.parseSales("18 месяцев") } returns TaskParser.parse("18 месяцев")
+        every { applications.findById(id) } returns draft.copy(amount = BigDecimal("2000000.00"), termMonths = 12)
+        every { parser.parseDraftEvidence(match { it.modelInput() == "18 месяцев" }) } returns TaskParser.parse("18 месяцев")
         val result = service.proposal(user, id, "Изменить только срок на 18 месяцев")
-        assertThat(result.changes).containsExactly(SalesAssistantChange(SalesAssistantField.termMonths, "12", "18", "18 месяцев"))
+        assertThat(result.changes).containsExactly(ClientAssistantChange(ClientAssistantField.termMonths, "12", "18", "18 месяцев"))
         assertThat(result.source).isEqualTo(AnswerSource.TEMPLATE)
     }
 
     @Test
-    fun `отзывает предложение при изменении версии или прав во время генерации`() {
-        every { parser.parseSales(any()) } answers { TaskParser.parse(firstArg()) }
-        every { portfolio.card(user, id) } returns draft andThen draft.copy(version = 8)
+    fun `отзывает предложение при изменении версии статуса или авторства во время генерации`() {
+        every { parser.parseDraftEvidence(any()) } answers { TaskParser.parse(firstArg<DraftRequestEvidence>().modelInput()) }
+        every { applications.findById(id) } returns draft andThen draft.copy(version = 8)
         assertThatThrownBy { service.proposal(user, id, task) }.isInstanceOf(ConflictException::class.java)
-        every { portfolio.card(user, id) } returns draft andThenThrows NotFoundException("Заявка недоступна")
+        every { applications.findById(id) } returns draft andThen draft.copy(status = ApplicationStatus.SUBMITTED)
+        assertThatThrownBy { service.proposal(user, id, task) }.isInstanceOf(ConflictException::class.java)
+        every { applications.findById(id) } returns draft andThen draft.copy(applicantId = UUID.randomUUID())
         assertThatThrownBy { service.proposal(user, id, task) }.isInstanceOf(NotFoundException::class.java)
     }
 
     @Test
-    fun `после передачи на проверку доступна только подсказка о статусе`() {
-        every { portfolio.card(user, id) } returns draft.copy(phase = SalesPhase.REVIEW, nextStep = "Клиент проверяет условия")
-        assertThat(service.status(user, id)).isEqualTo(SalesAssistantStatus(7L, "Черновик", "Клиент проверяет условия"))
-        assertThatThrownBy { service.proposal(user, id, task) }.isInstanceOf(ConflictException::class.java)
-        verify(exactly = 0) { parser.parseSales(any()) }
+    fun `после отправки или отмены черновика нельзя получить предложение`() {
+        for (status in listOf(ApplicationStatus.SUBMITTED, ApplicationStatus.CANCELLED)) {
+            every { applications.findById(id) } returns draft.copy(status = status)
+            assertThatThrownBy { service.proposal(user, id, task) }.isInstanceOf(ConflictException::class.java)
+        }
+        verify(exactly = 0) { parser.parseDraftEvidence(any()) }
+    }
+
+    @Test
+    fun `доступ к помощнику требует клиентской роли своей компании и авторства заявки`() {
+        for (role in listOf(Role.SALES_AGENT, Role.UNDERWRITER, Role.HEAD)) {
+            assertThatThrownBy { service.proposal(user.copy(role = role), id, task) }
+                .isInstanceOfSatisfying(ApiException::class.java) { assertThat(it.status.value()).isEqualTo(403) }
+        }
+        verify(exactly = 0) { applications.findById(any()) }
+        every { applications.findById(id) } returns draft
+        for (other in listOf(user.copy(companyId = UUID.randomUUID()), user.copy(companyId = null), user.copy(id = UUID.randomUUID()))) {
+            assertThatThrownBy { service.proposal(other, id, task) }.isInstanceOf(NotFoundException::class.java)
+        }
+        verify(exactly = 0) { parser.parseDraftEvidence(any()) }
     }
 }

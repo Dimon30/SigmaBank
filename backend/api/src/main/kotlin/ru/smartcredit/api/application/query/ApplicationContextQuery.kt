@@ -21,6 +21,6 @@ class ApplicationContextQuery(private val access: ApplicationAccess, private val
     fun read(user: CurrentUser, id: UUID): ApplicationContext {
         val app = access.load(user, id)
         val terms = terms.read(app)
-        return ApplicationContext(details.read(app), terms, app, documents.views(app, user))
+        return ApplicationContext(details.read(app, user), terms, app, documents.views(app, user))
     }
 }
