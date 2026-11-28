@@ -2,17 +2,20 @@ map $server_port $web_upstream {
     443  client-web:8080;
     8444 bank-web:8080;
     8445 client-web:8080;
+    8446 client-web:8080;
 }
 map $server_port $public_authority {
     443  "${PUBLIC_AUTHORITY}";
     8444 "${PUBLIC_AUTHORITY}:8444";
     8445 "${PUBLIC_AUTHORITY}:8445";
+    8446 "${PUBLIC_AUTHORITY}:8446";
 }
 
 # Агент использует ту же сборку, но отдельный origin и собственный вход.
 map "$server_port:$uri" $entry_redirect {
     default "";
     "8445:/" /sales/login;
+    "8446:/" /shop;
 }
 
 server {
@@ -22,6 +25,8 @@ server {
     listen [::]:8444 ssl default_server;
     listen 8445 ssl default_server;
     listen [::]:8445 ssl default_server;
+    listen 8446 ssl default_server;
+    listen [::]:8446 ssl default_server;
     server_name _;
     server_tokens off;
     access_log /var/log/nginx/access.log sigma_gateway;
