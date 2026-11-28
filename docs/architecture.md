@@ -18,9 +18,9 @@ flowchart LR
     system -. "помощник, саммари" .-> llm
 ```
 
-## Контейнеры
+## Развёртывание
 
-Три прикладных блока — в отдельных контейнерах; рядом инфраструктура.
+Compose поддерживает два режима. В базовом `docker-compose.yml` роли работают в одном `api`; клиентский и банковский nginx проксируют запросы к нему. В `compose.scalable.yml` API и фоновые роли запускаются отдельно, REST и SSE проходят через `edge`, а документы находятся в S3-совместимом `object-store`.
 
 ```mermaid
 flowchart TB
@@ -29,27 +29,50 @@ flowchart TB
         bb["Сотрудник банка :3001"]
     end
 
-    subgraph apps["Прикладные блоки"]
+    subgraph apps["Кабинеты и входной прокси"]
         cw["<b>client-web</b><br/>React SPA + nginx<br/>кабинет МСБ"]
         bw["<b>bank-web</b><br/>React SPA + nginx<br/>рабочее место"]
-        api["<b>api</b> :8080<br/>Kotlin · Spring Boot 4.1<br/>модульный монолит + воркер конвейера"]
+        edge["<b>edge</b> :8080<br/>только раздельный режим"]
+    end
+
+    subgraph server["Сервер · один процесс в базовом режиме, отдельные роли в раздельном"]
+        api["<b>api</b><br/>модульный монолит<br/>клиентские и банковские команды"]
+        credit["credit-worker<br/>конвейер, подпись, выдача"]
+        document["document-worker<br/>OCR и файловые задачи"]
+        events["event-gateway<br/>SSE"]
+        assistant["assistant-worker<br/>задачи локальной LLM"]
     end
 
     subgraph infra["Инфраструктура"]
         pg[("<b>postgres</b><br/>данные, очередь задач,<br/>события и аудит")]
-        vol[("<b>volume documents</b><br/>файлы клиентов")]
+        vol[("<b>volume documents</b><br/>базовый режим")]
+        s3[("<b>object-store</b><br/>S3 · раздельный режим")]
         mocks["<b>integration-mocks</b> :8090<br/>симулятор внешних систем<br/>по официальным форматам"]
-        llm["<b>llm</b> (профиль ai)<br/>Ollama + Qwen3-4B"]
+        llm["Ollama локально<br/>или RouterAI по настройке"]
+        backup["<b>document-backup</b><br/>снимки БД и локальных документов"]
     end
 
     cb --> cw
     bb --> bw
-    cw -- "/api/v1 (REST + SSE)" --> api
-    bw -- "/api/v1 (REST + SSE)" --> api
+    cw -- "/api/v1 (REST + SSE)" --> edge
+    bw -- "/api/v1 (REST + SSE)" --> edge
+    edge --> api
+    edge --> events
+    api --> credit
+    api --> document
+    api --> assistant
     api --> pg
     api --> vol
+    api --> s3
+    credit --> pg
+    document --> pg
+    document --> s3
+    assistant --> pg
     api -- "HTTP: таймауты, ретраи,<br/>circuit breaker" --> mocks
-    api -. "HTTP, фолбэк при недоступности" .-> llm
+    api -.-> llm
+    assistant -.-> llm
+    backup --> pg
+    backup --> vol
 ```
 
 | Контейнер | Ответственность | Порт |

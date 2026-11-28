@@ -176,16 +176,29 @@ flowchart TD
 
 ## 📐 Архитектура
 
-В базовом режиме три прикладных блока работают в отдельных контейнерах: кабинет клиента, сервер и рабочее место сотрудника банка; рядом запускаются БД и симулятор внешних систем. В раздельном режиме серверные роли вынесены в отдельные процессы, а документы хранятся в S3-совместимом хранилище.
+В базовом режиме кабинеты клиента и банка обращаются к одному серверному процессу, который совмещает API и фоновые роли. В раздельном режиме API, кредитный и документный воркеры, SSE-шлюз и помощник запускаются отдельно; запросы идут через `edge`, а документы хранятся в S3-совместимом хранилище. Оба режима используют PostgreSQL и симулятор внешних банковских систем. По умолчанию помощник использует локальный Ollama или шаблонный ответ; RouterAI подключается отдельно и требует ключ и доступ к сети.
 
 ```mermaid
 flowchart LR
-    cw["client-web :3000<br/>кабинет клиента"] -- "/api/v1 + SSE" --> api["api :8080<br/>Kotlin · Spring Boot 4.1<br/>конвейер, скоринг, политика,<br/>распознавание документов"]
-    bw["bank-web :3001<br/>рабочее место"] -- "/api/v1 + SSE" --> api
-    api --> pg[("postgres<br/>данные, очередь задач,<br/>журнал событий")]
-    api --> docs[("volume documents<br/>файлы клиентов")]
-    api --> mocks["integration-mocks :8090<br/>ЕГРЮЛ/ЕГРИП, ФНС, ГИР БО, БКИ,<br/>АБС, подписание, бухгалтерия клиента"]
-    api -.-> llm["llm (профиль ai)<br/>Qwen3-4B, открытые веса"]
+    cw["client-web :3000<br/>кабинет клиента"] --> api["api :8080<br/>базовый режим: API + фоновые роли<br/>раздельный: только API"]
+    bw["bank-web :3001<br/>рабочее место банка"] --> api
+    subgraph split["Только раздельный режим"]
+      edge["edge :8080<br/>REST + SSE-маршрутизация"]
+      workers["credit-worker<br/>document-worker<br/>assistant-worker"]
+      events["event-gateway"]
+      s3[("object-store<br/>S3")]
+      edge --> api
+      edge --> events
+      api --> workers
+      workers --> s3
+    end
+    api --> pg[("postgres<br/>данные, очереди,<br/>события и аудит")]
+    api --> docs[("volume documents<br/>в базовом режиме")]
+    workers --> pg
+    api --> mocks["integration-mocks :8090<br/>симуляторы реестров,<br/>источников и банковских операций"]
+    api -.-> llm["LLM-провайдер<br/>Ollama локально или RouterAI"]
+    backup["document-backup"] --> pg
+    backup --> docs
 
     classDef default fill:#FFFFFF,stroke:#B8B5AA,color:#252923
     classDef web fill:#F6DACB,stroke:#E85A43,color:#252923
@@ -294,7 +307,7 @@ LLM_BASE_URL=http://host.docker.internal:11434 LLM_MODEL=<модель из olla
 | `frontend/client-web` | React 19, TypeScript, Vite, дизайн-система Альфа-Банка `@alfalab/core-components` (MIT) | Кабинет клиента |
 | `frontend/bank-web` | то же | Рабочее место сотрудника банка |
 | `frontend/shared` | TypeScript | Общий API-клиент, форматирование, темы, стили и визуальные компоненты обоих кабинетов |
-| `backend/api` | Kotlin 2.3, Spring Boot 4.1, Spring JDBC, PostgreSQL 17, Flyway, springdoc-openapi | Кредитный конвейер: заявки, машина состояний, скоринг, решение, документы, лента, события |
+| `backend/api` | Kotlin 2.3, Spring Boot 4.1, Spring JDBC, PostgreSQL 17, Flyway, springdoc-openapi | API и бизнес-модули: кредитные заявки, скоринг, документы и оформление, а также приглашения, партнёрские начисления и заказ оборудования |
 | `backend/fns-common` | Kotlin | Форматы ФНС: реквизиты, ОКВЭД, выписки ЕГРЮЛ/ЕГРИП и официальные XSD |
 | `backend/integration-mocks` | Kotlin, Spring Boot 4.1 | Симулятор внешних систем по официальным форматам ([docs/sources.md](docs/sources.md)) |
 | `llm` (опционально) | Ollama + Qwen3-4B-Instruct-2507 (Apache-2.0) | ИИ-помощник клиента и саммари для аналитика |
