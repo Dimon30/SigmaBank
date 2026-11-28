@@ -146,6 +146,13 @@ test('заказ агента → предложение банка → выда
   try {
     await agent.goto(clientUrl + '/sales/login');
     await agent.getByRole('button', { name: /Анна Орлова/ }).click();
+    const moduleQuantity = agent.getByRole('group', { name: 'Модуль автоматической подачи' }).getByRole('combobox');
+    await moduleQuantity.click();
+    await agent.getByRole('option', { name: 'Не включать' }).click();
+    await expect(kitTotal(agent)).toContainText(/17\s000\s000\s₽/);
+    await moduleQuantity.click();
+    await agent.getByRole('option', { name: '1 шт.', exact: true }).click();
+    await expect(kitTotal(agent)).toContainText(/22\s000\s000\s₽/);
     await button(agent, 'Создать заказ для клиента').click();
     const share = field(agent, 'Ссылка на заказ');
     await expect(share).toBeVisible();
