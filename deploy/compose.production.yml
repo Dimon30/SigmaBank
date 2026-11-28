@@ -58,6 +58,7 @@ services:
       DEMO_MODE: ${DEMO_MODE:-true}
       LOG_FORMAT: ${SC_LOG_FORMAT:-logstash}
       DOCUMENTS_DIR: /data/documents
+      APP_COMMIT: ${APP_COMMIT:-unknown}
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=55 -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8
     extra_hosts:
       - "host.docker.internal:host-gateway"
