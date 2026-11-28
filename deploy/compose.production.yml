@@ -77,7 +77,7 @@ services:
       - document-keys:/data/keys
     expose:
       - "8080"
-    networks: [web]
+    networks: [default, web]
     logging: *default-logging
 
   document-backup:
