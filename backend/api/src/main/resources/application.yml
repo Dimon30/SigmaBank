@@ -63,7 +63,8 @@ app:
     asynchronous: ${ASYNC_PROCESSING:false}
   version: ${APP_VERSION:0.1.0}
   sales:
-    reward-rub: ${SALES_REWARD_RUB:5000}
+    reward-rate-percent: ${SALES_REWARD_RATE_PERCENT:0.5}
+    reward-cap-rub: ${SALES_REWARD_CAP_RUB:100000}
   demo-mode: ${DEMO_MODE:true}
   jwt:
     secret: ${JWT_SECRET:change-me-local-demo-secret-at-least-32-bytes}

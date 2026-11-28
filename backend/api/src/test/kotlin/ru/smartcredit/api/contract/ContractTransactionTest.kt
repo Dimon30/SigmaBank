@@ -14,6 +14,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.patch
 import org.springframework.transaction.support.TransactionSynchronizationManager
+import org.springframework.transaction.support.TransactionTemplate
 import ru.smartcredit.api.ApiTest
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.Application
@@ -21,6 +22,7 @@ import ru.smartcredit.api.application.ApplicationProcessQueue
 import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.ApplicationTransitions
+import ru.smartcredit.api.application.ClientDraftCreation
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.assessment.CreditDecisionRepository
@@ -35,6 +37,11 @@ import ru.smartcredit.api.contract.disbursement.LoanDisbursementService
 import ru.smartcredit.api.contract.signing.ContractSigningService
 import ru.smartcredit.api.product.LoanMath
 import ru.smartcredit.api.salesagent.CreatedReferral
+import ru.smartcredit.api.salesagent.ReferralAccess
+import ru.smartcredit.api.salesagent.ReferralPortfolioQuery
+import ru.smartcredit.api.salesagent.ReferralTariff
+import ru.smartcredit.api.salesagent.ReferralTokens
+import ru.smartcredit.api.salesagent.RewardStatus
 import ru.smartcredit.api.salesagent.Referrals
 import java.math.BigDecimal
 import java.util.UUID
@@ -49,6 +56,10 @@ class ContractTransactionTest : ApiTest() {
     @Autowired private lateinit var events: EventRepository
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var referrals: Referrals
+    @Autowired private lateinit var portfolio: ReferralPortfolioQuery
+    @Autowired private lateinit var access: ReferralAccess
+    @Autowired private lateinit var drafts: ClientDraftCreation
+    @Autowired private lateinit var tx: TransactionTemplate
     @Autowired private lateinit var companies: CompanyRepository
     @Autowired private lateinit var jdbc: JdbcClient
     @MockitoSpyBean private lateinit var queue: ApplicationProcessQueue
@@ -68,7 +79,7 @@ class ContractTransactionTest : ApiTest() {
     @Test
     fun `сбой очереди откатывает договор статус событие и ключ а повтор не дублирует подпись`() {
         val invitation = referrals.create(account("demo-agent"), UUID.randomUUID())
-        val app = acceptedApplication(invitation)
+        val app = acceptedApplication(invitation, signedPrincipal = BigDecimal("750001"))
         assertThat(rewardCount(app.id)).isZero()
         val user = owner()
         val key = UUID.randomUUID().toString()
@@ -106,7 +117,7 @@ class ContractTransactionTest : ApiTest() {
             select exists(select 1 from sales_referral_rewards w join sales_referrals r on r.id = w.referral_id
                 join contracts c on c.id = w.contract_id and c.application_id = w.application_id
                 where r.id = :invitation and w.contract_id = :contract and r.application_id = :app
-                  and w.amount_rub = r.reward_rub and w.accrued_at = c.signed_at)
+                  and w.amount_rub = 3750.01 and w.accrued_at = c.signed_at)
             """).param("invitation", invitation.id).param("contract", saved.id).param("app", app.id)
             .query(Boolean::class.java).single()
         assertThat(matchesSignedContract).isTrue()
@@ -116,6 +127,65 @@ class ContractTransactionTest : ApiTest() {
         assertThat(taskCount(app.id)).isEqualTo(1)
         assertThat(signedHashes).hasSize(2)
         assertThat(rewardCount(app.id)).isEqualTo(1)
+    }
+
+    @Test
+    fun `commission is capped on signing and disbursement does not re-accrue it`() {
+        val agent = account("demo-agent")
+        val invitation = referrals.create(agent, UUID.randomUUID())
+        val app = acceptedApplication(invitation, BigDecimal("20600000"), BigDecimal("22000000"), "WORKING_CAPITAL")
+        val pending = portfolio.list(agent).items.single { it.id == invitation.id }
+        assertThat(pending.rewardStatus).isEqualTo(RewardStatus.PENDING)
+        assertThat(pending.rewardRub).isNull()
+
+        signing.sign(owner(), app.id, "demo1234", UUID.randomUUID().toString())
+        val accrued = portfolio.list(agent).items.single { it.id == invitation.id }
+        assertThat(accrued.rewardStatus).isEqualTo(RewardStatus.ACCRUED)
+        assertThat(accrued.rewardRub).isEqualByComparingTo("100000")
+
+        disbursement.disburse(applications.findById(app.id)!!)
+        signing.sign(owner(), app.id, "demo1234", UUID.randomUUID().toString())
+        assertThat(rewardCount(app.id)).isEqualTo(1)
+        assertThat(portfolio.list(agent).items.single { it.id == invitation.id }.rewardRub).isEqualByComparingTo("100000")
+    }
+
+    @Test
+    fun `previous percentage tariff is used for accrual after a rate change`() {
+        val agent = account("demo-agent")
+        val formerTariff = ReferralTariff(BigDecimal("0.75"), BigDecimal("6500"))
+        val formerService = Referrals(jdbc, access, drafts, events, formerTariff)
+        val invitation = tx.execute { formerService.create(agent, UUID.randomUUID()) }!!
+        val app = acceptedApplication(invitation)
+        signing.sign(owner(), app.id, "demo1234", UUID.randomUUID().toString())
+        val accrued = portfolio.list(agent).items.single { it.id == invitation.id }
+        assertThat(accrued.rewardRub).isEqualByComparingTo("6500")
+        assertThat(accrued.rewardRatePercent).isEqualByComparingTo("0.75")
+        assertThat(accrued.rewardCapRub).isEqualByComparingTo("6500")
+    }
+
+    @Test
+    fun `fixed tariff promised before migration is honored when its contract is signed`() {
+        val agent = account("demo-agent")
+        val key = UUID.randomUUID()
+        val seed = ReferralTokens.newSeed()
+        val token = ReferralTokens.issue(seed, key)
+        // The previous version only wrote reward_rub to the invitation.
+        jdbc.sql("""insert into sales_referrals(id, agent_id, request_hash, token_seed, token_hash, program, reward_rub)
+            values (:id, :agent, :request, :seed, :token, 'EXTERNAL', 4800)""")
+            .param("id", UUID.randomUUID()).param("agent", agent.id)
+            .param("request", ReferralTokens.hash(key.toString())).param("seed", seed)
+            .param("token", ReferralTokens.hash(token)).update()
+
+        val restored = referrals.create(agent, key)
+        assertThat(restored.token).isEqualTo(token)
+        assertThat(restored.rewardRatePercent).isNull()
+        assertThat(restored.rewardCapRub).isNull()
+        assertThat(restored.rewardRub).isEqualByComparingTo("4800")
+        val app = acceptedApplication(restored)
+        signing.sign(owner(), app.id, "demo1234", UUID.randomUUID().toString())
+        val earned = portfolio.list(agent).items.single { it.id == restored.id }
+        assertThat(earned.rewardStatus).isEqualTo(RewardStatus.ACCRUED)
+        assertThat(earned.rewardRub).isEqualByComparingTo("4800")
     }
 
     @Test
@@ -172,9 +242,14 @@ class ContractTransactionTest : ApiTest() {
         CurrentUser(it.id, it.role, it.companyId, it.fullName)
     }
 
-    private fun acceptedApplication(invitation: CreatedReferral? = null): Application {
+    private fun acceptedApplication(
+        invitation: CreatedReferral? = null,
+        signedPrincipal: BigDecimal = BigDecimal("1000000"),
+        requested: BigDecimal = BigDecimal("1000000"),
+        productCode: String = "EXPRESS",
+    ): Application {
         val authorization = "Bearer ${tokenFor("demo-coffee")}"
-        val termsJson = """{"productCode":"EXPRESS","amount":1000000,"termMonths":24,"purpose":"WORKING_CAPITAL"}"""
+        val termsJson = """{"productCode":"$productCode","amount":$requested,"termMonths":24,"purpose":"WORKING_CAPITAL"}"""
         val id = if (invitation == null) {
             val body = mvc.post("/api/v1/client/applications") {
                 header("Authorization", authorization)
@@ -194,9 +269,8 @@ class ContractTransactionTest : ApiTest() {
         }
         jdbc.sql("update applications set status = 'OFFER_ACCEPTED' where id = :id").param("id", id).update()
         val app = applications.findById(id)!!
-        val amount = BigDecimal("1000000")
         val rate = BigDecimal("25.9")
-        val terms = OfferTerms("EXPRESS", amount, 24, rate, LoanMath.annuityPayment(amount, rate, 24))
+        val terms = OfferTerms(productCode, signedPrincipal, 24, rate, LoanMath.annuityPayment(signedPrincipal, rate, 24))
         val decisionId = assessments.saveDecision(id, PolicyDecision(Outcome.APPROVED, emptyList(), "Одобрено",
             terms, null, null, emptyMap()), "SYSTEM", null, null)
         val offerId = assessments.saveOffer(id, decisionId, app.productId!!, terms)

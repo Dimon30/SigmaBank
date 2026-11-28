@@ -1,19 +1,19 @@
 import { Button } from '@alfalab/core-components-button';
-import { Card, ErrorPlate, Fact, formatDateTime, formatMoney, Loading, Page, ThemeButton, useAuth } from '@smartcredit/shared';
+import { Card, ErrorPlate, Fact, formatDateTime, Loading, Page, ThemeButton, useAuth } from '@smartcredit/shared';
 import { Link } from 'react-router';
 import { CreateReferral } from './CreateReferral';
 import { useReferrals, type Referral, type ReferralPortfolio } from './api';
 
-import { referralNumber, stages } from './presentation';
+import { formatCommission, referralNumber, stages, tariffText } from './presentation';
 
 export const programs: Record<ReferralPortfolio['program'], string> = {
   INTERNAL: 'Сотрудник банка', EXTERNAL: 'Внешний партнёр',
 };
 
 function Reward({ item }: { item: Referral }) {
-  if (item.rewardStatus === 'ACCRUED') return <>Начислено {formatMoney(item.rewardRub)}</>;
+  if (item.rewardStatus === 'ACCRUED' && item.rewardRub != null) return <>Начислено {formatCommission(item.rewardRub)}</>;
   if (item.rewardStatus === 'CANCELLED') return <>Начисление отменено</>;
-  return <>{formatMoney(item.rewardRub)} при подписании договора</>;
+  return <>{tariffText(item)}. Начисление при заключении договора.</>;
 }
 
 function Portfolio({ data }: { data: ReferralPortfolio }) {
@@ -42,7 +42,7 @@ export function SalesWorkspace() {
     <Page title='Привлечение клиентов' subtitle={portfolio.data && programs[portfolio.data.program]}
       actions={<Button size={40} view='secondary' loading={portfolio.isFetching} onClick={() => void portfolio.refetch()}>Обновить</Button>}>
       <div className='sc-grid sc-grid--2'>
-        <CreateReferral items={portfolio.data?.items} />
+        <CreateReferral portfolio={portfolio.data} />
         <div className='sc-stack'>
           {portfolio.isPending && <Loading />}
           {portfolio.error && <ErrorPlate error={portfolio.error} title='Не удалось обновить приглашения' />}

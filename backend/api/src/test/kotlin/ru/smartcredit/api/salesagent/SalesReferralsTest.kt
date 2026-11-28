@@ -87,7 +87,8 @@ class SalesReferralsTest : ApiTest() {
         assertThat(list.items.map { it.id }).hasSize(2).contains(invitation.id).doesNotContain(another.id)
         assertThat(list.items.all { it.stage == ReferralStage.INVITED && it.rewardStatus == RewardStatus.PENDING }).isTrue()
         val card = mapper.readTree(mapper.writeValueAsString(list.items.first()))
-        assertThat(card.propertyNames()).containsExactlyInAnyOrder("id", "createdAt", "expiresAt", "stage", "program", "rewardRub", "rewardStatus")
+        assertThat(card.propertyNames()).containsExactlyInAnyOrder("id", "createdAt", "expiresAt", "stage", "program", "rewardRub", "rewardStatus",
+            "rewardRatePercent", "rewardCapRub")
         denied { referrals.create(client(), key) }
         denied { referrals.accept(first, another.token) }
         denied { portfolio.list(client()) }
@@ -101,22 +102,29 @@ class SalesReferralsTest : ApiTest() {
         val originalKey = UUID.randomUUID()
         val first = referrals.create(agent, originalKey)
         val promised = portfolio.list(agent).items.single()
-        assertThat(first.rewardRub).isEqualByComparingTo(promised.rewardRub)
+        assertThat(first.rewardRub).isNull()
+        assertThat(first.rewardRatePercent).isEqualByComparingTo("0.5")
+        assertThat(first.rewardCapRub).isEqualByComparingTo("100000")
+        assertThat(promised.rewardRatePercent).isEqualByComparingTo("0.5")
+        assertThat(promised.rewardCapRub).isEqualByComparingTo("100000")
         val preview = referrals.preview(owner, first.token)
         assertThat(preview.agentName).isEqualTo(agent.name)
         assertThat(preview.applicationId).isNull()
         assertThat(promised.stage).isEqualTo(ReferralStage.INVITED)
 
         jdbc.sql("update sales_agent_profiles set program = 'INTERNAL' where agent_id = :id").param("id", agent.id).update()
-        val newRate = if (promised.rewardRub < 5000.toBigDecimal()) 5000.toBigDecimal() else 4000.toBigDecimal()
-        val newTariff = Referrals(jdbc, access, draftCreation, events, newRate)
+        val newTerms = ReferralTariff("0.75".toBigDecimal(), "15000".toBigDecimal())
+        val newTariff = Referrals(jdbc, access, draftCreation, events, newTerms)
         val restored = tx.execute { newTariff.create(agent, originalKey) }!!
         assertThat(restored).isEqualTo(first)
         val next = tx.execute { newTariff.create(agent, UUID.randomUUID()) }!!
-        assertThat(next.rewardRub).isEqualByComparingTo(newRate)
+        assertThat(next.rewardRatePercent).isEqualByComparingTo("0.75")
+        assertThat(next.rewardCapRub).isEqualByComparingTo("15000")
         val newOffer = portfolio.list(agent).items.single { it.id == next.id }
         assertThat(newOffer.program).isEqualTo(ReferralProgram.INTERNAL)
-        assertThat(newOffer.rewardRub).isEqualByComparingTo(newRate)
+        assertThat(newOffer.rewardRub).isNull()
+        assertThat(newOffer.rewardRatePercent).isEqualByComparingTo("0.75")
+        assertThat(newOffer.rewardCapRub).isEqualByComparingTo("15000")
         assertThat(referrals.preview(owner, first.token).program).isEqualTo(ReferralProgram.EXTERNAL)
         val results = together(List(4) { { tx.execute { newTariff.accept(owner, first.token) }!! } })
         val accepted = results.distinct().single()
@@ -136,7 +144,9 @@ class SalesReferralsTest : ApiTest() {
 
         val card = portfolio.list(agent).items.single { it.id == first.id }
         assertThat(card.program).isEqualTo(ReferralProgram.EXTERNAL)
-        assertThat(card.rewardRub).isEqualByComparingTo(promised.rewardRub)
+        assertThat(card.rewardRub).isNull()
+        assertThat(card.rewardRatePercent).isEqualByComparingTo("0.5")
+        assertThat(card.rewardCapRub).isEqualByComparingTo("100000")
         assertThat(card.stage).isEqualTo(ReferralStage.DRAFT)
         expire(first.id)
         assertThat(referrals.accept(owner, first.token)).isEqualTo(accepted)

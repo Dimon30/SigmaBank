@@ -1,10 +1,10 @@
 import { Button } from '@alfalab/core-components-button';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, ErrorPlate, formatDateTime, formatMoney, unwrap, useAuth } from '@smartcredit/shared';
+import { Card, ErrorPlate, formatDateTime, unwrap, useAuth } from '@smartcredit/shared';
 import { useEffect, useRef, useState } from 'react';
 import { useHref } from 'react-router';
-import { referralNumber } from './presentation';
-import { referralsKey, type Referral } from './api';
+import { referralNumber, tariffText } from './presentation';
+import { referralsKey, type ReferralPortfolio } from './api';
 
 function loadKey(storageKey: string) {
   try { return sessionStorage.getItem(storageKey); } catch { return null; }
@@ -43,7 +43,7 @@ function ReferralLink({ token, expiresAt }: { token: string; expiresAt: string }
   </div>;
 }
 
-export function CreateReferral({ items }: { items?: Referral[] }) {
+export function CreateReferral({ portfolio }: { portfolio?: ReferralPortfolio }) {
   const { api, user } = useAuth();
   const cache = useQueryClient();
   const storageKey = 'sc-referral-create:' + user?.id;
@@ -60,14 +60,15 @@ export function CreateReferral({ items }: { items?: Referral[] }) {
     create.mutate(requestKey);
   };
   const invitation = create.data;
-  const stage = items?.find((entry) => entry.id === invitation?.id)?.stage;
+  const stage = portfolio?.items.find((entry) => entry.id === invitation?.id)?.stage;
   const live = invitation && Date.parse(invitation.expiresAt) > Date.now() && (!stage || stage === 'INVITED');
   return <Card title='Пригласить клиента'>
     <div className='sc-stack'>
+      {!invitation && portfolio && <div>Тариф новых приглашений — {tariffText(portfolio)}. Начисление при заключении договора.</div>}
       {invitation && <strong>Приглашение № {referralNumber(invitation.id)}</strong>}
       {invitation && !live && <p>Ссылка уже использована или срок приглашения истёк.</p>}
       {live && <>
-        <div>Вознаграждение — {formatMoney(invitation.rewardRub)} при подписании договора</div>
+        <div>Тариф этого приглашения — {tariffText(invitation)}. Начисление при заключении договора.</div>
         <ReferralLink key={invitation.id} token={invitation.token} expiresAt={invitation.expiresAt} />
       </>}
       {create.error && <ErrorPlate error={create.error} title='Не удалось получить ссылку' />}

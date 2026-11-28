@@ -8,12 +8,16 @@ import java.time.OffsetDateTime
 import java.util.UUID
 
 @Service
-class ReferralPortfolioQuery internal constructor(private val jdbc: JdbcClient, private val access: ReferralAccess) {
+class ReferralPortfolioQuery internal constructor(
+    private val jdbc: JdbcClient,
+    private val access: ReferralAccess,
+    private val tariff: ReferralTariff,
+) {
     fun list(agent: CurrentUser): ReferralPortfolio {
         val program = access.agentProgram(agent)
         val items = jdbc.sql(
             """select f.id, f.created_at, f.expires_at, f.program, a.status, f.expires_at <= clock_timestamp() as expired,
-                      coalesce(r.amount_rub, f.reward_rub) as reward, r.referral_id is not null as accrued
+                      f.reward_rate_percent, f.reward_cap_rub, coalesce(r.amount_rub, f.reward_rub) as reward, r.referral_id is not null as accrued
                from sales_referrals f
                left join applications a on a.id = f.application_id
                left join sales_referral_rewards r on r.referral_id = f.id
@@ -28,9 +32,9 @@ class ReferralPortfolioQuery internal constructor(private val jdbc: JdbcClient, 
             }
             ReferralItem(rs.getObject("id", UUID::class.java), rs.getObject("created_at", OffsetDateTime::class.java),
                 rs.getObject("expires_at", OffsetDateTime::class.java), stage, ReferralProgram.valueOf(rs.getString("program")),
-                rs.getBigDecimal("reward"), reward)
+                rs.getBigDecimal("reward"), rs.getBigDecimal("reward_rate_percent"), rs.getBigDecimal("reward_cap_rub"), reward)
         }.list()
-        return ReferralPortfolio(program, items)
+        return ReferralPortfolio(program, items, tariff.ratePercent, tariff.capRub)
     }
 
     private fun stage(status: ApplicationStatus?, expired: Boolean): ReferralStage = when (status) {

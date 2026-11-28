@@ -902,7 +902,9 @@ export interface components {
             token: string;
             /** Format: date-time */
             expiresAt: string;
-            rewardRub: number;
+            rewardRub: number | null;
+            rewardRatePercent: number | null;
+            rewardCapRub: number | null;
         };
         CalculationRequest: {
             amount: number;
@@ -1670,7 +1672,9 @@ export interface components {
             stage: "INVITED" | "EXPIRED" | "DRAFT" | "IN_PROGRESS" | "ACTION_REQUIRED" | "APPROVED" | "SIGNED" | "ISSUED" | "CLOSED";
             /** @enum {string} */
             program: "EXTERNAL" | "INTERNAL";
-            rewardRub: number;
+            rewardRub: number | null;
+            rewardRatePercent: number | null;
+            rewardCapRub: number | null;
             /** @enum {string} */
             rewardStatus: "PENDING" | "ACCRUED" | "CANCELLED";
         };
@@ -1678,6 +1682,8 @@ export interface components {
             /** @enum {string} */
             program: "EXTERNAL" | "INTERNAL";
             items: components["schemas"]["ReferralItem"][];
+            rewardRatePercent: number;
+            rewardCapRub: number;
         };
         CreditInputOptions: {
             minAmount: number;

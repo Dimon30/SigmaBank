@@ -1,6 +1,5 @@
 package ru.smartcredit.api.salesagent
 
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -11,7 +10,6 @@ import ru.smartcredit.api.application.ClientDraftCreation
 import ru.smartcredit.api.application.CreateDraftRequest
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.common.NotFoundException
-import java.math.BigDecimal
 import java.time.OffsetDateTime
 import java.util.UUID
 
@@ -21,31 +19,25 @@ class Referrals internal constructor(
     private val access: ReferralAccess,
     private val drafts: ClientDraftCreation,
     private val events: EventRepository,
-    @Value("\${app.sales.reward-rub:5000}") private val rewardRub: BigDecimal,
+    private val tariff: ReferralTariff,
 ) {
-    init {
-        require(rewardRub.signum() >= 0 && rewardRub.stripTrailingZeros().scale() <= 2 && rewardRub < BigDecimal("10000000000000000")) {
-            "Размер вознаграждения должен быть неотрицательной суммой в рублях с точностью до копеек"
-        }
-    }
-
     @Transactional
     fun create(agent: CurrentUser, requestId: UUID): CreatedReferral {
         val program = access.agentProgram(agent)
         val seed = ReferralTokens.newSeed()
         val keyHash = ReferralTokens.hash(requestId.toString())
         val token = ReferralTokens.issue(seed, requestId)
-        jdbc.sql("""insert into sales_referrals(id, agent_id, request_hash, token_seed, token_hash, program, reward_rub)
-                values (:id, :agent, :request, :seed, :token, :program, :reward)
+        jdbc.sql("""insert into sales_referrals(id, agent_id, request_hash, token_seed, token_hash, program, reward_rate_percent, reward_cap_rub)
+                values (:id, :agent, :request, :seed, :token, :program, :rate, :cap)
                 on conflict(agent_id, request_hash) do nothing""")
             .param("id", UUID.randomUUID()).param("agent", agent.id).param("request", keyHash)
             .param("seed", seed).param("token", ReferralTokens.hash(token)).param("program", program.name)
-            .param("reward", rewardRub).update()
-        return jdbc.sql("""select id, token_seed, expires_at, reward_rub from sales_referrals
+            .param("rate", tariff.ratePercent).param("cap", tariff.capRub).update()
+        return jdbc.sql("""select id, token_seed, expires_at, reward_rub, reward_rate_percent, reward_cap_rub from sales_referrals
             where agent_id = :agent and request_hash = :request""").param("agent", agent.id).param("request", keyHash)
             .query { rs, _ -> CreatedReferral(rs.getObject("id", UUID::class.java),
                 ReferralTokens.issue(rs.getBytes("token_seed"), requestId), rs.getObject("expires_at", OffsetDateTime::class.java),
-                rs.getBigDecimal("reward_rub")) }.single()
+                rs.getBigDecimal("reward_rub"), rs.getBigDecimal("reward_rate_percent"), rs.getBigDecimal("reward_cap_rub")) }.single()
     }
 
     @Transactional(readOnly = true)

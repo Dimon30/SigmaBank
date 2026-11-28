@@ -17,9 +17,10 @@ test('приглашение продавца → собственная зая�
     const { id } = await (await created).json() as { id: string };
     const item = agent.getByRole('listitem').filter({ hasText: id.slice(0, 8).toUpperCase() });
     await expect(item).toContainText('Приглашение создано');
-    const reward = await item.getByText(/при подписании договора/).innerText();
+    const tariff = /0,5\s*% от суммы кредита по договору, максимум 100\s000\s₽/;
+    await expect(item).toContainText(tariff);
     const shareCard = agent.locator('section.sc-card').filter({ has: agent.getByRole('heading', { name: 'Пригласить клиента' }) });
-    await expect(shareCard).toContainText('Вознаграждение — ' + reward);
+    await expect(shareCard).toContainText(tariff);
     const invitation = await field(agent, 'Ссылка для клиента').inputValue();
     const nextCreated = agent.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/sales/referrals'));
     await button(agent, 'Создать ещё одно приглашение').click();
@@ -87,7 +88,7 @@ test('приглашение продавца → собственная зая�
     await button(client, 'Принять предложение').click();
     await button(agent, 'Обновить').click();
     await expect(item).toContainText('Условия одобрены');
-    await expect(item).toContainText(reward);
+    await expect(item).toContainText(tariff);
     await client.getByLabel('Пароль от кабинета').fill('demo1234');
     await button(client, 'Подписать договор').click();
     await expect(client.getByRole('heading', { name: 'Деньги зачислены на расчётный счёт', exact: true }))
@@ -96,7 +97,7 @@ test('приглашение продавца → собственная зая�
     await agent.bringToFront();
     await button(agent, 'Обновить').click();
     await expect(item).toContainText('Кредит выдан');
-    await expect(item).toContainText('Начислено ' + reward.replace(' при подписании договора', '').trim());
+    await expect(item).toContainText(/Начислено 100\s000\s₽/);
     await expect(secondItem).toContainText('Приглашение создано');
     await expect(agent.getByText(number, { exact: false })).toHaveCount(0);
   } finally {

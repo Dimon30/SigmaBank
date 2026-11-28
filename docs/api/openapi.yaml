@@ -1222,7 +1222,17 @@ components:
           type: string
           format: date-time
         rewardRub:
-          type: number
+          type:
+          - number
+          - "null"
+        rewardRatePercent:
+          type:
+          - number
+          - "null"
+        rewardCapRub:
+          type:
+          - number
+          - "null"
     CalculationRequest:
       type: object
       properties:
@@ -3040,7 +3050,17 @@ components:
           - EXTERNAL
           - INTERNAL
         rewardRub:
-          type: number
+          type:
+          - number
+          - "null"
+        rewardRatePercent:
+          type:
+          - number
+          - "null"
+        rewardCapRub:
+          type:
+          - number
+          - "null"
         rewardStatus:
           type: string
           enum:
@@ -3059,6 +3079,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ReferralItem"
+        rewardRatePercent:
+          type: number
+        rewardCapRub:
+          type: number
     CreditInputOptions:
       type: object
       properties:

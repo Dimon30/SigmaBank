@@ -1,5 +1,19 @@
 import type { Referral } from './api';
 
+const commissionMoney = new Intl.NumberFormat('ru-RU', {
+  style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 2,
+});
+const commissionPercent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 2 });
+
+export const formatCommission = (amount: number) => commissionMoney.format(amount);
+
+export function tariffText(terms: Pick<Referral, 'rewardRatePercent' | 'rewardCapRub'> & { rewardRub?: number | null }) {
+  if (terms.rewardRatePercent != null && terms.rewardCapRub != null) {
+    return `${commissionPercent.format(terms.rewardRatePercent / 100)} от суммы кредита по договору, максимум ${formatCommission(terms.rewardCapRub)}`;
+  }
+  return terms.rewardRub != null ? formatCommission(terms.rewardRub) : 'Условия недоступны';
+}
+
 export const referralNumber = (id: string) => id.slice(0, 8).toUpperCase();
 
 export const stages: Record<Referral['stage'], { title: string; next: string }> = {
