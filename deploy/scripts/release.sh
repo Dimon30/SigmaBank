@@ -35,7 +35,8 @@ export APP_COMMIT="$commit"
 "${compose[@]}" build
 # --wait ожидает живые контейнеры: одноразовый llm-init с exit 0 иначе считается сбоем.
 "${compose[@]}" up -d --no-build --wait --wait-timeout 300 postgres integration-mocks api client-web bank-web llm
-"${compose[@]}" run --rm --no-deps llm-init
+# Скрипт передаётся через bash -s: контейнер не должен читать оставшиеся команды из stdin.
+"${compose[@]}" run --rm --no-deps -T --interactive=false llm-init
 curl -fsS --max-time 10 http://127.0.0.1/healthz >/dev/null
 curl -fsS --max-time 10 http://127.0.0.1:8081/healthz >/dev/null
 curl -fsS --max-time 10 http://127.0.0.1:3001/healthz >/dev/null

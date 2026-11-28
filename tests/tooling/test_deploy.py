@@ -41,6 +41,9 @@ if os.environ.get('FAIL_COMMAND') in sys.argv[1:]:
 # Compose --wait считает завершившийся одноразовый контейнер ошибкой.
 if 'up' in sys.argv and '--wait' in sys.argv and ('api' not in sys.argv or 'llm-init' in sys.argv):
     sys.exit(17)
+# По умолчанию compose run забирает stdin, включая остаток SSH-скрипта bash -s.
+if 'run' in sys.argv and '--interactive=false' not in sys.argv:
+    sys.stdin.read()
 ''')
         self.executable('curl', '''#!/bin/sh
 if [ "${FAIL_HEALTH:-}" = "1" ]; then exit 22; fi
@@ -56,7 +59,8 @@ printf '%s\\n' '{"schemaVersion":"1"}'
         path.chmod(0o755)
 
     def release(self, **env):
-        return subprocess.run(['bash', str(ROOT / 'deploy/scripts/release.sh'), self.commit, self.run_id],
+        return subprocess.run(['bash', '-s', '--', self.commit, self.run_id],
+                              input=(ROOT / 'deploy/scripts/release.sh').read_text(),
                               env={**self.env, **env}, text=True, capture_output=True)
 
     def commands(self):
