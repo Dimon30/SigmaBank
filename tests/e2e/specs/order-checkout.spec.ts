@@ -9,6 +9,8 @@ const field = (page: Page, name: string) => page.getByRole('textbox', { name, ex
 
 const feederQuantity = (page: Page) => page.getByRole('combobox', { name: 'Количество: Модуль автоматической подачи', exact: true });
 const kitTotal = (page: Page) => page.locator('.order-total').filter({ hasText: 'Стоимость комплекта' });
+const shopDeadline = /Начать оформление заказа по этой цене можно до\s+\d{1,2}\s+[а-я]+.*\d{1,2}:\d{2}/i;
+const invitationDeadline = /Приглашение действительно до\s+\d{1,2}\s+[а-я]+.*\d{1,2}:\d{2}/i;
 
 async function configureFullKit(client: Page) {
   await client.goto(clientUrl + '/shop');
@@ -95,6 +97,8 @@ test('гость осматривает витрину, возвращается
 
   await button(client, 'Перейти к заказу').click();
   const summary = client.locator('section').filter({ has: client.getByRole('heading', { name: /^Заказ № / }) });
+  await expect(summary).toContainText(shopDeadline);
+  await expect(summary).not.toContainText(/приглаш/i);
   await expect(summary).toContainText('Станок с ЧПУ и обязательная установка');
   await expect(summary).not.toContainText('Модуль автоматической подачи');
   await expect(summary).toContainText(/17\s000\s000\s₽/);
@@ -157,10 +161,20 @@ test('заказ агента → предложение банка → выда
     const share = field(agent, 'Ссылка на заказ');
     await expect(share).toBeVisible();
     const client = await buyerContext.newPage();
-    await client.goto(await share.inputValue());
+    const orderUrl = await share.inputValue();
+    await client.goto(orderUrl);
     const orderHeading = client.getByRole('heading', { name: /^Заказ № / });
     const orderNumber = (await orderHeading.innerText()).replace('Заказ № ', '');
+    const summary = client.locator('section').filter({ has: orderHeading });
+    await expect(summary).toContainText('Вас приглашает Анна Орлова');
+    await expect(summary).toContainText(invitationDeadline);
+    await expect(summary).not.toContainText(shopDeadline);
     await financeOrder(client);
+    await client.goto(orderUrl);
+    const resume = client.getByRole('link', { name: 'Открыть мою заявку' });
+    await expect(resume).toBeVisible();
+    await expect(summary).not.toContainText(invitationDeadline);
+    await resume.click();
     const loanNumber = (await client.getByRole('heading', { name: /^Заявка КЗ-/ }).innerText()).replace('Заявка ', '');
     const orderCard = agent.getByRole('listitem').filter({ hasText: orderNumber });
     await button(agent, 'Обновить').click();
@@ -211,6 +225,8 @@ test('оплата покупки своими средствами закрыв
     await agent.goto(clientUrl + '/sales/login');
     await agent.getByRole('button', { name: /Анна Орлова/ }).click();
     const orderCard = agent.getByRole('listitem').filter({ hasText: number });
+    await expect(orderCard).toContainText('Заказ создан');
+    await expect(orderCard).not.toContainText(/приглаш/i);
     await orderCard.getByRole('button', { name: 'Подтвердить получение оплаты' }).click();
     await button(agent, 'Оплата получена').click();
     await expect(orderCard).toContainText('Кредитная заявка не создавалась');
@@ -222,6 +238,7 @@ test('оплата покупки своими средствами закрыв
     }
     await client.goto(orderUrl);
     await expect(client.getByRole('heading', { name: 'Магазин получил оплату' })).toBeVisible();
+    await expect(client.getByText(shopDeadline)).toHaveCount(0);
     await expect(submission).toHaveCount(0);
   } finally {
     await agent.close();
@@ -245,7 +262,7 @@ test('регистрация из расчёта сохраняет заказ, 
   await button(client, 'Рассчитать кредит').click();
   await client.getByLabel('Собственные средства', { exact: true }).fill('3500000');
   await client.getByLabel('Срок кредита', { exact: true }).selectOption('36');
-  await button(client, 'Подключить кабинет').click();
+  await button(client, 'Зарегистрироваться в SigmaBank').click();
   await client.reload();
   await registerTestCompany(client, request);
 
@@ -264,6 +281,7 @@ test('регистрация из расчёта сохраняет заказ, 
   await client.reload();
   const resume = client.getByRole('link', { name: 'Открыть мою заявку' });
   await expect(resume).toBeVisible();
+  await expect(client.getByText(shopDeadline)).toHaveCount(0);
   await resume.click();
   await expect(client).toHaveURL(draftUrl);
   expect(accepted).toEqual(1);

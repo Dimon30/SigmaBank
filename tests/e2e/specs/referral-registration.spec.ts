@@ -16,7 +16,7 @@ test('регистрация из приглашения возвращает к
     await client.goto(invitation);
     const inviter = client.getByRole('heading', { name: 'Вас приглашает Анна Орлова' });
     await expect(inviter).toBeVisible();
-    await client.getByRole('button', { name: 'Зарегистрироваться', exact: true }).click();
+    await client.getByRole('button', { name: 'Зарегистрироваться в SigmaBank', exact: true }).click();
     await client.reload();
 
     await registerTestCompany(client, request);

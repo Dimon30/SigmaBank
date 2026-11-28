@@ -43,7 +43,7 @@ export function GuestInvitation({ token }: { token: string }) {
       {user && <p>Сейчас открыт кабинет агента. Для входа или регистрации клиента в этой вкладке сеанс агента завершится. Чтобы сохранить его, откройте ссылку в окне инкогнито.</p>}
       <div className='sc-row'>
         <Button view='accent' onClick={() => enterAsClient('login')}>Войти</Button>
-        <Button view='secondary' onClick={() => enterAsClient('register')}>Зарегистрироваться</Button>
+        <Button view='secondary' onClick={() => enterAsClient('register')}>Зарегистрироваться в SigmaBank</Button>
       </div>
     </section>
   </main>;
