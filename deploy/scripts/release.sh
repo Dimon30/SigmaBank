@@ -17,6 +17,7 @@ export APP_COMMIT="$commit"
 "${compose[@]}" config --quiet
 "${compose[@]}" up -d --build --wait --wait-timeout 300
 curl -fsS --max-time 10 http://127.0.0.1/healthz >/dev/null
+curl -fsS --max-time 10 http://127.0.0.1:8081/healthz >/dev/null
 curl -fsS --max-time 10 http://127.0.0.1:3001/healthz >/dev/null
 curl -fsS --max-time 10 http://127.0.0.1/api/v1/system/info | grep -q 'schemaVersion'
 curl -fsS --max-time 10 http://127.0.0.1:3001/api/v1/system/info | grep -q 'schemaVersion'
