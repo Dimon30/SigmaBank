@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { requestId, ErrorPlate, formatMoney, Loading, useAuth } from '@smartcredit/shared';
 import { useRef, useState } from 'react';
 import { createOrder, useCatalog, type Catalog, type Selection } from './api';
+import { OrderQuantity } from './OrderQuantity';
 import './orders.css';
 
 type Source = 'SHOP' | 'AGENT';
@@ -54,13 +55,11 @@ function Composition({ source, onCreated, catalog }: Props & { catalog: Catalog 
       const quantity = quantityOf(item.sku);
       return <li key={item.sku}><div><strong>{item.name}</strong>
         <small>{formatMoney(item.unitPriceRub)} за единицу</small></div>
-        <select aria-label={'Количество: ' + item.name} className='order-choice'
-          disabled={create.isPending} value={quantity} onChange={(event) => {
-            setQuantities({ ...quantities, [item.sku]: Number(event.target.value) }); create.reset();
-          }}>
-          {!required && <option value={0}>Не включать</option>}
-          {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} шт.</option>)}
-        </select>
+        <OrderQuantity source={source} itemName={item.name} required={required} value={quantity}
+          disabled={create.isPending} onChange={(next) => {
+            setQuantities((current) => ({ ...current, [item.sku]: next }));
+            create.reset();
+          }} />
       </li>;
     })}</ul>
     <div className='order-total'><span>Стоимость комплекта</span><strong>{formatMoney(total)}</strong></div>
