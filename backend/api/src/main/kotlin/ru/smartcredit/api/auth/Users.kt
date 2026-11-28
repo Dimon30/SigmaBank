@@ -74,6 +74,13 @@ class UserRepository(private val jdbc: JdbcClient) {
         jdbc.sql("select * from users where lower(email) = lower(:email)").param("email", email)
             .query(mapper).optional().orElse(null)
 
+    fun updateProfile(id: UUID, fullName: String, position: String?, phone: String, email: String): User? {
+        jdbc.sql("update users set full_name=:name, position=:position, phone=:phone, email=:email where id=:id")
+            .param("id", id).param("name", fullName).param("position", position).param("phone", phone).param("email", email)
+            .update()
+        return findById(id)
+    }
+
     fun countClients(companyId: UUID): Long =
         jdbc.sql("select count(*) from users where company_id = :company and role = 'CLIENT'").param("company", companyId)
             .query(Long::class.java).single()

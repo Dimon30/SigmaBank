@@ -22,6 +22,7 @@ data class AppProperties(
 
     data class Integrations(
         val mocksBaseUrl: String = "http://localhost:8090",
+        val kontragentProApiKey: String = "",
         val connectTimeout: Duration = Duration.ofSeconds(2),
         val readTimeout: Duration = Duration.ofSeconds(5),
     )
