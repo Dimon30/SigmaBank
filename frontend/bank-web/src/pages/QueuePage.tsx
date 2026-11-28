@@ -7,13 +7,13 @@ import { Page, useAuth, type QueueGroup } from '@smartcredit/shared';
 import { useQueue } from '../api';
 import { QueueResults } from '../components/queue/QueueResults';
 
-const GROUPS: { key: QueueGroup | null; title: string }[] = [
+const GROUPS = [
   { key: 'REVIEW', title: 'Ждут решения' },
   { key: 'PIPELINE', title: 'Конвейер' },
   { key: 'CLIENT', title: 'Ждут клиента' },
   { key: 'CLOSED', title: 'Завершены' },
   { key: null, title: 'Все' },
-];
+] as const satisfies readonly { key: QueueGroup | null; title: string }[];
 
 function tabIndexForKey(key: string, index: number): number | null {
   switch (key) {
@@ -34,8 +34,10 @@ export function QueuePage() {
   const groupParam = params.get('group');
   const group = groupParam === 'ALL' ? null : GROUPS.find((g) => g.key === groupParam)?.key ?? 'REVIEW';
   const mine = params.get('mine') === 'true';
-  const q = params.get('q') ?? '';
-  const page = Math.max(0, Number(params.get('page')) || 0);
+  const q = (params.get('q') ?? '').slice(0, 200);
+  const pageParam = params.get('page');
+  const parsedPage = pageParam !== null && /^\d+$/.test(pageParam) ? Number(pageParam) : 0;
+  const page = Number.isSafeInteger(parsedPage) && parsedPage >= 0 && parsedPage <= 10_000 ? parsedPage : 0;
   const [searchQuery, setSearchQuery] = useState(q);
   useEffect(() => {
     const timer = window.setTimeout(() => setSearchQuery(q), 180);
@@ -50,7 +52,7 @@ export function QueuePage() {
   }, { replace: true });
   const setGroup = (value: QueueGroup | null) => updateFilter('group', value ?? 'ALL');
   const queue = useQueue(group, mine, searchQuery, page);
-  const counts = queue.data?.counts as Record<string, number> | undefined;
+  const counts = queue.data?.counts;
   const busy = queue.isLoading || queue.isPlaceholderData || q !== searchQuery;
   const total = queue.data?.total;
   const selectedId = `queue-tab-${group ?? 'ALL'}`;
@@ -58,8 +60,10 @@ export function QueuePage() {
     const next = tabIndexForKey(event.key, index);
     if (next == null) return;
     event.preventDefault();
-    setGroup(GROUPS[next].key);
-    document.getElementById(`queue-tab-${GROUPS[next].key ?? 'ALL'}`)?.focus();
+    const nextGroup = GROUPS[next];
+    if (!nextGroup) return;
+    setGroup(nextGroup.key);
+    document.getElementById(`queue-tab-${nextGroup.key ?? 'ALL'}`)?.focus();
   };
 
   return (

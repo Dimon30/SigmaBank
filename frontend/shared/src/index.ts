@@ -13,3 +13,5 @@ export * from './ui/Documents';
 export * from './ui/AiNote';
 export { SystemStatus } from './SystemStatus';
 export { startTelemetry } from './telemetry';
+
+export { fieldProblems, isFiniteNumber, numericField, textField } from './api/validation';

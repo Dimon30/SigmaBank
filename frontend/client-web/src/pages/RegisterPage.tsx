@@ -5,13 +5,14 @@ import { PasswordInput } from '@alfalab/core-components-password-input';
 import { Plate } from '@alfalab/core-components-plate';
 import { Select } from '@alfalab/core-components-select';
 import { Typography } from '@alfalab/core-components-typography';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import {
   ApiError,
   API_AVAILABLE,
   Fact,
   formatDate,
+  fieldProblems,
   unwrap,
   useAuth,
   type FieldProblem,
@@ -44,6 +45,8 @@ export function RegisterPage() {
   const [problems, setProblems] = useState<FieldProblem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'lookup' | 'submit' | null>(null);
+  const lookupGeneration = useRef(0);
+  const submitting = useRef(false);
 
   if (user) return <Navigate to='/' replace />;
 
@@ -56,36 +59,46 @@ export function RegisterPage() {
 
   const lookup = async () => {
     if (!API_AVAILABLE) return;
+    const inn = form.inn;
+    if (inn.length !== 10 && inn.length !== 12) {
+      setProblems((ps) => [...ps.filter((p) => p.field !== 'inn'), { field: 'inn', message: 'Введите ИНН из 10 или 12 цифр' }]);
+      return;
+    }
+    const generation = ++lookupGeneration.current;
     setBusy('lookup');
     setError(null);
     setCompany(null);
     try {
-      const found = await unwrap(api.GET('/api/v1/auth/registration/company', { params: { query: { inn: form.inn } } }));
+      const found = await unwrap(api.GET('/api/v1/auth/registration/company', { params: { query: { inn } } }));
+      if (generation !== lookupGeneration.current) return;
       setCompany(found);
       set({ position: found.positions[0] ?? '' });
-      prefillHead(found, found.positions[0]);
+      prefillHead(found, found.positions[0] ?? '');
     } catch (e) {
+      if (generation !== lookupGeneration.current) return;
       const message = e instanceof ApiError ? e.message : 'Не удалось проверить ИНН';
       setProblems((ps) => [...ps.filter((p) => p.field !== 'inn'), { field: 'inn', message }]);
     } finally {
-      setBusy(null);
+      if (generation === lookupGeneration.current) setBusy(null);
     }
   };
 
   /** Руководитель или сам ИП — ФИО берём из реестра, если поля ещё пустые. */
   const prefillHead = (c: RegistrationCompany, position: string) => {
     if (position !== c.positions[0] || !c.headName) return;
-    const [lastName = '', firstName = '', ...rest] = c.headName.split(' ').map((w) => w.charAt(0) + w.slice(1).toLowerCase());
+    const [lastName = '', firstName = '', ...rest] = c.headName.trim().split(/\s+/).filter(Boolean)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
     setForm((f) => (f.lastName || f.firstName ? f : { ...f, lastName, firstName, middleName: rest.join(' ') }));
   };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!API_AVAILABLE) return;
+    if (!API_AVAILABLE || submitting.current) return;
     if (form.password !== repeat) {
       setProblems((ps) => [...ps, { field: 'repeat', message: 'Пароли не совпадают' }]);
       return;
     }
+    submitting.current = true;
     setBusy('submit');
     setError(null);
     try {
@@ -93,18 +106,20 @@ export function RegisterPage() {
       startSession(response);
       navigate('/', { replace: true });
     } catch (err) {
-      if (err instanceof ApiError && Array.isArray(err.details)) {
-        setProblems(err.details as FieldProblem[]);
+      const details = err instanceof ApiError ? fieldProblems(err.details) : [];
+      if (err instanceof ApiError && details.length > 0) {
+        setProblems(details);
         setError(err.code === 'VALIDATION_ERROR' ? 'Проверьте поля, отмеченные красным' : err.message);
       } else {
         setError(err instanceof ApiError ? err.message : 'Не удалось зарегистрироваться');
       }
     } finally {
+      submitting.current = false;
       setBusy(null);
     }
   };
 
-  const canSubmit = company?.active && !company.alreadyRegistered;
+  const canSubmit = company?.active && !company.alreadyRegistered && company.positions.length > 0;
 
   return (
     <div className='sc-login sc-register'>
@@ -132,11 +147,14 @@ export function RegisterPage() {
             <Input
               label='ИНН организации или ИП'
               block
+              disabled={busy === 'submit'}
               inputMode='numeric'
               maxLength={12}
               value={form.inn}
               error={problem('inn')}
               onChange={(_, { value }) => {
+                lookupGeneration.current += 1;
+                setBusy((current) => current === 'lookup' ? null : current);
                 set({ inn: value.replace(/\D/g, '') });
                 setCompany(null);
               }}
@@ -148,7 +166,7 @@ export function RegisterPage() {
                 }
               }}
             />
-            <Button view='secondary' size={56} loading={busy === 'lookup'} disabled={!API_AVAILABLE || form.inn.length < 10} onClick={() => void lookup()}>
+            <Button view='secondary' size={56} loading={busy === 'lookup'} disabled={!API_AVAILABLE || busy === 'submit' || (form.inn.length !== 10 && form.inn.length !== 12)} onClick={() => void lookup()}>
               Найти
             </Button>
           </div>
@@ -162,12 +180,13 @@ export function RegisterPage() {
                 2. Представитель компании
               </Typography.Title>
               <div className='sc-grid sc-grid--3'>
-                <Input label='Фамилия' block value={form.lastName} error={problem('lastName')} autoComplete='family-name' onChange={(_, { value }) => set({ lastName: value })} />
-                <Input label='Имя' block value={form.firstName} error={problem('firstName')} autoComplete='given-name' onChange={(_, { value }) => set({ firstName: value })} />
+                <Input label='Фамилия' block disabled={busy === 'submit'} value={form.lastName} error={problem('lastName')} autoComplete='family-name' onChange={(_, { value }) => set({ lastName: value })} />
+                <Input label='Имя' block disabled={busy === 'submit'} value={form.firstName} error={problem('firstName')} autoComplete='given-name' onChange={(_, { value }) => set({ firstName: value })} />
                 <Input
                   label='Отчество'
                   hint='Если есть'
                   block
+                  disabled={busy === 'submit'}
                   value={form.middleName ?? ''}
                   error={problem('middleName')}
                   autoComplete='additional-name'
@@ -178,9 +197,10 @@ export function RegisterPage() {
                 <Select
                   label='Должность'
                   block
+                  disabled={busy === 'submit'}
                   options={company.positions.map((p) => ({ key: p, content: p }))}
-                  selected={form.position || undefined}
-                  error={problem('position')}
+                  selected={form.position || null}
+                  {...(problem('position') ? { error: problem('position') } : {})}
                   onChange={({ selected }) => {
                     if (!selected) return;
                     set({ position: selected.key });
@@ -191,13 +211,14 @@ export function RegisterPage() {
                   label='Мобильный телефон'
                   hint='+7 9XX XXX-XX-XX'
                   block
+                  disabled={busy === 'submit'}
                   inputMode='tel'
                   value={form.phone}
                   error={problem('phone')}
                   autoComplete='tel'
                   onChange={(_, { value }) => set({ phone: value })}
                 />
-                <Input label='Email' block inputMode='email' value={form.email} error={problem('email')} autoComplete='email' onChange={(_, { value }) => set({ email: value })} />
+                <Input label='Email' block disabled={busy === 'submit'} inputMode='email' value={form.email} error={problem('email')} autoComplete='email' onChange={(_, { value }) => set({ email: value })} />
               </div>
             </section>
 
@@ -210,6 +231,7 @@ export function RegisterPage() {
                   label='Логин'
                   hint='Латинские буквы, цифры, точка, дефис'
                   block
+                  disabled={busy === 'submit'}
                   value={form.login}
                   error={problem('login')}
                   autoComplete='username'
@@ -219,6 +241,7 @@ export function RegisterPage() {
                   label='Пароль'
                   hint='Не короче 8 символов, буквы и цифры'
                   block
+                  disabled={busy === 'submit'}
                   value={form.password}
                   error={problem('password')}
                   autoComplete='new-password'
@@ -227,6 +250,7 @@ export function RegisterPage() {
                 <PasswordInput
                   label='Повторите пароль'
                   block
+                  disabled={busy === 'submit'}
                   value={repeat}
                   error={problem('repeat')}
                   autoComplete='new-password'
@@ -244,12 +268,14 @@ export function RegisterPage() {
             <section className='sc-register__section'>
               <Checkbox
                 label='Даю согласие на обработку персональных данных в соответствии с Федеральным законом № 152-ФЗ «О персональных данных»'
+                disabled={busy === 'submit'}
                 checked={form.personalDataConsent}
                 error={problem('personalDataConsent')}
                 onChange={(_, { checked }) => set({ personalDataConsent: checked })}
               />
               <Checkbox
                 label='Подтверждаю, что вправе действовать от имени компании'
+                disabled={busy === 'submit'}
                 checked={form.authorityConfirmed}
                 error={problem('authorityConfirmed')}
                 onChange={(_, { checked }) => set({ authorityConfirmed: checked })}
@@ -261,7 +287,7 @@ export function RegisterPage() {
                 {error}
               </Plate>
             )}
-            <Button type='submit' view='accent' block loading={busy === 'submit'}>
+            <Button type='submit' view='accent' block loading={busy === 'submit'} disabled={busy === 'submit'}>
               Подключить кабинет
             </Button>
           </>

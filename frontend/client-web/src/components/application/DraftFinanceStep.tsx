@@ -55,8 +55,9 @@ export function DraftFinanceStep({
             inputMode='numeric'
             value={finance?.employees?.toString() ?? ''}
             onChange={(_, { value }) => {
-              const n = value.replace(/\D/g, '');
-              onFinanceChange({ employees: n ? Number(n) : null });
+              const digits = value.replace(/\D/g, '');
+              const count = digits ? Number(digits) : null;
+              onFinanceChange({ employees: count !== null && Number.isSafeInteger(count) ? count : null });
             }}
           />
         </div>

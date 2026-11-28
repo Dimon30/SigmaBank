@@ -11,7 +11,7 @@ import { startTelemetry } from '@smartcredit/shared';
 startTelemetry('client-web');
 import '@smartcredit/shared/design.css';
 
-const Router = import.meta.env.VITE_PAGES === 'true' ? HashRouter : BrowserRouter;
+const Router = import.meta.env['VITE_PAGES'] === 'true' ? HashRouter : BrowserRouter;
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 5_000 } },

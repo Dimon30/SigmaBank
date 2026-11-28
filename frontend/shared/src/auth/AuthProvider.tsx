@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { createApiClient, unwrap, type ApiClient } from '../api/client';
 import { ApiError } from '../api/http';
 import type { Role, TokenResponse, UserView } from '../api/types';
+import { isSession, isUser, readSession } from './session';
 
 interface AuthApi {
   api: ApiClient;
@@ -16,15 +18,6 @@ interface AuthApi {
 }
 
 const AuthContext = createContext<AuthApi | null>(null);
-
-function readSession<T>(key: string): T | null {
-  try {
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
-  } catch {
-    return null;
-  }
-}
 
 function writeSession(key: string, value: unknown) {
   try {
@@ -50,30 +43,39 @@ export function AuthProvider({
   wrongAppMessage: string;
   children: ReactNode;
 }) {
+  const queryClient = useQueryClient();
+  const sessionGeneration = useRef(0);
   const [session, setSession] = useState<TokenResponse | null>(() => {
-    const saved = readSession<TokenResponse>(storageKey);
-    return saved && new Date(saved.expiresAt) > new Date() ? saved : null;
+    const saved = readSession(storageKey, roles);
+    return saved && isSession(saved) ? saved : null;
   });
   const tokenRef = useRef<string | null>(session?.accessToken ?? null);
 
   const logout = useCallback(() => {
+    sessionGeneration.current += 1;
     tokenRef.current = null;
     writeSession(storageKey, null);
     setSession(null);
-  }, [storageKey]);
+    queryClient.clear();
+  }, [queryClient, storageKey]);
 
   const api = useMemo(() => createApiClient(() => tokenRef.current, logout), [logout]);
 
   const accept = useCallback(
     (response: TokenResponse) => {
+      if (!isSession(response)) {
+        throw new ApiError(502, 'INVALID_SESSION', 'Сервер вернул некорректную или истёкшую сессию');
+      }
       if (!roles.includes(response.user.role)) {
         throw new ApiError(403, 'WRONG_APP', wrongAppMessage);
       }
+      sessionGeneration.current += 1;
       tokenRef.current = response.accessToken;
       writeSession(storageKey, response);
+      queryClient.clear();
       setSession(response);
     },
-    [roles, storageKey, wrongAppMessage],
+    [queryClient, roles, storageKey, wrongAppMessage],
   );
 
   const login = useCallback(
@@ -92,15 +94,22 @@ export function AuthProvider({
 
   // Сессия из хранилища могла устареть (например, после сброса демо-данных) — проверяем её на сервере
   useEffect(() => {
-    if (!tokenRef.current) return;
+    const checkedToken = tokenRef.current;
+    if (!checkedToken) return;
+    const generation = sessionGeneration.current;
+    const isCurrentSession = () => sessionGeneration.current === generation && tokenRef.current === checkedToken;
     api
       .GET('/api/v1/auth/me')
       .then(({ data, response }) => {
-        if (!response.ok || !data) logout();
-        else setSession((s) => (s ? { ...s, user: data } : s));
+        if (!isCurrentSession()) return;
+        if (!response.ok || !data || !isUser(data) || !roles.includes(data.role)) logout();
+        else setSession((s) => (s && s.accessToken === checkedToken ? { ...s, user: data } : s));
       })
-      .catch(() => undefined);
-  }, [api, logout]);
+      .catch((error: unknown) => {
+        // A network failure should not destroy a valid persisted session. A stale 401 is ignored.
+        if (isCurrentSession() && error instanceof ApiError && error.status === 401) logout();
+      });
+  }, [api, logout, roles]);
 
   const value = useMemo(
     () => ({ api, user: session?.user ?? null, token: session?.accessToken ?? null, login, demoLogin, startSession: accept, logout }),
