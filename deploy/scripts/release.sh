@@ -34,13 +34,19 @@ export APP_COMMIT="$commit"
 # Не трогаем работающие контейнеры, пока сборка всех образов не завершилась.
 "${compose[@]}" build
 # --wait ожидает живые контейнеры: одноразовый llm-init с exit 0 иначе считается сбоем.
-"${compose[@]}" up -d --no-build --wait --wait-timeout 300 postgres integration-mocks api client-web bank-web llm
+"${compose[@]}" up -d --no-build --wait --wait-timeout 300 postgres integration-mocks api client-web bank-web llm gateway certbot
 # Скрипт передаётся через bash -s: контейнер не должен читать оставшиеся команды из stdin.
 "${compose[@]}" run --rm --no-deps -T --interactive=false llm-init
-curl -fsS --max-time 10 http://127.0.0.1/healthz >/dev/null
-curl -fsS --max-time 10 http://127.0.0.1:8081/healthz >/dev/null
-curl -fsS --max-time 10 http://127.0.0.1:3001/healthz >/dev/null
-curl -fsS --max-time 10 http://127.0.0.1/api/v1/system/info | grep -q 'schemaVersion'
-curl -fsS --max-time 10 http://127.0.0.1:3001/api/v1/system/info | grep -q 'schemaVersion'
+# Проверяем публично доверенный IP-сертификат локально, в том числе на сервере за NAT.
+public_ip=$("${compose[@]}" exec -T gateway printenv PUBLIC_IP </dev/null)
+authority="$public_ip"
+if [[ "$public_ip" == *:* ]]; then authority="[$public_ip]"; fi
+for port in 443 8444; do
+  url="https://${authority}:${port}"
+  check=(curl --fail --silent --show-error --noproxy '*' --max-time 10 --connect-to ":${port}:127.0.0.1:${port}")
+  # При первой установке HTTP-01 уже доступен, HTTPS появится после выпуска сертификата.
+  "${check[@]}" --retry 60 --retry-delay 5 --retry-max-time 300 --retry-all-errors -o /dev/null "$url/healthz"
+  "${check[@]}" "$url/api/v1/system/info" | grep -q 'schemaVersion'
+done
 ln -sfn "$release" "$root/current"
 printf 'Release %s is healthy\n' "$commit"

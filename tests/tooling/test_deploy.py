@@ -17,7 +17,7 @@ class ReleaseTests(unittest.TestCase):
         self.home = Path(self.tmp.name).resolve()
         self.root = self.home / 'sigmabank'
         (self.root / 'shared').mkdir(parents=True)
-        (self.root / 'shared/.env').write_text('DB_PASSWORD=test\nJWT_SECRET=test-secret-at-least-32-bytes-long\n')
+        (self.root / 'shared/.env').write_text('PUBLIC_IP=192.0.2.40\nDB_PASSWORD=test\nJWT_SECRET=test-secret-at-least-32-bytes-long\n')
         self.previous = self.root / 'previous'
         self.previous.mkdir()
         (self.root / 'current').symlink_to(self.previous)
@@ -38,6 +38,9 @@ with open(os.environ['COMMAND_LOG'], 'a') as log:
     log.write(json.dumps(sys.argv[1:]) + '\\n')
 if os.environ.get('FAIL_COMMAND') in sys.argv[1:]:
     sys.exit(42)
+if sys.argv[-2:] == ['printenv', 'PUBLIC_IP']:
+    sys.stdin.read()  # compose exec также может присоединить stdin SSH.
+    print('192.0.2.40')
 # Compose --wait считает завершившийся одноразовый контейнер ошибкой.
 if 'up' in sys.argv and '--wait' in sys.argv and ('api' not in sys.argv or 'llm-init' in sys.argv):
     sys.exit(17)
@@ -108,8 +111,13 @@ printf '%s\\n' '{"schemaVersion":"1"}'
         services = json.loads(result.stdout)['services']
         release = (self.root / 'current').resolve()
         for service, directory in [('api', 'backend'), ('integration-mocks', 'backend'),
-                                   ('client-web', 'frontend'), ('bank-web', 'frontend')]:
+                                   ('client-web', 'frontend'), ('bank-web', 'frontend'),
+                                   ('gateway', 'deploy/https/gateway')]:
             self.assertEqual(Path(services[service]['build']['context']), release / directory)
+        self.assertEqual({name for name, service in services.items() if service.get('ports')}, {'gateway'})
+        self.assertEqual({int(p['published']) for p in services['gateway']['ports']}, {80, 443, 8444})
+        self.assertTrue(set(services['gateway']['networks']).isdisjoint(services['postgres']['networks']))
+        self.assertTrue(set(services['certbot']['networks']).isdisjoint(services['postgres']['networks']))
 
 
 if __name__ == '__main__':
