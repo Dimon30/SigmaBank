@@ -1,7 +1,7 @@
 import type { components } from './schema';
 import type { ApplicationForm, ApplicationView, Dossier } from './types';
-import { invalidResponse } from './errors';
-import { isFiniteNumber, isRecord } from './validation';
+import { invalidResponse } from './errors.ts';
+import { isFiniteNumber, isRecord } from './validation.ts';
 
 type S = components['schemas'];
 type ApplicationResponse = {
@@ -26,7 +26,7 @@ function hasKeys(value: Record<string, unknown>, keys: readonly string[]): boole
 const applicationResponse = (value: unknown): value is S['ApplicationView'] =>
   isRecord(value) && isRecord(value['details']) && isRecord(value['details']['identity'])
     && hasKeys(value['details']['identity'], ['id', 'number', 'status', 'statusTitle'])
-    && isRecord(value['details']['form']) && hasKeys(value['details']['form'], ['amount', 'termMonths', 'purposeDescription', 'form', 'bkiConsent'])
+    && isRecord(value['details']['form']) && 'form' in value['details']['form']
     && isRecord(value['details']['lifecycle']) && hasKeys(value['details']['lifecycle'], ['stage', 'progress', 'canEdit', 'canCancel', 'version'])
     && isRecord(value['terms']) && hasKeys(value['terms'], ['product', 'purpose', 'requiredDocuments', 'estimate'])
     && isRecord(value['credit']) && isRecord(value['credit']['review'])
@@ -36,10 +36,9 @@ const applicationResponse = (value: unknown): value is S['ApplicationView'] =>
 const dossierResponse = (value: unknown): value is S['Dossier'] => {
   if (!isRecord(value) || !isRecord(value['context']) || !isRecord(value['context']['application'])
     || !isRecord(value['context']['application']['details']) || !isRecord(value['context']['application']['actions'])
-    || !hasKeys(value['context']['application']['details'], ['id', 'number', 'status', 'form', 'version'])
-    || !hasKeys(value['context']['application']['actions'], ['canAssign', 'canDecide', 'canRequestInfo', 'decisionLimit'])
+    || !('form' in value['context']['application']['details'])
     || !isRecord(value['context']['company']) || !Array.isArray(value['context']['documents'])
-    || !isRecord(value['sourcesSection']) || !hasKeys(value['sourcesSection'], ['taxpayer', 'statements', 'creditReport', 'turnover', 'states'])
+    || !isRecord(value['sourcesSection'])
     || !Array.isArray(value['sourcesSection']['states'])
     || !isRecord(value['credit']) || !isRecord(value['credit']['assessment'])
     || !hasKeys(value['credit']['assessment'], ['decisions', 'recommendedOffer', 'offer', 'infoRequest'])
@@ -117,7 +116,8 @@ export function dossierView(value: S['Dossier']): Dossier {
 }
 
 export function apiPayload<T>(value: T): ApiPayload<T> {
-  if (isRecord(value) && 'details' in value) {
+  if (isRecord(value) && isRecord(value['details'])
+    && ('identity' in value['details'] || 'lifecycle' in value['details'] || 'terms' in value || 'credit' in value)) {
     if (!applicationResponse(value)) throw invalidResponse();
     return applicationView(value) as ApiPayload<T>;
   }
