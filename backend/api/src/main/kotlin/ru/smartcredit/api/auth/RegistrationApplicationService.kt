@@ -9,7 +9,6 @@ import ru.smartcredit.api.common.ApiException
 import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.common.NotFoundException
 import ru.smartcredit.api.common.Jsonb
-import ru.smartcredit.api.document.DocumentVault
 import ru.smartcredit.fns.EntityKind
 import ru.smartcredit.fns.RegistryExtract
 import java.security.MessageDigest
@@ -52,7 +51,7 @@ class RegistrationApplicationService internal constructor(
     private val preparation: RegistrationPreparation,
     private val repository: RegistrationApplicationRepository,
     private val imageProcessor: PassportImageProcessor,
-    private val vault: DocumentVault,
+    private val documents: RegistrationDocumentCipher,
     private val json: Jsonb,
     private val passwords: PasswordEncoder,
     private val credentials: RegistrationCredentials,
@@ -75,9 +74,9 @@ class RegistrationApplicationService internal constructor(
             passwordHash = passwords.encode(request.password)!!,
             extract = prepared.extract,
         )
-        val sealedApplicant = vault.seal(json.write(applicant).encodeToByteArray(), ByteArray(0))
-        val sealedPage2 = vault.seal(page2, "passport-page-2".encodeToByteArray())
-        val sealedPage3 = vault.seal(page3, "passport-page-3".encodeToByteArray())
+        val sealedApplicant = documents.seal(json.write(applicant).encodeToByteArray())
+        val sealedPage2 = documents.seal(page2)
+        val sealedPage3 = documents.seal(page3)
         val id = UUID.randomUUID()
         val token = ByteArray(TOKEN_BYTES).also(random::nextBytes)
         val accessToken = Base64.getUrlEncoder().withoutPadding().encodeToString(token)
@@ -87,11 +86,11 @@ class RegistrationApplicationService internal constructor(
                 id = id,
                 status = RegistrationApplicationStatus.PENDING,
                 statusTokenHash = sha256(accessToken.encodeToByteArray()),
-                applicantCiphertext = sealedApplicant.file,
+                applicantCiphertext = sealedApplicant.ciphertext,
                 applicantWrappedKey = sealedApplicant.wrappedKey,
-                passportPage2 = sealedPage2.file,
+                passportPage2 = sealedPage2.ciphertext,
                 passportPage2WrappedKey = sealedPage2.wrappedKey,
-                passportPage3 = sealedPage3.file,
+                passportPage3 = sealedPage3.ciphertext,
                 passportPage3WrappedKey = sealedPage3.wrappedKey,
                 submittedAt = now,
                 reviewedAt = null,
@@ -142,7 +141,7 @@ class RegistrationApplicationService internal constructor(
             ?: throw NotFoundException("Фото паспорта удалено")
         val wrappedKey = (if (page == 2) row.passportPage2WrappedKey else row.passportPage3WrappedKey)
             ?: throw NotFoundException("Фото паспорта удалено")
-        return vault.openFile(ciphertext, wrappedKey)
+        return documents.open(ciphertext, wrappedKey)
     }
 
     @Transactional
@@ -174,7 +173,7 @@ class RegistrationApplicationService internal constructor(
     private fun openApplicant(row: RegistrationApplicationRow): StoredRegistrationApplicant {
         val ciphertext = row.applicantCiphertext ?: throw NotFoundException("Данные заявки удалены")
         val wrappedKey = row.applicantWrappedKey ?: throw NotFoundException("Данные заявки удалены")
-        return json.read(vault.openFile(ciphertext, wrappedKey).decodeToString(), StoredRegistrationApplicant::class.java)
+        return json.read(documents.open(ciphertext, wrappedKey).decodeToString(), StoredRegistrationApplicant::class.java)
     }
 
     private fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
