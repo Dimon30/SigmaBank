@@ -43,10 +43,27 @@ def substitute(text):
     return re.sub(r"\{\{(\w+)\}\}", lambda m: str(variables.get(m.group(1), m.group(0))), text)
 
 
-def multipart(content):
+def multipart(fields):
     boundary = uuid.uuid4().hex
-    body = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="declaration-scan.png"\r\n'
-            "Content-Type: image/png\r\n\r\n").encode() + content + f"\r\n--{boundary}--\r\n".encode()
+    parts = []
+    for field in fields:
+        name = field["key"]
+        if field.get("type") == "file":
+            src = field.get("src") or ""
+            content = (ROOT / src).read_bytes() if src else last_binary
+            filename = pathlib.Path(src).name if src else "declaration-scan.png"
+            content_type = "image/png"
+            header = (f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; '
+                      f'filename="{filename}"\r\nContent-Type: {content_type}\r\n\r\n').encode()
+            parts.append(header + content + b"\r\n")
+        else:
+            value = substitute(field.get("value", ""))
+            content_type = field.get("contentType")
+            header = f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n'
+            if content_type:
+                header += f"Content-Type: {content_type}\r\n"
+            parts.append(header.encode() + b"\r\n" + value.encode() + b"\r\n")
+    body = b"".join(parts) + f"--{boundary}--\r\n".encode()
     return body, f"multipart/form-data; boundary={boundary}"
 
 
@@ -59,7 +76,7 @@ def send(item):
     if r.get("body", {}).get("mode") == "raw":
         data = substitute(r["body"]["raw"]).encode()
     elif r.get("body", {}).get("mode") == "formdata":
-        data, headers["Content-Type"] = multipart(last_binary)
+        data, headers["Content-Type"] = multipart(r["body"].get("formdata", []))
     req = urllib.request.Request(url, data=data, method=r["method"], headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:

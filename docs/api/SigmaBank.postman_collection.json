@@ -335,26 +335,34 @@
           "name": "Регистрация представителя",
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [],
             "url": {
               "raw": "{{baseUrl}}/auth/register"
             },
             "body": {
-              "mode": "raw",
-              "raw": "{\n  \"inn\": \"{{registrationInn}}\",\n  \"lastName\": \"Лебедев\",\n  \"firstName\": \"Николай\",\n  \"middleName\": \"Петрович\",\n  \"position\": \"Генеральный директор\",\n  \"phone\": \"+7 912 345-67-89\",\n  \"email\": \"n.lebedev@example.com\",\n  \"login\": \"n.lebedev\",\n  \"password\": \"Servis2026\",\n  \"personalDataConsent\": true,\n  \"authorityConfirmed\": true\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "request",
+                  "contentType": "application/json",
+                  "type": "text",
+                  "value": "{\n  \"inn\": \"{{registrationInn}}\",\n  \"lastName\": \"Лебедев\",\n  \"firstName\": \"Николай\",\n  \"middleName\": \"Петрович\",\n  \"position\": \"Генеральный директор\",\n  \"phone\": \"+7 912 345-67-89\",\n  \"email\": \"n.lebedev@example.com\",\n  \"login\": \"n.lebedev\",\n  \"password\": \"Servis2026\",\n  \"personalDataConsent\": true,\n  \"authorityConfirmed\": true\n}"
+                },
+                {
+                  "key": "passportPage2",
+                  "type": "file",
+                  "src": "tests/api/fixtures/passport-sample.png"
+                },
+                {
+                  "key": "passportPage3",
+                  "type": "file",
+                  "src": "tests/api/fixtures/passport-sample.png"
                 }
-              }
+              ]
             },
             "description": "Повторный запрос с тем же ИНН вернёт 409 COMPANY_ALREADY_REGISTERED — это ожидаемо."
-          }
+          },
+          "description": "Заявка отправляется multipart/form-data с JSON-полем request и тестовыми файлами страниц паспорта. В реальном запросе используйте фото страниц 2 и 3."
         }
       ]
     },
