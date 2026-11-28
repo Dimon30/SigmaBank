@@ -73,6 +73,8 @@ class DemoDocumentController(
 
 internal fun downloadDocument(file: DocumentFile): ResponseEntity<ByteArray> = ResponseEntity.ok()
     .contentType(MediaType.parseMediaType(file.contentType))
+    .header(HttpHeaders.CACHE_CONTROL, "no-store")
+    .header(HttpHeaders.PRAGMA, "no-cache")
     .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(file.fileName, StandardCharsets.UTF_8).build().toString())
     .body(file.bytes)
 

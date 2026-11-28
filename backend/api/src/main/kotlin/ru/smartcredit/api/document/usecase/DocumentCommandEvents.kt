@@ -15,6 +15,6 @@ class DocumentCommandEvents(private val events: EventRepository) {
     }
     fun removed(app: Application, user: CurrentUser, document: StoredDocument) {
         events.append(app, EventTypes.DOCUMENT_REMOVED, ActorType.CLIENT, user.id, user.name,
-            payload = mapOf("documentId" to document.id, "fileName" to document.fileName))
+            payload = mapOf("documentId" to document.id))
     }
 }

@@ -16,9 +16,12 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import ru.smartcredit.api.application.ApplicationEvent
+import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.auth.CurrentUser
+import ru.smartcredit.api.auth.Role
 import ru.smartcredit.api.common.Jsonb
+import ru.smartcredit.api.document.DocumentPermissionRepository
 import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -39,10 +42,11 @@ data class StreamEvent(
  * подписчикам по SSE. Клиент получает события своей компании, сотрудники банка — все.
  */
 @Component
-class EventStream(private val events: EventRepository, private val json: Jsonb) {
+class EventStream(private val events: EventRepository, private val json: Jsonb,
+    private val applications: ApplicationRepository, private val documentPermissions: DocumentPermissionRepository) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    private class Subscriber(val emitter: SseEmitter, val companyId: UUID?, val employee: Boolean, var cursor: Long, val expiresAt: java.time.Instant)
+    private class Subscriber(val emitter: SseEmitter, val user: CurrentUser, val companyId: UUID?, var cursor: Long, val expiresAt: java.time.Instant)
 
     private val subscribers = ConcurrentHashMap<UUID, Subscriber>()
 
@@ -50,7 +54,7 @@ class EventStream(private val events: EventRepository, private val json: Jsonb) 
         val companyId = if (user.isEmployee) null else user.requireCompany()
         val emitter = SseEmitter(Duration.ofMinutes(30).toMillis())
         val id = UUID.randomUUID()
-        val subscriber = Subscriber(emitter, companyId, user.isEmployee, lastEventId ?: events.latestId(), expiresAt)
+        val subscriber = Subscriber(emitter, user, companyId, lastEventId ?: events.latestId(), expiresAt)
         subscribers[id] = subscriber
         emitter.onCompletion { subscribers.remove(id) }
         emitter.onTimeout { subscribers.remove(id) }
@@ -74,7 +78,10 @@ class EventStream(private val events: EventRepository, private val json: Jsonb) 
                 val id=entry.key; val s=entry.value
                 synchronized(s) {
                     if (java.time.Instant.now().isAfter(s.expiresAt)) { s.emitter.complete(); subscribers.remove(id) }
-                    else batch.filter { it.id>s.cursor }.forEach { event -> if (send(id,s,event)) s.cursor=event.id }
+                    else batch.filter { it.id>s.cursor }.forEach { event ->
+                        if (visible(s.user, event) && !send(id,s,event)) return@forEach
+                        s.cursor = event.id
+                    }
                 }
             }
         }
@@ -84,7 +91,8 @@ class EventStream(private val events: EventRepository, private val json: Jsonb) 
         if (java.time.Instant.now().isAfter(s.expiresAt)) { s.emitter.complete(); subscribers.remove(id); return@synchronized }
         // Bounded batch per subscriber; the next notification/poll continues the replay.
         events.listSince(s.cursor,s.companyId,500).forEach { event ->
-            if (send(id,s,event)) s.cursor=event.id
+            if (visible(s.user, event) && !send(id,s,event)) return@forEach
+            s.cursor = event.id
         }
     }
 
@@ -100,6 +108,25 @@ class EventStream(private val events: EventRepository, private val json: Jsonb) 
     }
 
     val subscriberCount: Int get() = subscribers.size
+
+    private fun visible(user: CurrentUser, event: ApplicationEvent): Boolean {
+        if (!user.isEmployee) return event.companyId == user.companyId
+        val app = applications.findById(event.applicationId) ?: return false
+        val hasDossier = when (user.role) {
+            Role.UNDERWRITER -> app.assigneeId == user.id
+            Role.HEAD -> documentPermissions.inHeadPortfolio(app.companyId, user.id)
+            Role.CLIENT -> false
+        }
+        if (!hasDossier) return false
+        if (event.type in setOf("DOCUMENT_UPLOADED", "DOCUMENT_REMOVED", "DOCUMENT_RECOGNIZED")) {
+            return when (user.role) {
+                Role.UNDERWRITER -> documentPermissions.canReadApplication(app.id, user.id)
+                Role.HEAD -> documentPermissions.canReadCompany(app.companyId, user.id)
+                Role.CLIENT -> false
+            }
+        }
+        return true
+    }
 
     private fun send(id: UUID, s: Subscriber, e: ApplicationEvent): Boolean {
         try {

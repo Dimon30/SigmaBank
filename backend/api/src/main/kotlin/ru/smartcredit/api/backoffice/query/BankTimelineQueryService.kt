@@ -36,8 +36,8 @@ class BankTimelineQueryService(private val events: EventRepository, private val 
             EventTypes.SCORING_COMPLETED -> "Скоринг: ${payload.get("score")?.asInt()} баллов, грейд ${text("grade")}"
             EventTypes.CONTRACT_SIGNED -> "Договор ${text("contractNumber").orEmpty()} подписан ПЭП"
             EventTypes.ASSIGNED -> "Заявку взял(а) в работу: ${text("assignee").orEmpty()}"
-            EventTypes.DOCUMENT_UPLOADED -> "Клиент приложил документ ${text("fileName").orEmpty()}"
-            EventTypes.DOCUMENT_REMOVED -> "Клиент удалил документ ${text("fileName").orEmpty()}"
+            EventTypes.DOCUMENT_UPLOADED -> "Клиент приложил документ"
+            EventTypes.DOCUMENT_REMOVED -> "Клиент удалил документ"
             EventTypes.STATUS_CHANGED -> "${e.fromStatus?.title ?: "—"} → ${e.toStatus?.title ?: "—"}"
             else -> e.type
         }

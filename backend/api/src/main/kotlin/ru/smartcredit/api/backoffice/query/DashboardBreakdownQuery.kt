@@ -9,6 +9,7 @@ import ru.smartcredit.api.integration.SourceCode
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.OffsetDateTime
+import java.util.UUID
 
 internal data class DashboardBreakdown(
     val products: List<ProductStat>, val sources: List<SourceStat>, val reasons: List<ReasonStat>,
@@ -17,20 +18,22 @@ internal data class DashboardBreakdown(
 /** Срезы по продуктам, источникам и причинам системных решений за период. */
 @Service
 internal class DashboardBreakdownQuery(private val jdbc: JdbcClient) {
-    fun load(since: OffsetDateTime): DashboardBreakdown {
+    fun load(since: OffsetDateTime, headId: UUID): DashboardBreakdown {
         val products = jdbc.sql(
             """
             select p.name, count(*) as applications,
                    count(*) filter (where exists (select 1 from offers o where o.application_id = a.id)) as approved,
                    coalesce(sum(a.amount), 0) as requested,
                    (select avg(o.rate) from offers o join applications x on x.id = o.application_id
-                     where x.product_id = p.id and x.submitted_at >= :since) as avg_rate
+                     where x.product_id = p.id and x.submitted_at >= :since
+                       and exists(select 1 from head_company_portfolio hp where hp.company_id=x.company_id and hp.head_id=:head and hp.revoked_at is null)) as avg_rate
             from applications a join products p on p.id = a.product_id
             where a.submitted_at >= :since
+              and exists(select 1 from head_company_portfolio hp where hp.company_id=a.company_id and hp.head_id=:head and hp.revoked_at is null)
             group by p.id, p.name, p.sort_order
             order by p.sort_order
             """,
-        ).param("since", since).query { rs, _ ->
+        ).param("since", since).param("head", headId).query { rs, _ ->
             ProductStat(rs.getString("name"), rs.getInt("applications"), rs.getInt("approved"), rs.getBigDecimal("requested"),
                 rs.getBigDecimal("avg_rate")?.setScale(1, RoundingMode.HALF_UP))
         }.list()
@@ -41,9 +44,11 @@ internal class DashboardBreakdownQuery(private val jdbc: JdbcClient) {
                    count(*) filter (where status in ('OK', 'NOT_FOUND')) as answered,
                    count(*) filter (where status = 'UNAVAILABLE') as unavailable,
                    avg(latency_ms) filter (where status = 'OK') as latency
-            from integration_results where created_at >= :since group by source
+            from integration_results ir join applications a on a.id=ir.application_id
+            where ir.created_at >= :since and exists(select 1 from head_company_portfolio hp where hp.company_id=a.company_id and hp.head_id=:head and hp.revoked_at is null)
+            group by source
             """,
-        ).param("since", since).query { rs, _ ->
+        ).param("since", since).param("head", headId).query { rs, _ ->
             val source = SourceCode.valueOf(rs.getString("source"))
             val calls = rs.getInt("calls")
             val answered = rs.getInt("answered")
@@ -57,9 +62,10 @@ internal class DashboardBreakdownQuery(private val jdbc: JdbcClient) {
             from decisions d join applications a on a.id = d.application_id
             cross join lateral jsonb_array_elements(d.reasons) r
             where a.submitted_at >= :since and d.decided_by = 'SYSTEM'
+              and exists(select 1 from head_company_portfolio hp where hp.company_id=a.company_id and hp.head_id=:head and hp.revoked_at is null)
             group by 1 order by n desc
             """,
-        ).param("since", since).query { rs, _ -> rs.getString("code") to rs.getInt("n") }.list()
+        ).param("since", since).param("head", headId).query { rs, _ -> rs.getString("code") to rs.getInt("n") }.list()
             .mapNotNull { (code, n) -> REASON_TITLES[code]?.let { ReasonStat(code, it, n) } }
 
         return DashboardBreakdown(products, sources, reasons)

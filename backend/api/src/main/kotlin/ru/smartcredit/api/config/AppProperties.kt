@@ -11,6 +11,7 @@ data class AppProperties(
     val jwt: Jwt = Jwt(),
     val integrations: Integrations = Integrations(),
     val documents: Documents = Documents(),
+    val requireHttps: Boolean = false,
     val llm: Llm = Llm(),
 ) {
     data class Jwt(
@@ -44,6 +45,8 @@ data class AppProperties(
     /** Документы клиента: где лежат файлы и как распознаются сканы. */
     data class Documents(
         val dir: String = "/data/documents",
+        val tempDir: String = dir + "/.tmp",
+        val masterKeyFile: String = System.getProperty("user.home") + "/.smart-credit/document-master-key",
         val ocrCommand: String = "tesseract",
         val ocrLanguages: String = "rus+eng",
         val ocrTimeout: Duration = Duration.ofSeconds(60),

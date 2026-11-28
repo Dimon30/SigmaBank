@@ -2,6 +2,9 @@ package ru.smartcredit.api.backoffice.query
 
 import org.springframework.stereotype.Service
 import ru.smartcredit.api.backoffice.Dashboard
+import ru.smartcredit.api.auth.CurrentUser
+import ru.smartcredit.api.auth.Role
+import ru.smartcredit.api.common.NotFoundException
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.OffsetDateTime
@@ -13,13 +16,14 @@ class DashboardService internal constructor(
     private val journeys: DashboardJourneyQuery,
     private val breakdowns: DashboardBreakdownQuery,
 ) {
-    fun dashboard(days: Int): Dashboard {
+    fun dashboard(user: CurrentUser, days: Int): Dashboard {
+        if (user.role != Role.HEAD) throw NotFoundException("Данные не найдены")
         val period = days.coerceIn(1, 365)
         val since = OffsetDateTime.now().minusDays(period.toLong())
-        val cohort = cohorts.load(since)
+        val cohort = cohorts.load(since, user.id)
         val decisions = cohort.decisions
-        val journey = journeys.load(since)
-        val breakdown = breakdowns.load(since)
+        val journey = journeys.load(since, user.id)
+        val breakdown = breakdowns.load(since, user.id)
         return Dashboard(
             days = period,
             generatedAt = OffsetDateTime.now(),
@@ -35,7 +39,7 @@ class DashboardService internal constructor(
             medianManualDecisionMinutes = decisions.medianManual,
             issuedCount = cohort.issuedCount,
             issuedAmount = cohort.issuedAmount,
-            now = queue.current(),
+            now = queue.current(user.id),
             funnel = cohort.funnel,
             productFunnel = journey.funnel,
             declineReasons = journey.declineReasons,

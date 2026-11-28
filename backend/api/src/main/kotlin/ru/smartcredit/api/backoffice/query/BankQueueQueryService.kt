@@ -6,6 +6,7 @@ import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.assessment.Outcome
 import ru.smartcredit.api.assessment.Reason
 import ru.smartcredit.api.auth.CurrentUser
+import ru.smartcredit.api.auth.Role
 import ru.smartcredit.api.backoffice.QueueGroup
 import ru.smartcredit.api.backoffice.QueueItem
 import ru.smartcredit.api.backoffice.QueueResponse
@@ -21,7 +22,13 @@ import java.util.UUID
 class BankQueueQueryService(private val jdbc: JdbcClient, private val json: Jsonb) {
     fun queue(group: QueueGroup?, mine: Boolean, query: String?, user: CurrentUser, page: Int = 0, size: Int = 100): QueueResponse {
         if (page !in 0..100000 || size !in 1..500) throw ru.smartcredit.api.common.BadRequestException("INVALID_PAGE","Некорректный размер страницы")
-        val countsByStatus=jdbc.sql("select status,count(*) as n from applications where status<>'DRAFT' group by status")
+        val accessFilter = when (user.role) {
+            Role.UNDERWRITER -> " and a.assignee_id=:user"
+            Role.HEAD -> " and exists(select 1 from head_company_portfolio hp where hp.company_id=a.company_id and hp.head_id=:user and hp.revoked_at is null)"
+            Role.CLIENT -> " and 1=0"
+        }
+        val countsByStatus=jdbc.sql("select a.status,count(*) as n from applications a where a.status<>'DRAFT' $accessFilter group by a.status")
+            .param("user", user.id)
             .query { r,_ -> ApplicationStatus.valueOf(r.getString("status")) to r.getInt("n") }.list().toMap()
         val counts=QueueGroup.entries.associateWith { g -> g.statuses.sumOf { countsByStatus[it] ?: 0 } }
         val statusFilter=group?.statuses?.joinToString(",") { "'${it.name}'" }
@@ -35,7 +42,7 @@ class BankQueueQueryService(private val jdbc: JdbcClient, private val json: Json
             left join products p on p.id=a.product_id left join users u on u.id=a.assignee_id
             left join lateral (select score,grade from scoring_results where application_id=a.id order by id desc limit 1) s on true
             left join lateral (select recommendation,reasons from decisions where application_id=a.id order by id desc limit 1) d on true
-            where a.status<>'DRAFT' $where
+            where a.status<>'DRAFT' $accessFilter $where
               and (:mine=false or a.assignee_id=:user)
               and (:query='' or strpos(lower(a.number),:query)>0 or strpos(lower(coalesce(c.brand,c.short_name,c.full_name,c.inn)),:query)>0 or strpos(c.inn,:query)>0)
             order by (a.status='MANUAL_REVIEW') desc,a.updated_at desc,a.id desc

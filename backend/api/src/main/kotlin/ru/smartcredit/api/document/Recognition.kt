@@ -102,7 +102,21 @@ class DocumentRecognizer(private val ocr: Ocr, private val props: AppProperties)
     }
 
     private fun <T> withTempFile(extension: String, block: (Path) -> T): T {
-        val file = Files.createTempFile("document-", ".$extension")
+        val dir = Path.of(props.documents.tempDir).toAbsolutePath().normalize()
+        Files.createDirectories(dir)
+        runCatching { Files.setPosixFilePermissions(dir, setOf(
+            java.nio.file.attribute.PosixFilePermission.OWNER_READ,
+            java.nio.file.attribute.PosixFilePermission.OWNER_WRITE,
+            java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE,
+        )) }
+        val file = try {
+            Files.createTempFile(dir, "document-", ".$extension", java.nio.file.attribute.PosixFilePermissions.asFileAttribute(setOf(
+                java.nio.file.attribute.PosixFilePermission.OWNER_READ,
+                java.nio.file.attribute.PosixFilePermission.OWNER_WRITE,
+            )))
+        } catch (_: UnsupportedOperationException) {
+            Files.createTempFile(dir, "document-", ".$extension")
+        }
         return try {
             block(file)
         } finally {
