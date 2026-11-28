@@ -176,7 +176,7 @@ flowchart TD
 
 ## 📐 Архитектура
 
-Три прикладных блока в отдельных контейнерах — кабинет клиента, сервер и рабочее место сотрудника банка — плюс БД и симулятор внешних систем.
+В базовом режиме три прикладных блока работают в отдельных контейнерах: кабинет клиента, сервер и рабочее место сотрудника банка; рядом запускаются БД и симулятор внешних систем. В раздельном режиме серверные роли вынесены в отдельные процессы, а документы хранятся в S3-совместимом хранилище.
 
 ```mermaid
 flowchart LR
@@ -201,13 +201,13 @@ flowchart LR
 > [!IMPORTANT]
 > Внешние системы — ЕГРЮЛ/ЕГРИП, ФНС, ГИР БО, БКИ, АБС и подписание — работают как симулятор по официальным форматам. Стенд не обращается к реальным сервисам и после сборки работает без интернета.
 
-Подробно: [docs/architecture.md](docs/architecture.md) — контейнеры, модули сервера, конвейер, надёжность, безопасность, ADR.
+Подробно: [базовая архитектура](docs/architecture.md) и [раздельное развёртывание](docs/scalable-deployment.md). Функциональные проверки раздельного режима и их ограничения описаны [отдельно](docs/scalable-validation.md).
 
 ## 💻 Требования к окружению
 
 | Что | Версия |
 |---|---|
-| Docker Engine (или Docker Desktop) с Docker Compose v2 | Docker 24+, Compose 2.20+ |
+| Docker Engine (или Docker Desktop) с Docker Compose v2 | Docker 24+, Compose 2.20+ для базового режима; для раздельного нужен Compose с поддержкой `!reset` |
 | Свободная память | ≈1 ГБ для базового запуска (замер `docker stats` после `make check`: 980 МиБ на 5 контейнеров — api 500 МиБ, симулятор 400 МиБ); +4 ГБ для профиля `ai` |
 | Диск | ≈2 ГБ для образов стенда и ≈2 ГБ кэша сборки (образы Gradle и Node); для профиля `ai` ещё ≈6 ГБ: образ Ollama (≈3,8 ГБ для amd64, ≈2,8 ГБ для arm64, сжатый) и модель (≈2,5 ГБ) |
 | Сеть | Нужна только при первой сборке (скачивание образов и зависимостей). Работа стенда не требует интернета |
@@ -285,6 +285,8 @@ LLM_BASE_URL=http://host.docker.internal:11434 LLM_MODEL=<модель из olla
 
 </details>
 
+Для раздельного режима `DB_POOL_SIZE` в Compose зафиксирован на 6 соединениях на процесс; изменение `.env` само по себе его не переопределяет. `LLM_BASE_URL` там также задан в Compose. Подробнее — [настройка раздельного режима](docs/scalable-deployment.md).
+
 ## 📦 Компоненты
 
 | Компонент | Технологии | Назначение |
@@ -343,7 +345,11 @@ LLM_BASE_URL=http://host.docker.internal:11434 LLM_MODEL=<модель из olla
 
 | Документ | Содержание |
 |---|---|
-| [docs/architecture.md](docs/architecture.md) | Архитектурная схема, контейнеры, модули, конвейер, безопасность |
+| [docs/architecture.md](docs/architecture.md) | Базовая архитектура, модули, конвейер, безопасность |
+| [docs/target-architecture.md](docs/target-architecture.md), [docs/scalable-deployment.md](docs/scalable-deployment.md), [docs/scalable-validation.md](docs/scalable-validation.md) | Раздельные процессы, запуск и результаты функциональных проверок |
+| [docs/metrics.md](docs/metrics.md), [docs/product-analytics.md](docs/product-analytics.md) | Метрики проекта и продуктовая аналитика |
+| [docs/server-deployment.md](docs/server-deployment.md) | CI/CD и доставка базового стенда на сервер по SSH |
+| [docs/scoring-and-decision.md](docs/scoring-and-decision.md) | Скоринг и правила принятия решений |
 | [docs/process.md](docs/process.md) | Модель кредитного процесса, роли, границы MVP |
 | [docs/state-machine.md](docs/state-machine.md) | Диаграмма состояний заявки и таблица переходов |
 | [docs/data-model.md](docs/data-model.md) | Модель данных |
@@ -385,7 +391,3 @@ CI (GitHub Actions) на каждый push: тесты сервера (с Tesser
 <br>
 <sub>Kotlin · Spring Boot · React · PostgreSQL · Docker · хакатон «Альфа-Будущее», 2026</sub>
 </div>
-
-## Раздельное развёртывание
-
-`make up-scalable` запускает API, кредитные и документные воркеры, SSE gateway и помощника отдельно, с общим S3-хранилищем. [Архитектура](docs/target-architecture.md) · [Запуск, масштабирование и проверка](docs/scalable-deployment.md).

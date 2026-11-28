@@ -1,6 +1,6 @@
 # Модель данных
 
-Схема соответствует миграциям Flyway V1–V8 в `backend/api/src/main/resources/db/migration`. Диаграмма показывает основные поля и связи; полный DDL, ограничения и индексы находятся в миграциях.
+Схема соответствует миграциям Flyway V1–V11 в `backend/api/src/main/resources/db/migration`. Диаграмма показывает основные поля и связи; полный DDL, ограничения и индексы находятся в миграциях.
 
 ```mermaid
 erDiagram
@@ -116,6 +116,33 @@ erDiagram
         timestamptz locked_at
         text last_error
     }
+    BACKGROUND_JOBS {
+        uuid id PK
+        text kind
+        text dedupe_key UK
+        jsonb payload
+        text result
+        text state
+        int attempts
+        timestamptz run_at
+        uuid lease_token
+        timestamptz lease_until
+    }
+    DOCUMENT_FILE_TASKS {
+        text storage_key PK
+        text kind
+        int attempts
+        timestamptz available_at
+    }
+    PRODUCT_EVENTS {
+        bigint id PK
+        uuid user_id FK
+        uuid company_id FK
+        uuid application_id FK
+        varchar event_type
+        varchar step
+        timestamptz created_at
+    }
     INTEGRATION_RESULTS {
         bigint id PK
         uuid application_id FK
@@ -132,8 +159,8 @@ erDiagram
         text file_name
         text content_type
         text sha256
-        text storage_key "файл — на volume documents"
-        text status "RECOGNIZED/UNRECOGNIZED/FAILED"
+        text storage_key "ключ файла в настроенном хранилище"
+        text status "UPLOADED/PROCESSING/RECOGNIZED/UNRECOGNIZED/FAILED"
         text method "PDF_TEXT/OCR"
         text kind "INCOME_STATEMENT/USN_DECLARATION"
         text doc_inn
@@ -221,7 +248,9 @@ erDiagram
 - `process_tasks` — транзакционная очередь конвейера. Воркеры забирают готовые задачи через `FOR UPDATE SKIP LOCKED`; попытки, блокировка и ошибка сохраняются в БД.
 - Для пары `(application_id, source)` в `integration_results` разрешён один результат. Снимок входов скоринга находится в `scoring_results.inputs`, версия политики и метрики решения — в `decisions`.
 - На заявку приходится не более одного договора (`contracts.application_id` уникален). Условия договора связаны с принятым предложением через `offer_id`.
-- Файлы документов лежат на volume `documents`; в БД — метаданные, хеш, распознанные показатели и связь с загрузившим пользователем.
+- В базовом режиме файлы документов лежат на volume `documents`, в раздельном — в S3-совместимом хранилище. В БД находятся метаданные, ключ, хеш, распознанные показатели и связь с пользователем. `document_file_tasks` хранит задачи очистки файлов после сбоев.
+- `background_jobs` хранит фоновые задания с ключом дедупликации, арендой и результатом; в раздельном режиме они используются для обработки документов, подписи и помощника. `process_tasks.lease_token` защищает подтверждение задачи владельцем аренды.
+- `product_events` хранит события продуктовой аналитики с привязкой к пользователю, компании и, при наличии, заявке.
 - В `idempotency_keys` составной ключ `(user_id, key)`; `user_id` логически связан с пользователем, но внешнего ключа в DDL нет.
 - Email пользователя уникален без учёта регистра для значений, отличных от NULL (`users_email_idx`). Телефон, email и дата согласия добавлены миграцией V8.
 - `content_items` и `feed_reads` обслуживают API ленты, которая не отображается в текущем кабинете. `feed_reads.item_key` — строковый ключ материала, события или следующего шага, поэтому внешнего ключа на `content_items` нет. Первичный ключ — `(user_id, item_key)`.

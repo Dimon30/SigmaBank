@@ -8,7 +8,7 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Продукт',
       collapsed: false,
-      items: ['process', 'state-machine', 'scoring-and-decision', 'test-scenarios'],
+      items: ['process', 'state-machine', 'scoring-and-decision', 'test-scenarios', 'product-analytics'],
     },
     {
       type: 'category',
@@ -19,8 +19,10 @@ const sidebars: SidebarsConfig = {
         'target-architecture',
         'scalable-deployment',
         'scalable-validation',
+        'server-deployment',
         'data-model',
         'api',
+        'metrics',
         'sources',
         {
           type: 'category',
