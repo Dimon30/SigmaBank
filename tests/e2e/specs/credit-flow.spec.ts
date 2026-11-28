@@ -55,13 +55,25 @@ test('сквозной путь: заявка клиента → решение 
   // ---- Рабочее место: аналитик берёт заявку и одобряет
   const bank = await (await browser.newContext()).newPage();
   await beginMetrics(bank, 'bank-web');
+  // По новой модели руководитель назначает заявку, затем она появляется в очереди аналитика.
+  const headLogin = await bank.request.post(`${BANK_URL}/api/v1/auth/demo-login`, { data: { login: 'head' } });
+  expect(headLogin.ok()).toBeTruthy();
+  const headToken = (await headLogin.json()).accessToken;
+  const analystLogin = await bank.request.post(`${BANK_URL}/api/v1/auth/demo-login`, { data: { login: 'analyst' } });
+  expect(analystLogin.ok()).toBeTruthy();
+  const analystToken = (await analystLogin.json()).accessToken;
+  const analystMe = await bank.request.get(`${BANK_URL}/api/v1/auth/me`, { headers: { Authorization: `Bearer ${analystToken}` } });
+  expect(analystMe.ok()).toBeTruthy();
+  const applicationId = new URL(client.url()).pathname.split('/').pop();
+  const assignment = await bank.request.post(`${BANK_URL}/api/v1/bank/applications/${applicationId}/assign/${(await analystMe.json()).id}`,
+    { headers: { Authorization: `Bearer ${headToken}` } });
+  expect(assignment.ok()).toBeTruthy();
   await bank.goto(`${BANK_URL}/login`);
   await bank.getByRole('button', { name: /Аналитикова Мария Викторовна/ }).click();
   await expect(bank.getByRole('heading', { name: 'Очередь заявок' })).toBeVisible();
   await bank.getByRole('row', { name: new RegExp(number) }).click();
   await expect(bank.getByRole('heading', { name: new RegExp(number) })).toBeVisible();
   await expect(bank.getByText('Сумма выше авто-лимита').or(bank.getByText(/больше лимита автоматического решения/)).first()).toBeVisible();
-  await bank.getByRole('button', { name: 'Взять в работу' }).click();
   await expect(bank.getByText(/В работе у: Аналитикова/)).toBeVisible();
   await bank.getByRole('button', { name: 'Принять решение' }).click();
 

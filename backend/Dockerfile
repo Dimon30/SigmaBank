@@ -46,10 +46,10 @@ USER root
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-rus \
  && rm -rf /var/lib/apt/lists/* \
- && mkdir -p /data/documents && chown app:app /data/documents
+ && mkdir -p /data/documents/.tmp /data/keys && chown -R app:app /data/documents /data/keys
 COPY --from=build /workspace/api/build/libs/api.jar /app/app.jar
 USER app
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=60s --retries=12 \
-  CMD curl -fsS http://localhost:8080/actuator/health || exit 1
+  CMD test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' http://localhost:8080/actuator/health)" = 200
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

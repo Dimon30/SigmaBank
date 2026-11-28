@@ -5,7 +5,7 @@ const BANK_URL = process.env.BANK_URL ?? 'http://localhost:3001';
 test('дашборд показывает сбой и восстанавливается при смене периода с реальными данными сервера', async ({ page }) => {
   test.setTimeout(45_000);
   await page.goto(`${BANK_URL}/login`);
-  await page.getByRole('button', { name: /Аналитикова Мария Викторовна/ }).click();
+  await page.getByRole('button', { name: /Руководов Олег Павлович/ }).click();
   await expect(page.getByRole('heading', { name: 'Очередь заявок', exact: true })).toBeVisible();
   let unavailable = true;
   await page.route('**/api/v1/bank/dashboard?*', async route => {

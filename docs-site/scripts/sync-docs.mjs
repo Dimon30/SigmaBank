@@ -24,6 +24,7 @@ const LABELS = {
   'test-scenarios.md': 'Тестовые сценарии',
   'architecture.md': 'Обзор архитектуры',
   'data-model.md': 'Модель данных',
+  'document-storage-access.md': 'Хранение документов и доступ',
   'api.md': 'API',
   'sources.md': 'Источники и форматы',
   'research.md': 'Исследование',

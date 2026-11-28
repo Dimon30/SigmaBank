@@ -18,8 +18,8 @@ class BankService internal constructor(
     private val information: BankInformationCommand,
 ) {
     @Transactional
-    fun assign(user: CurrentUser, id: UUID): Dossier {
-        assignment.assign(user, id)
+    fun assign(user: CurrentUser, id: UUID, assigneeId: UUID = user.id): Dossier {
+        assignment.assign(user, id, assigneeId)
         return queries.dossier(user, id)
     }
 

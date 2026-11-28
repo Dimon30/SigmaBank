@@ -5,12 +5,13 @@ import ru.smartcredit.api.application.Application
 import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.auth.CurrentUser
+import ru.smartcredit.api.auth.Role
 import ru.smartcredit.api.common.NotFoundException
 import java.util.UUID
 
 /** Проверки доступа к заявке в сценариях документов. */
 @Component
-class DocumentAccess(private val applications: ApplicationRepository) {
+class DocumentAccess(private val applications: ApplicationRepository, private val permissions: DocumentPermissionRepository) {
     fun loadForClient(user: CurrentUser, applicationId: UUID): Application {
         return requireClient(user, applications.findById(applicationId))
     }
@@ -30,7 +31,7 @@ class DocumentAccess(private val applications: ApplicationRepository) {
 
     private fun requireClient(user: CurrentUser, found: Application?): Application {
         val app = found ?: throw NotFoundException("Заявка не найдена")
-        if (user.isEmployee || app.companyId != user.companyId) throw NotFoundException("Заявка не найдена")
+        if (user.role != Role.CLIENT || app.companyId != user.companyId) throw NotFoundException("Заявка не найдена")
         return app
     }
 
@@ -43,9 +44,21 @@ class DocumentAccess(private val applications: ApplicationRepository) {
 
     fun loadForDownload(user: CurrentUser, applicationId: UUID): Application {
         val app = applications.findById(applicationId) ?: throw NotFoundException("Документ не найден")
-        if (user.isEmployee && (app.status == ApplicationStatus.DRAFT || app.submittedAt == null)) throw NotFoundException("Документ не найден")
-        if (!user.isEmployee && app.companyId != user.companyId) throw NotFoundException("Документ не найден")
+        val allowed = when (user.role) {
+            Role.CLIENT -> app.companyId == user.companyId
+            Role.SALES_AGENT -> false
+            Role.UNDERWRITER -> app.status != ApplicationStatus.DRAFT && app.submittedAt != null && app.assigneeId == user.id && permissions.canReadApplication(app.id, user.id)
+            Role.HEAD -> app.status != ApplicationStatus.DRAFT && app.submittedAt != null && permissions.inHeadPortfolio(app.companyId, user.id) && permissions.canReadCompany(app.companyId, user.id)
+        }
+        if (!allowed) throw NotFoundException("Документ не найден")
         return app
+    }
+
+    fun canSeeDocumentMetadata(user: CurrentUser, app: Application): Boolean = when (user.role) {
+        Role.CLIENT -> app.companyId == user.companyId
+        Role.SALES_AGENT -> false
+        Role.UNDERWRITER -> app.status != ApplicationStatus.DRAFT && app.submittedAt != null && app.assigneeId == user.id && permissions.canReadApplication(app.id, user.id)
+        Role.HEAD -> app.status != ApplicationStatus.DRAFT && app.submittedAt != null && permissions.inHeadPortfolio(app.companyId, user.id) && permissions.canReadCompany(app.companyId, user.id)
     }
 
 }

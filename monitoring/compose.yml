@@ -35,12 +35,59 @@ services:
     image: prom/prometheus:v3.5.0
     command:
       - --config.file=/etc/prometheus/prometheus.yml
+      - --config.expand-env
+      - --web.external-url=${PROMETHEUS_EXTERNAL_URL:-http://localhost:9090}
       - --storage.tsdb.retention.time=30d
       - --storage.tsdb.retention.size=10GB
+    environment:
+      METRICS_ENVIRONMENT: ${METRICS_ENVIRONMENT:-local}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-http://api:8080/actuator/health/readiness}
+      PUBLIC_CLIENT_URL: ${PUBLIC_CLIENT_URL:-http://client-web:8080/}
+      PUBLIC_BANK_URL: ${PUBLIC_BANK_URL:-http://bank-web:8080/}
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
       - prometheus:/prometheus
+    ports: ['127.0.0.1:${PROMETHEUS_PORT:-9090}:9090']
     networks: [default, application]
+    depends_on:
+      alertmanager: {condition: service_started}
+      blackbox: {condition: service_started}
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.31.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --web.external-url=${ALERTMANAGER_EXTERNAL_URL:-http://localhost:9093}
+    volumes:
+      - ${ALERTMANAGER_CONFIG_FILE:-../.metrics/alertmanager.yml}:/etc/alertmanager/alertmanager.yml:ro
+      - ./telegram.tmpl:/etc/alertmanager/telegram.tmpl:ro
+      - alertmanager:/alertmanager
+    secrets:
+      - telegram_bot_token
+      - telegram_chat_id
+    ports: ['127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093']
+    restart: unless-stopped
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.27.0
+    command: [--config.file=/etc/blackbox/blackbox.yml]
+    volumes:
+      - ./blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    networks: [default, application]
+    restart: unless-stopped
+
+  monitoring-watchdog:
+    image: curlimages/curl:8.12.1
+    entrypoint: [/bin/sh, /opt/watchdog.sh]
+    volumes:
+      - ./watchdog.sh:/opt/watchdog.sh:ro
+    secrets:
+      - monitoring_heartbeat
+    depends_on:
+      prometheus: {condition: service_started}
+      alertmanager: {condition: service_started}
     restart: unless-stopped
 
   grafana:
@@ -73,3 +120,12 @@ volumes:
   metrics-db:
   prometheus:
   grafana:
+  alertmanager:
+
+secrets:
+  telegram_bot_token:
+    file: ${TELEGRAM_BOT_TOKEN_FILE:-../.metrics/telegram-bot-token}
+  telegram_chat_id:
+    file: ${TELEGRAM_CHAT_ID_FILE:-../.metrics/telegram-chat-id}
+  monitoring_heartbeat:
+    file: ${MONITORING_HEARTBEAT_CURL_CONFIG_FILE:-../.metrics/monitoring-heartbeat-curl.conf}

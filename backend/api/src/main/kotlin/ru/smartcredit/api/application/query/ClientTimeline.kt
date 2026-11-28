@@ -73,8 +73,8 @@ object ClientTimeline {
                     "(попытка ${it.get("attempt").asInt()} из ${it.get("maxAttempts").asInt()})"
             }
             CONTRACT_SIGNED -> "Вы подписали договор ${text("contractNumber").orEmpty()}" to "Простая электронная подпись, идентификатор ${text("signatureId").orEmpty()}"
-            DOCUMENT_UPLOADED -> "Вы приложили документ ${text("fileName").orEmpty()}" to documentNote(payload)
-            DOCUMENT_REMOVED -> "Вы удалили документ ${text("fileName").orEmpty()}" to null
+            DOCUMENT_UPLOADED -> "Вы приложили документ ${text("fileName").orEmpty()}".trimEnd() to documentNote(payload)
+            DOCUMENT_REMOVED -> "Вы удалили документ ${text("fileName").orEmpty()}".trimEnd() to null
             else -> null
         }
     }

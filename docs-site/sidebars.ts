@@ -21,6 +21,7 @@ const sidebars: SidebarsConfig = {
         'scalable-validation',
         'server-deployment',
         'data-model',
+        'document-storage-access',
         'api',
         'metrics',
         'sources',

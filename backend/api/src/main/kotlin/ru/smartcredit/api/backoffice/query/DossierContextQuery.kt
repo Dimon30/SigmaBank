@@ -16,7 +16,7 @@ class DossierContextQuery(
     private val documents: DocumentViewsQuery,
 ) {
     fun read(user: CurrentUser, id: UUID): DossierContext {
-        val app = access.load(id)
+        val app = access.load(user, id)
         return DossierContext(applicationView.read(app, user), companies.view(app.companyId), documents.views(app, user))
     }
 }

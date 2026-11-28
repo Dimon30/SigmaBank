@@ -15,7 +15,8 @@ import org.springframework.security.web.SecurityFilterChain
  * Клиент работает только с разделом client API, сотрудники банка — с разделом bank.
  */
 @Configuration
-class SecurityConfig(private val errors: ApiSecurityErrors, private val runtime: ru.smartcredit.api.runtime.RuntimeRole) {
+class SecurityConfig(private val errors: ApiSecurityErrors, private val runtime: ru.smartcredit.api.runtime.RuntimeRole,
+    private val props: AppProperties) {
 
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
@@ -26,6 +27,7 @@ class SecurityConfig(private val errors: ApiSecurityErrors, private val runtime:
         val converter = JwtAuthenticationConverter().apply { setJwtGrantedAuthoritiesConverter(authorities) }
 
         return http
+            .apply { if (props.requireHttps) redirectToHttps { } }
             .csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests {

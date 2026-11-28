@@ -30,6 +30,8 @@ tags:
     \ под клиента"
 - name: bank
   description: Рабочее место сотрудника банка
+- name: bank-document-access
+  description: Отдельные разрешения на оригиналы документов
 - name: client-applications
   description: "Заявки клиента: черновик, автосохранение, отправка, статус"
 - name: auth
@@ -759,6 +761,116 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/Dossier"
+  /api/v1/bank/applications/{id}/assign/{assigneeId}:
+    post:
+      tags:
+      - bank-applications
+      summary: Назначить заявку аналитику из портфеля руководителя
+      operationId: assignToAnalyst
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: assigneeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Dossier"
+  /api/v1/bank/applications/{id}/documents/access/{analystId}:
+    put:
+      tags:
+      - bank-document-access
+      summary: Выдать или отозвать аналитику право на оригиналы назначенной заявки
+      operationId: analystAccess
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: analystId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentAccessUpdate"
+      responses:
+        "200":
+          description: OK
+  /api/v1/bank/companies/{companyId}/documents/access/{headId}:
+    put:
+      tags:
+      - bank-document-access
+      summary: Выдать или отозвать руководителю право на оригиналы компании
+      operationId: headCompanyAccess
+      parameters:
+      - name: companyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: headId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentAccessUpdate"
+      responses:
+        "200":
+          description: OK
+  /api/v1/bank/companies/{companyId}/portfolio/{headId}:
+    put:
+      tags:
+      - bank-document-access
+      summary: Добавить или убрать компанию из портфеля руководителя
+      operationId: headPortfolio
+      parameters:
+      - name: companyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: headId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentAccessUpdate"
+      responses:
+        "200":
+          description: OK
   /api/v1/auth/register:
     post:
       tags:
@@ -3901,6 +4013,13 @@ components:
           type:
           - string
           - "null"
+    DocumentAccessUpdate:
+      type: object
+      required:
+      - enabled
+      properties:
+        enabled:
+          type: boolean
   securitySchemes:
     bearer:
       type: http

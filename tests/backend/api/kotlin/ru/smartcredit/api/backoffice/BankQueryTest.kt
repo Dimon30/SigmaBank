@@ -72,7 +72,8 @@ class BankQueryTest : ApiTest() {
         for (id in listOf(mine, closed)) assessments.saveDecision(id, decision(Outcome.MANUAL_REVIEW, flags), "SYSTEM", null, null)
 
         val token = tokenFor("analyst")
-        val all = queue(token)
+        assertThat(queue(token).get("items").nodes().map { it.get("id").asString() }).containsExactly(mine.toString())
+        val all = queue(tokenFor("head"))
         val rows = all.get("items").nodes()
         assertThat(rows.map { it.get("id").asString() }).containsExactly(
             other.toString(), mine.toString(), closed.toString(), client.toString(), pipeline.toString(),
@@ -95,10 +96,10 @@ class BankQueryTest : ApiTest() {
 
         val filtered = queue(token, mine = true, group = "REVIEW")
         assertThat(filtered.get("items").nodes().map { it.get("id").asString() }).containsExactly(mine.toString())
-        assertThat(filtered.get("counts").get("REVIEW").asInt()).isGreaterThanOrEqualTo(2)
-        assertThat(filtered.get("counts").get("CLOSED").asInt()).isGreaterThanOrEqualTo(1)
-        assertThat(filtered.get("total").asInt()).isEqualTo(all.get("total").asInt())
-        assertThat(filtered.get("total").asInt()).isEqualTo(all.get("counts").properties().sumOf { it.value.asInt() })
+        assertThat(filtered.get("counts").get("REVIEW").asInt()).isLessThan(all.get("counts").get("REVIEW").asInt())
+        assertThat(filtered.get("counts").get("CLOSED").asInt()).isLessThan(all.get("counts").get("CLOSED").asInt())
+        assertThat(filtered.get("total").asInt()).isEqualTo(queue(token).get("total").asInt())
+        assertThat(filtered.get("total").asInt()).isEqualTo(filtered.get("counts").properties().sumOf { it.value.asInt() })
     }
 
     @Test
@@ -139,7 +140,7 @@ class BankQueryTest : ApiTest() {
             ApplicationStatus.MANUAL_REVIEW, ApplicationStatus.COUNTER_OFFER, mapOf("message" to "Условия уточнены"))
         jdbc.sql("update companies set registry_synced_at = null where id = :id").param("id", app.companyId).update()
 
-        val dossier = dossier(tokenFor("analyst"), id)
+        val dossier = dossier(tokenFor("head"), id)
 
         assertThat(dossier.get("application").get("productCode").asString()).isEqualTo(product.code)
         assertThat(dossier.get("application").get("productName").asString()).isEqualTo(product.name)
@@ -171,18 +172,20 @@ class BankQueryTest : ApiTest() {
         assertThat(dossier.get("company").get("source").get("syncedAt").isNull).isFalse()
 
         assessments.setOfferState(offerId, "ACCEPTED", "WITHDRAWN")
-        assertThat(dossier(tokenFor("analyst"), id).get("offer").isNull).isTrue()
+        assertThat(dossier(tokenFor("head"), id).get("offer").isNull).isTrue()
     }
 
     @Test
     fun `действия досье зависят от статуса назначения и роли сотрудника`() {
         val id = create(ApplicationStatus.MANUAL_REVIEW, "actions")
         val token = tokenFor("analyst")
-        val actions = dossier(token, id).get("actions")
+        mvc.get("/api/v1/bank/applications/$id") { header("Authorization", "Bearer $token") }
+            .andExpect { status { isNotFound() } }
+        val actions = dossier(tokenFor("head"), id).get("actions")
         assertThat(actions.get("canAssign").asBoolean()).isTrue()
         assertThat(actions.get("canDecide").asBoolean()).isTrue()
         assertThat(actions.get("canRequestInfo").asBoolean()).isTrue()
-        assertThat(actions.get("decisionLimit").decimalValue()).isEqualByComparingTo("30000000")
+        assertThat(actions.get("decisionLimit").isNull).isTrue()
         jdbc.sql("update applications set assignee_id = :user where id = :id")
             .param("user", users.findByLogin("analyst")!!.id).param("id", id).update()
         assertThat(dossier(token, id).get("actions").get("canAssign").asBoolean()).isFalse()

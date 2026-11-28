@@ -155,7 +155,7 @@ class AssistantLlmTest : ApiTest() {
         }
 
         // Черновик в досье не попадает — заполним и отправим заявку, чтобы аналитик её видел
-        val analyst = tokenFor("analyst")
+        val analyst = tokenFor("head")
         mvc.patch("/api/v1/client/applications/$id") {
             header("Authorization", "Bearer $client")
             header("If-Match", apiJson(draft).get("version").asLong().toString())

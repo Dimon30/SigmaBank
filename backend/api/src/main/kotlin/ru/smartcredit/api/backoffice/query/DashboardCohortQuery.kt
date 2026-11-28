@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service
 import ru.smartcredit.api.backoffice.FunnelStep
 import java.math.BigDecimal
 import java.time.OffsetDateTime
+import java.util.UUID
 
 internal data class DashboardDecisions(
     val decided: Int, val auto: Int, val approved: Int, val counter: Int, val rejected: Int,
@@ -20,7 +21,7 @@ internal data class DashboardCohort(
 /** Когорта по дате отправки: первое решение и достигнутые этапы. Выдачи — по дате зачисления. */
 @Service
 internal class DashboardCohortQuery(private val jdbc: JdbcClient) {
-    fun load(since: OffsetDateTime): DashboardCohort {
+    fun load(since: OffsetDateTime, headId: UUID): DashboardCohort {
         // Первое итоговое решение по каждой заявке когорты
         val decisions = jdbc.sql(
             """
@@ -28,6 +29,7 @@ internal class DashboardCohortQuery(private val jdbc: JdbcClient) {
                 select distinct on (d.application_id) d.application_id, d.outcome, d.decided_by, d.created_at
                 from decisions d join applications a on a.id = d.application_id
                 where a.submitted_at >= :since and d.outcome in ('APPROVED', 'COUNTER_OFFER', 'REJECTED')
+                  and exists(select 1 from head_company_portfolio hp where hp.company_id=a.company_id and hp.head_id=:head and hp.revoked_at is null)
                 order by d.application_id, d.id
             )
             select
@@ -42,7 +44,7 @@ internal class DashboardCohortQuery(private val jdbc: JdbcClient) {
                     filter (where f.decided_by = 'EMPLOYEE') as median_manual
             from first_final f join applications a on a.id = f.application_id
             """,
-        ).param("since", since).query { rs, _ ->
+        ).param("since", since).param("head", headId).query { rs, _ ->
             DashboardDecisions(
                 rs.getInt("decided"), rs.getInt("auto_decided"), rs.getInt("approved"),
                 rs.getInt("counter_offers"), rs.getInt("rejected"),
@@ -51,16 +53,19 @@ internal class DashboardCohortQuery(private val jdbc: JdbcClient) {
             )
         }.single()
 
-        val submitted = count("select count(*) from applications where submitted_at >= :since", since)
+        val submitted = count("select count(*) from applications a where submitted_at >= :since and exists(select 1 from head_company_portfolio hp where hp.company_id=a.company_id and hp.head_id=:head and hp.revoked_at is null)", since, headId)
         val issued = jdbc.sql(
-            "select count(*) as n, coalesce(sum(o.amount), 0) as amount from contracts c join offers o on o.id = c.offer_id where c.disbursed_at >= :since",
-        ).param("since", since).query { rs, _ -> rs.getInt("n") to rs.getBigDecimal("amount") }.single()
+            """select count(*) as n, coalesce(sum(o.amount), 0) as amount from contracts c join offers o on o.id = c.offer_id
+               join applications a on a.id=o.application_id where c.disbursed_at >= :since
+               and exists(select 1 from head_company_portfolio hp where hp.company_id=a.company_id and hp.head_id=:head and hp.revoked_at is null)""",
+        ).param("since", since).param("head", headId).query { rs, _ -> rs.getInt("n") to rs.getBigDecimal("amount") }.single()
 
         fun reached(status: String) = count(
             """
             select count(*) from applications a where a.submitted_at >= :since
+              and exists(select 1 from head_company_portfolio hp where hp.company_id=a.company_id and hp.head_id=:head and hp.revoked_at is null)
               and exists (select 1 from application_events e where e.application_id = a.id and e.to_status = '$status')
-            """, since,
+            """, since, headId,
         )
         val funnel = listOf(
             FunnelStep("Отправлены в банк", submitted),
@@ -78,7 +83,7 @@ internal class DashboardCohortQuery(private val jdbc: JdbcClient) {
     private fun share(part: Int, total: Int): BigDecimal? =
         if (total == 0) null else BigDecimal(part).divide(BigDecimal(total), 3, java.math.RoundingMode.HALF_UP)
 
-    private fun count(sql: String, since: OffsetDateTime): Int =
-        jdbc.sql(sql).param("since", since).query(Int::class.java).single()
+    private fun count(sql: String, since: OffsetDateTime, headId: UUID): Int =
+        jdbc.sql(sql).param("since", since).param("head", headId).query(Int::class.java).single()
 
 }

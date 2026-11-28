@@ -58,6 +58,7 @@ springdoc:
     path: /swagger-ui.html
 
 app:
+  require-https: ${REQUIRE_HTTPS:false}
   runtime:
     role: ${RUNTIME_ROLE:all}
     asynchronous: ${ASYNC_PROCESSING:false}
@@ -84,6 +85,7 @@ app:
     model: ${LLM_MODEL:qwen3:4b-instruct-2507-q4_K_M}
   documents:
     storage: ${DOCUMENT_STORAGE:filesystem}
+    master-key-file: ${DOCUMENT_MASTER_KEY_FILE:${user.home}/.smart-credit/document-master-key}
     s3:
       endpoint: ${S3_ENDPOINT:http://object-store:9000}
       bucket: ${S3_BUCKET:documents}
@@ -91,6 +93,7 @@ app:
       secret-key: ${S3_SECRET_KEY:local-development-secret}
       region: ${S3_REGION:us-east-1}
     dir: ${DOCUMENTS_DIR:${java.io.tmpdir}/smart-credit-documents}
+    temp-dir: ${DOCUMENTS_TEMP_DIR:${java.io.tmpdir}/smart-credit-document-tmp}
     ocr-command: ${OCR_COMMAND:tesseract}
   conveyor:
     enabled: true
