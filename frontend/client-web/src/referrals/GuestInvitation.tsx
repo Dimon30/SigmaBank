@@ -1,7 +1,8 @@
 import { Button } from '@alfalab/core-components-button';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, Card, ErrorPlate, Loading, Page, unwrap, useAuth } from '@smartcredit/shared';
-import { useNavigate } from 'react-router';
+import { orderPath } from '../orderCheckout/api';
+import { Navigate, useNavigate } from 'react-router';
 import './landing.css';
 
 export function GuestInvitation({ token }: { token: string }) {
@@ -30,6 +31,7 @@ export function GuestInvitation({ token }: { token: string }) {
     <Button view='secondary' onClick={() => void preview.refetch()}>Попробовать ещё раз</Button>
   </Card></Page>;
 
+  if (preview.data.order) return <Navigate to={orderPath(token)} replace />;
   return <main className='sc-login sc-referral-landing'>
     <div className='sc-login__brand'><span className='sc-brand__mark' aria-hidden>Σ</span>
       <span className='sc-brand__name'>SigmaBank</span><span className='sc-brand__product'>Кредит для бизнеса</span>

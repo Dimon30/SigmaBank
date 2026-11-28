@@ -19,51 +19,35 @@ class Referrals internal constructor(
     private val access: ReferralAccess,
     private val drafts: ClientDraftCreation,
     private val events: EventRepository,
-    private val tariff: ReferralTariff,
+    private val issuer: ReferralIssuer,
 ) {
     @Transactional
-    fun create(agent: CurrentUser, requestId: UUID): CreatedReferral {
-        val program = access.agentProgram(agent)
-        val seed = ReferralTokens.newSeed()
-        val keyHash = ReferralTokens.hash(requestId.toString())
-        val token = ReferralTokens.issue(seed, requestId)
-        jdbc.sql("""insert into sales_referrals(id, agent_id, request_hash, token_seed, token_hash, program, reward_rate_percent, reward_cap_rub)
-                values (:id, :agent, :request, :seed, :token, :program, :rate, :cap)
-                on conflict(agent_id, request_hash) do nothing""")
-            .param("id", UUID.randomUUID()).param("agent", agent.id).param("request", keyHash)
-            .param("seed", seed).param("token", ReferralTokens.hash(token)).param("program", program.name)
-            .param("rate", tariff.ratePercent).param("cap", tariff.capRub).update()
-        return jdbc.sql("""select id, token_seed, expires_at, reward_rub, reward_rate_percent, reward_cap_rub from sales_referrals
-            where agent_id = :agent and request_hash = :request""").param("agent", agent.id).param("request", keyHash)
-            .query { rs, _ -> CreatedReferral(rs.getObject("id", UUID::class.java),
-                ReferralTokens.issue(rs.getBytes("token_seed"), requestId), rs.getObject("expires_at", OffsetDateTime::class.java),
-                rs.getBigDecimal("reward_rub"), rs.getBigDecimal("reward_rate_percent"), rs.getBigDecimal("reward_cap_rub")) }.single()
-    }
+    fun create(agent: CurrentUser, requestId: UUID) = issuer.issue(agent, requestId)
 
     @Transactional(readOnly = true)
-    fun publicPreview(token: String): PublicReferralPreview {
+    fun publicPreview(token: String): Inviter {
         if (!ReferralTokens.valid(token)) throw unavailable()
-        val name = jdbc.sql("""select u.full_name from sales_referrals f
+        return jdbc.sql("""select f.id, u.full_name from sales_referrals f
             join users u on u.id = f.agent_id
             where f.token_hash = :hash and f.expires_at > clock_timestamp() and u.role = 'SALES_AGENT'""")
             .param("hash", ReferralTokens.hash(token))
-            .query(String::class.java).optional().orElseThrow { unavailable() }
-        return PublicReferralPreview(name)
+            .query { rs, _ -> Inviter(rs.getObject("id", UUID::class.java), rs.getString("full_name")) }
+            .optional().orElseThrow { unavailable() }
     }
 
     @Transactional(readOnly = true)
-    fun preview(client: CurrentUser, token: String): ReferralPreview {
+    fun preview(client: CurrentUser, token: String): ReferralInvitation {
         access.client(client)
-        val row = invitation(client, token, lock = false)
-        return ReferralPreview(row.agentName, row.program, row.expiresAt, row.applicationId)
+        return invitation(client, token, lock = false)
     }
 
+    /** Build the draft only for a first acceptance, after ownership and expiration checks under the referral lock. */
     @Transactional
-    fun accept(client: CurrentUser, token: String): AcceptedReferral {
+    fun accept(client: CurrentUser, token: String, prepare: (UUID) -> CreateDraftRequest = { CreateDraftRequest() }): AcceptedReferral {
         access.client(client)
         val row = invitation(client, token, lock = true)
         row.applicationId?.let { return AcceptedReferral(it) }
-        val app = drafts.createDraft(client, CreateDraftRequest())
+        val app = drafts.createDraft(client, prepare(row.id))
         val saved = jdbc.sql("""update sales_referrals f
             set accepted_by = :client, accepted_at = clock_timestamp(), application_id = :app
             from users agent
@@ -76,12 +60,7 @@ class Referrals internal constructor(
         return AcceptedReferral(app.id)
     }
 
-    private data class Invitation(
-        val id: UUID, val agentName: String, val program: ReferralProgram,
-        val expiresAt: OffsetDateTime, val applicationId: UUID?,
-    )
-
-    private fun invitation(client: CurrentUser, token: String, lock: Boolean): Invitation {
+    private fun invitation(client: CurrentUser, token: String, lock: Boolean): ReferralInvitation {
         if (!ReferralTokens.valid(token)) throw unavailable()
         val locking = if (lock) "for update of f" else ""
         val row = jdbc.sql("""select f.id, u.full_name, f.expires_at, f.application_id, f.program
@@ -90,7 +69,7 @@ class Referrals internal constructor(
                 (f.accepted_by = :client or (f.accepted_by is null and f.expires_at > clock_timestamp() and u.role = 'SALES_AGENT'))
             $locking""")
             .param("hash", ReferralTokens.hash(token)).param("client", client.id)
-            .query { rs, _ -> Invitation(rs.getObject("id", UUID::class.java), rs.getString("full_name"),
+            .query { rs, _ -> ReferralInvitation(rs.getObject("id", UUID::class.java), rs.getString("full_name"),
                 ReferralProgram.valueOf(rs.getString("program")), rs.getObject("expires_at", OffsetDateTime::class.java),
                 rs.getObject("application_id", UUID::class.java)) }.optional().orElseThrow { unavailable() }
         if (row.applicationId != null) {

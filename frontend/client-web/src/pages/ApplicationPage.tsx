@@ -26,6 +26,7 @@ import { DocumentList } from '../components/Documents';
 import { InfoRequestCard, OfferCard, RejectionCard } from '../components/Decision';
 import { Timeline } from '../components/Progress';
 import { ApplicationStage } from '../components/ApplicationStage';
+import { ApplicationOrder } from '../components/application/ApplicationOrder';
 import { DraftTermsStep } from '../components/application/DraftTermsStep';
 import { DraftFinanceStep } from '../components/application/DraftFinanceStep';
 import { DraftCollateralStep } from '../components/application/DraftCollateralStep';
@@ -167,6 +168,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
         savePending={async () => await flush() ? currentVersion() : null}
         onClose={() => setShowAssistant(false)} onApplied={() => { setShowAssistant(false); setApplied(true); }} /> :
       <div className='sc-stack'>
+        <ApplicationOrder app={app} requestedAmount={draft.amount} saveBeforeLeaving={flush} />
         {app.canUseAssistant && <div className='sc-row'>
           <Button view='secondary' onClick={async () => {
             if (await flush()) { setApplied(false); setShowAssistant(true); }
@@ -290,6 +292,7 @@ function StatusView({ app }: { app: ApplicationView }) {
     <Page title={`Заявка ${app.number}`} subtitle={app.product?.name} actions={<StatusBadge status={app.status} title={app.stage.title} />}>
       <div className='sc-stack'>
         <ApplicationStage app={app} />
+        <ApplicationOrder app={app} />
         <InfoRequestCard app={app} />
         {app.status !== 'INFO_REQUESTED' && app.documents.length > 0 && (
           <Card title='Документы'>

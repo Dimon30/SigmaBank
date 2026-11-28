@@ -83,6 +83,152 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/CreatedReferral"
+  /api/v1/sales/orders:
+    get:
+      tags:
+      - agent-order-controller
+      summary: Заказы покупателя у этого агента
+      operationId: listAgentOrders
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PurchaseOrder"
+    post:
+      tags:
+      - agent-order-controller
+      summary: Подготовить заказ покупателю
+      operationId: createAgentOrder
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderSelection"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OrderInvitation"
+  /api/v1/sales/orders/{id}/payment-confirmation:
+    post:
+      tags:
+      - agent-order-controller
+      summary: Подтвердить фактическое получение оплаты по заказу
+      operationId: confirmOrderPayment
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PurchaseOrder"
+  /api/v1/sales/orders/{id}/invitation:
+    post:
+      tags:
+      - agent-order-controller
+      summary: Повторно открыть приглашение по заказу
+      operationId: restoreOrderInvitation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OrderInvitation"
+  /api/v1/public/shop/orders:
+    post:
+      tags:
+      - store-checkout-controller
+      summary: Сохранить заказ из корзины
+      operationId: createStoreOrder
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderSelection"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OrderInvitation"
+      security: []
+  /api/v1/public/referrals/preview:
+    post:
+      tags:
+      - public-referrals
+      summary: Показать имя пригласившего до входа
+      operationId: previewPublicReferral
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReferralTokenRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PublicReferralPreview"
+  /api/v1/public/orders/preview:
+    post:
+      tags:
+      - store-checkout-controller
+      summary: Открыть коммерческое предложение по ссылке
+      operationId: previewPurchaseOrder
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReferralTokenRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PurchaseOrder"
+      security: []
   /api/v1/products/{code}/calculation:
     post:
       tags:
@@ -128,25 +274,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/RecommendationResponse"
-  /api/v1/public/referrals/preview:
-    post:
-      tags:
-      - public-referrals
-      summary: Показать имя пригласившего до входа
-      operationId: previewPublicReferral
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ReferralTokenRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/PublicReferralPreview"
   /api/v1/client/referrals/preview:
     post:
       tags:
@@ -176,7 +303,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ReferralTokenRequest"
+              $ref: "#/components/schemas/AcceptReferralRequest"
         required: true
       responses:
         "200":
@@ -746,6 +873,20 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/SystemInfo"
+  /api/v1/public/shop/catalog:
+    get:
+      tags:
+      - store-checkout-controller
+      summary: Комплекты и цены магазина
+      operationId: getStoreCatalog
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/StoreCatalog"
+      security: []
   /api/v1/products:
     get:
       tags:
@@ -916,6 +1057,26 @@ paths:
                 type: object
                 additionalProperties:
                   type: string
+  /api/v1/client/applications/{id}/order:
+    get:
+      tags:
+      - application-order-controller
+      summary: Вернуться из своей заявки к оплате заказа
+      operationId: getApplicationOrder
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationOrder"
   /api/v1/client/applications/{id}/explanation:
     get:
       tags:
@@ -1252,6 +1413,91 @@ components:
           type:
           - number
           - "null"
+    OrderSelection:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SelectedSku"
+    SelectedSku:
+      type: object
+      properties:
+        sku:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+    OrderInvitation:
+      type: object
+      properties:
+        token:
+          type: string
+        order:
+          $ref: "#/components/schemas/PurchaseOrder"
+    OrderLine:
+      type: object
+      properties:
+        sku:
+          type: string
+        name:
+          type: string
+        unitPriceRub:
+          type: number
+        quantity:
+          type: integer
+          format: int32
+    PurchaseOrder:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        merchantName:
+          type: string
+        source:
+          type: string
+          enum:
+          - SHOP
+          - AGENT
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderLine"
+        totalRub:
+          type: number
+        expiresAt:
+          type: string
+          format: date-time
+        paymentStatus:
+          type: string
+          enum:
+          - AWAITING_PAYMENT
+          - PAID
+        paymentReference:
+          type: string
+        paymentAccount:
+          type: string
+        paymentBic:
+          type: string
+        paymentBank:
+          type: string
+    ReferralTokenRequest:
+      type: object
+      properties:
+        token:
+          type: string
+    PublicReferralPreview:
+      type: object
+      properties:
+        agentName:
+          type: string
+        order:
+          oneOf:
+          - $ref: "#/components/schemas/PurchaseOrder"
+          - type: "null"
     CalculationRequest:
       type: object
       properties:
@@ -1454,16 +1700,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Recommendation"
-    ReferralTokenRequest:
-      type: object
-      properties:
-        token:
-          type: string
-    PublicReferralPreview:
-      type: object
-      properties:
-        agentName:
-          type: string
     ReferralPreview:
       type: object
       properties:
@@ -1482,6 +1718,24 @@ components:
           - string
           - "null"
           format: uuid
+        order:
+          oneOf:
+          - $ref: "#/components/schemas/PurchaseOrder"
+          - type: "null"
+    AcceptReferralRequest:
+      type: object
+      properties:
+        token:
+          type: string
+        ownFundsRub:
+          type:
+          - number
+          - "null"
+        termMonths:
+          type:
+          - integer
+          - "null"
+          format: int32
     AcceptedReferral:
       type: object
       properties:
@@ -3107,6 +3361,24 @@ components:
           type: number
         rewardCapRub:
           type: number
+    CatalogItem:
+      type: object
+      properties:
+        sku:
+          type: string
+        name:
+          type: string
+        unitPriceRub:
+          type: number
+    StoreCatalog:
+      type: object
+      properties:
+        merchantName:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogItem"
     CreditInputOptions:
       type: object
       properties:
@@ -3246,6 +3518,17 @@ components:
         updatedAt:
           type: string
           format: date-time
+    ApplicationOrder:
+      type: object
+      properties:
+        order:
+          oneOf:
+          - $ref: "#/components/schemas/PurchaseOrder"
+          - type: "null"
+        ownFundsRub:
+          type:
+          - number
+          - "null"
     Explanation:
       type: object
       properties:

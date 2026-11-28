@@ -2,6 +2,7 @@ import { Button } from '@alfalab/core-components-button';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError, Card, ErrorPlate, formatDateTime, Loading, LoginScreen, Page, unwrap, useAuth } from '@smartcredit/shared';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { orderPath } from '../orderCheckout/api';
 import { RegisterPage } from '../pages/RegisterPage';
 import { GuestInvitation } from './GuestInvitation';
 import { useInvitation } from './api';
@@ -12,7 +13,7 @@ function ClientInvitation({ token }: { token: string }) {
   const navigate = useNavigate();
   const preview = useInvitation(token);
   const accept = useMutation({
-    mutationFn: () => unwrap(api.POST('/api/v1/client/referrals/accept', { body: { token } })),
+    mutationFn: () => unwrap(api.POST('/api/v1/client/referrals/accept', { body: { token, ownFundsRub: null, termMonths: null } })),
     onSuccess: ({ applicationId }) => {
       void cache.invalidateQueries({ queryKey: ['applications'] });
       navigate('/applications/' + applicationId, { replace: true });
@@ -33,6 +34,7 @@ function ClientInvitation({ token }: { token: string }) {
     <Button view='secondary' onClick={() => void preview.refetch()}>Проверить ещё раз</Button>
   </Card></Page>;
   const invitation = preview.data;
+  if (invitation.order) return <Navigate replace to={orderPath(token)} />;
   return <Page title='Приглашение на кредит' subtitle={user?.companyName ?? user?.fullName}>
     <Card title={'Вас приглашает ' + invitation.agentName}>
       <div className='sc-stack'>

@@ -38,6 +38,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Заказы покупателя у этого агента */
+        get: operations["listAgentOrders"];
+        put?: never;
+        /** Подготовить заказ покупателю */
+        post: operations["createAgentOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/orders/{id}/payment-confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Подтвердить фактическое получение оплаты по заказу */
+        post: operations["confirmOrderPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/orders/{id}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Повторно открыть приглашение по заказу */
+        post: operations["restoreOrderInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/shop/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Сохранить заказ из корзины */
+        post: operations["createStoreOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/referrals/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Показать имя пригласившего до входа */
+        post: operations["previewPublicReferral"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/orders/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Открыть коммерческое предложение по ссылке */
+        post: operations["previewPurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/products/{code}/calculation": {
         parameters: {
             query?: never;
@@ -66,23 +169,6 @@ export interface paths {
         put?: never;
         /** Подбор продуктов под задачу (с токеном клиента учитывается возраст бизнеса) */
         post: operations["recommend"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/public/referrals/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Показать имя пригласившего до входа */
-        post: operations["previewPublicReferral"];
         delete?: never;
         options?: never;
         head?: never;
@@ -498,6 +584,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/shop/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Комплекты и цены магазина */
+        get: operations["getStoreCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/products": {
         parameters: {
             query?: never;
@@ -659,6 +762,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/applications/{id}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Вернуться из своей заявки к оплате заказа */
+        get: operations["getApplicationOrder"];
         put?: never;
         post?: never;
         delete?: never;
@@ -923,6 +1043,50 @@ export interface components {
             rewardRatePercent: number | null;
             rewardCapRub: number | null;
         };
+        OrderSelection: {
+            items: components["schemas"]["SelectedSku"][];
+        };
+        SelectedSku: {
+            sku: string;
+            /** Format: int32 */
+            quantity: number;
+        };
+        OrderInvitation: {
+            token: string;
+            order: components["schemas"]["PurchaseOrder"];
+        };
+        OrderLine: {
+            sku: string;
+            name: string;
+            unitPriceRub: number;
+            /** Format: int32 */
+            quantity: number;
+        };
+        PurchaseOrder: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            merchantName: string;
+            /** @enum {string} */
+            source: "SHOP" | "AGENT";
+            items: components["schemas"]["OrderLine"][];
+            totalRub: number;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @enum {string} */
+            paymentStatus: "AWAITING_PAYMENT" | "PAID";
+            paymentReference: string;
+            paymentAccount: string;
+            paymentBic: string;
+            paymentBank: string;
+        };
+        ReferralTokenRequest: {
+            token: string;
+        };
+        PublicReferralPreview: {
+            agentName: string;
+            order: components["schemas"]["PurchaseOrder"] | null;
+        };
         CalculationRequest: {
             amount: number;
             /** Format: int32 */
@@ -1010,12 +1174,6 @@ export interface components {
             purpose: components["schemas"]["PurposeView"];
             items: components["schemas"]["Recommendation"][];
         };
-        ReferralTokenRequest: {
-            token: string;
-        };
-        PublicReferralPreview: {
-            agentName: string;
-        };
         ReferralPreview: {
             agentName: string;
             /** @enum {string} */
@@ -1024,6 +1182,13 @@ export interface components {
             expiresAt: string;
             /** Format: uuid */
             applicationId: string | null;
+            order: components["schemas"]["PurchaseOrder"] | null;
+        };
+        AcceptReferralRequest: {
+            token: string;
+            ownFundsRub: number | null;
+            /** Format: int32 */
+            termMonths: number | null;
         };
         AcceptedReferral: {
             /** Format: uuid */
@@ -1705,6 +1870,15 @@ export interface components {
             rewardRatePercent: number;
             rewardCapRub: number;
         };
+        CatalogItem: {
+            sku: string;
+            name: string;
+            unitPriceRub: number;
+        };
+        StoreCatalog: {
+            merchantName: string;
+            items: components["schemas"]["CatalogItem"][];
+        };
         CreditInputOptions: {
             minAmount: number;
             maxAmount: number;
@@ -1762,6 +1936,10 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        ApplicationOrder: {
+            order: components["schemas"]["PurchaseOrder"] | null;
+            ownFundsRub: number | null;
         };
         Explanation: {
             text: string;
@@ -2007,6 +2185,170 @@ export interface operations {
             };
         };
     };
+    listAgentOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseOrder"][];
+                };
+            };
+        };
+    };
+    createAgentOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderSelection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrderInvitation"];
+                };
+            };
+        };
+    };
+    confirmOrderPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseOrder"];
+                };
+            };
+        };
+    };
+    restoreOrderInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrderInvitation"];
+                };
+            };
+        };
+    };
+    createStoreOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderSelection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrderInvitation"];
+                };
+            };
+        };
+    };
+    previewPublicReferral: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferralTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PublicReferralPreview"];
+                };
+            };
+        };
+    };
+    previewPurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferralTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseOrder"];
+                };
+            };
+        };
+    };
     calculate: {
         parameters: {
             query?: never;
@@ -2057,30 +2399,6 @@ export interface operations {
             };
         };
     };
-    previewPublicReferral: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReferralTokenRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PublicReferralPreview"];
-                };
-            };
-        };
-    };
     previewSalesReferral: {
         parameters: {
             query?: never;
@@ -2114,7 +2432,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReferralTokenRequest"];
+                "application/json": components["schemas"]["AcceptReferralRequest"];
             };
         };
         responses: {
@@ -2744,6 +3062,26 @@ export interface operations {
             };
         };
     };
+    getStoreCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StoreCatalog"];
+                };
+            };
+        };
+    };
     list_2: {
         parameters: {
             query?: never;
@@ -2952,6 +3290,28 @@ export interface operations {
                     "*/*": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    getApplicationOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApplicationOrder"];
                 };
             };
         };

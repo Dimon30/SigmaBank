@@ -2,6 +2,8 @@ import { Button } from '@alfalab/core-components-button';
 import { Card, ErrorPlate, Fact, formatDateTime, Loading, Page, ThemeButton, useAuth } from '@smartcredit/shared';
 import { Link } from 'react-router';
 import { CreateReferral } from './CreateReferral';
+import { AgentComposer, AgentOrders } from '../orderCheckout/AgentOrders';
+import { useSalesOrders } from '../orderCheckout/api';
 import { useReferrals, type Referral, type ReferralPortfolio } from './api';
 
 import { formatCommission, referralNumber, stages, tariffText } from './presentation';
@@ -34,19 +36,28 @@ function Portfolio({ data }: { data: ReferralPortfolio }) {
 export function SalesWorkspace() {
   const { user, logout } = useAuth();
   const portfolio = useReferrals();
+  const orders = useSalesOrders();
+  const orderIds = new Set(orders.data?.map((item) => item.id));
+  const ordinary = portfolio.data && { ...portfolio.data, items: portfolio.data.items.filter((item) => !orderIds.has(item.id)) };
+  const refresh = () => { void portfolio.refetch(); void orders.refetch(); };
   return <>
     <header className='sigma-header'>
       <Link to='/sales' className='sigma-brand'><b>Σ</b><span>SigmaBank<small>КАБИНЕТ АГЕНТА</small></span></Link>
       <div className='sigma-actions'><span>{user?.fullName}</span><ThemeButton /><button className='sigma-logout' type='button' onClick={logout}>Выйти</button></div>
     </header>
     <Page title='Привлечение клиентов' subtitle={portfolio.data && programs[portfolio.data.program]}
-      actions={<Button size={40} view='secondary' loading={portfolio.isFetching} onClick={() => void portfolio.refetch()}>Обновить</Button>}>
+      actions={<Button size={40} view='secondary' loading={portfolio.isFetching || orders.isFetching} onClick={refresh}>Обновить</Button>}>
       <div className='sc-grid sc-grid--2'>
-        <CreateReferral portfolio={portfolio.data} />
         <div className='sc-stack'>
-          {portfolio.isPending && <Loading />}
-          {portfolio.error && <ErrorPlate error={portfolio.error} title='Не удалось обновить приглашения' />}
-          {portfolio.data && <Portfolio data={portfolio.data} />}
+          {orders.isPending && <Loading text='Загружаем заказы и этапы…' />}
+          {orders.error && <ErrorPlate error={orders.error} title='Не удалось обновить заказы' />}
+          {portfolio.error && <ErrorPlate error={portfolio.error} title='Не удалось обновить банковские этапы' />}
+          {orders.data && <AgentOrders orders={orders.data} referrals={portfolio.data?.items} />}
+          {(orders.data || orders.error) && ordinary && <Portfolio data={ordinary} />}
+        </div>
+        <div className='sc-stack'>
+          <AgentComposer portfolio={portfolio.data} />
+          <CreateReferral portfolio={portfolio.data} />
         </div>
       </div>
     </Page>

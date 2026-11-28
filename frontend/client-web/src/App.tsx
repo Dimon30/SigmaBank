@@ -14,6 +14,10 @@ const SalesWorkspace = lazy(() => import('./referrals/SalesWorkspace').then((mod
 
 const InvitationPage = lazy(() => import('./referrals/InvitationPage').then((module) => ({ default: module.InvitationPage })));
 
+const ShopPage = lazy(() => import('./orderCheckout/ShopPage').then((module) => ({ default: module.ShopPage })));
+const OrderCheckoutPage = lazy(() => import('./orderCheckout/OrderCheckoutPage').then((module) => ({ default: module.OrderCheckoutPage })));
+const PurchasePage = lazy(() => import('./pages/PurchasePage').then((module) => ({ default: module.PurchasePage })));
+
 function Shell() {
   const { token } = useAuth();
   const location = useLocation();
@@ -39,10 +43,11 @@ function Shell() {
 
 const PAGE_TITLES: Record<string, string> = {
   '/login': 'Вход в кабинет', '/register': 'Подключение компании', '/credit': 'Подобрать кредит',
-  '/company': 'Компания', '/applications': 'Мои заявки',
+  '/shop': 'Магазин оборудования', '/company': 'Компания', '/applications': 'Мои заявки',
 };
 
 function pageTitle(pathname: string): string {
+  if (pathname.startsWith('/orders/') || pathname.startsWith('/purchases/')) return 'Заказ оборудования';
   if (pathname.startsWith('/referral/')) return 'Приглашение на кредит';
   if (pathname.startsWith('/sales')) return 'Кабинет агента по продажам';
   if (pathname.startsWith('/applications/')) return 'Заявка';
@@ -73,7 +78,8 @@ export function App() {
             register={
               <Typography.Text view='primary-small' color='secondary' tag='p'>
                 Нет учётной записи? <Link to='/register'>Подключить компанию</Link><br />
-                <Link to='/sales/login'>Вход для агента по продажам</Link>
+                <Link to='/sales/login'>Вход для агента по продажам</Link><br />
+                <Link to='/shop'>Магазин оборудования</Link>
               </Typography.Text>
             }
           />
@@ -81,9 +87,18 @@ export function App() {
       />
       <Route path='/sales/login' element={<LoginScreen
         title='Вход для агента по продажам' product='Кабинет агента' roles={['SALES_AGENT']}
-        subtitle='Приглашайте действующих клиентов оформить кредит и следите за начислением вознаграждения.'
+        subtitle='Следите за заказами, этапами заявок и начислением вознаграждения.'
         demoTitle='Демонстрационный вход' register={<Link to='/login'>Вход для клиента</Link>}
       />} />
+      <Route path='/shop' element={<Suspense fallback={<Loading />}><ShopPage /></Suspense>} />
+      <Route path='/orders/:token' element={<Suspense fallback={<Loading />}><OrderCheckoutPage /></Suspense>} />
+      <Route path='/purchases/:id' element={user
+        ? (user.role === 'CLIENT' ? <Shell /> : <Navigate to='/sales' replace />)
+        : <LoginScreen product='Покупка в кредит' title='Вход для просмотра заказа'
+          subtitle='Войдите в кабинет компании, которая оформляла покупку.' roles={['CLIENT']}
+          demoTitle='Выберите компанию для проверки' />}>
+        <Route index element={<Suspense fallback={<Loading />}><PurchasePage /></Suspense>} />
+      </Route>
       <Route path='/sales' element={salesPage} />
       <Route path='/sales/:id' element={<Navigate to='/sales' replace />} />
       <Route path='/referral/:token' element={<Suspense fallback={<Loading />}><InvitationPage /></Suspense>} />

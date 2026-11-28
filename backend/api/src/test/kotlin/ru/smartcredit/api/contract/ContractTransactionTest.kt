@@ -22,7 +22,6 @@ import ru.smartcredit.api.application.ApplicationProcessQueue
 import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.ApplicationTransitions
-import ru.smartcredit.api.application.ClientDraftCreation
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.assessment.CreditDecisionRepository
@@ -39,6 +38,7 @@ import ru.smartcredit.api.product.LoanMath
 import ru.smartcredit.api.salesagent.CreatedReferral
 import ru.smartcredit.api.salesagent.ReferralAccess
 import ru.smartcredit.api.salesagent.ReferralPortfolioQuery
+import ru.smartcredit.api.salesagent.ReferralIssuer
 import ru.smartcredit.api.salesagent.ReferralTariff
 import ru.smartcredit.api.salesagent.ReferralTokens
 import ru.smartcredit.api.salesagent.RewardStatus
@@ -58,7 +58,6 @@ class ContractTransactionTest : ApiTest() {
     @Autowired private lateinit var referrals: Referrals
     @Autowired private lateinit var portfolio: ReferralPortfolioQuery
     @Autowired private lateinit var access: ReferralAccess
-    @Autowired private lateinit var drafts: ClientDraftCreation
     @Autowired private lateinit var tx: TransactionTemplate
     @Autowired private lateinit var companies: CompanyRepository
     @Autowired private lateinit var jdbc: JdbcClient
@@ -153,8 +152,8 @@ class ContractTransactionTest : ApiTest() {
     fun `previous percentage tariff is used for accrual after a rate change`() {
         val agent = account("demo-agent")
         val formerTariff = ReferralTariff(BigDecimal("0.75"), BigDecimal("6500"))
-        val formerService = Referrals(jdbc, access, drafts, events, formerTariff)
-        val invitation = tx.execute { formerService.create(agent, UUID.randomUUID()) }!!
+        val formerIssuer = ReferralIssuer(jdbc, access, formerTariff)
+        val invitation = tx.execute { formerIssuer.issue(agent, UUID.randomUUID()) }!!
         val app = acceptedApplication(invitation)
         signing.sign(owner(), app.id, "demo1234", UUID.randomUUID().toString())
         val accrued = portfolio.list(agent).items.single { it.id == invitation.id }

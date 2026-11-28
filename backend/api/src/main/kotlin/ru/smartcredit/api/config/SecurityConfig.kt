@@ -45,7 +45,8 @@ class SecurityConfig(private val errors: ApiSecurityErrors, private val runtime:
                     "/api/v1/system/**",
                 ).permitAll()
                 it.requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/demo-login", "/api/v1/auth/register").permitAll()
-                it.requestMatchers(HttpMethod.POST, "/api/v1/public/referrals/preview").permitAll()
+                it.requestMatchers(HttpMethod.POST, "/api/v1/public/referrals/preview", "/api/v1/public/orders/preview", "/api/v1/public/shop/orders").permitAll()
+                it.requestMatchers(HttpMethod.GET, "/api/v1/public/shop/catalog").permitAll()
                 it.requestMatchers(HttpMethod.POST, "/api/v1/telemetry/vitals").permitAll()
                 it.requestMatchers(HttpMethod.GET, "/api/v1/auth/demo-accounts", "/api/v1/auth/registration/company").permitAll()
                 it.requestMatchers(HttpMethod.GET, "/api/v1/products", "/api/v1/products/**").permitAll()

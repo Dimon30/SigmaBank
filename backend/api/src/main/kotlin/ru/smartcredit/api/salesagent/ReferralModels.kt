@@ -34,6 +34,9 @@ data class CreatedReferral(
     val rewardCapRub: BigDecimal?,
 )
 data class ReferralTokenRequest(val token: String)
-data class PublicReferralPreview(val agentName: String)
-data class ReferralPreview(val agentName: String, val program: ReferralProgram, val expiresAt: OffsetDateTime, val applicationId: UUID?)
+data class Inviter(val id: UUID, val agentName: String)
+data class ReferralInvitation(
+    val id: UUID, val agentName: String, val program: ReferralProgram,
+    val expiresAt: OffsetDateTime, val applicationId: UUID?,
+)
 data class AcceptedReferral(val applicationId: UUID)

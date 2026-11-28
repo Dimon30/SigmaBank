@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openDecisionForm } from './underwriting';
 
 const clientUrl = process.env.CLIENT_URL ?? 'http://localhost:3000';
 const bankUrl = process.env.BANK_URL ?? 'http://localhost:3001';
@@ -86,7 +87,7 @@ test('приглашение продавца → собственная зая�
     await bank.getByRole('button', { name: /Аналитикова Мария Викторовна/ }).click();
     await bank.getByRole('row', { name: new RegExp(number) }).click();
     await expect(bank.getByText(attribution, { exact: true })).toHaveCount(1);
-    await button(bank, 'Взять в работу').click();
+    await openDecisionForm(bank);
     await field(bank, 'Сумма, ₽').fill('15000000');
     await button(bank, 'Принять решение').click();
     await button(client, 'Принять предложение').click();
