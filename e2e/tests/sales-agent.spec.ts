@@ -84,6 +84,7 @@ test('приглашение продавца → собственная зая�
     await bank.getByRole('row', { name: new RegExp(number) }).click();
     await expect(bank.getByText(attribution, { exact: true })).toHaveCount(1);
     await button(bank, 'Взять в работу').click();
+    await field(bank, 'Сумма, ₽').fill('15000000');
     await button(bank, 'Принять решение').click();
     await button(client, 'Принять предложение').click();
     await button(agent, 'Обновить').click();
@@ -97,7 +98,7 @@ test('приглашение продавца → собственная зая�
     await agent.bringToFront();
     await button(agent, 'Обновить').click();
     await expect(item).toContainText('Кредит выдан');
-    await expect(item).toContainText(/Начислено 100\s000\s₽/);
+    await expect(item).toContainText(/Начислено 75\s000\s₽/);
     await expect(secondItem).toContainText('Приглашение создано');
     await expect(agent.getByText(number, { exact: false })).toHaveCount(0);
   } finally {
