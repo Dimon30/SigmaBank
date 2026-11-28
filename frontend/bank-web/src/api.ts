@@ -123,7 +123,7 @@ export function useRegistrationDecision() {
   return useMutation({
     mutationFn: ({ id, approved, rejectionMessage }: { id: string; approved: boolean; rejectionMessage?: string }) =>
       unwrap(api.POST('/api/v1/bank/registration-requests/{id}/decision', {
-        params: { path: { id } }, body: { approved, ...(rejectionMessage ? { rejectionMessage } : {}) },
+        params: { path: { id } }, body: { approved, rejectionMessage: rejectionMessage ?? null },
       })),
     onSuccess: (_result, input) => {
       qc.removeQueries({ queryKey: ['bank', 'registration-passport', input.id] });
