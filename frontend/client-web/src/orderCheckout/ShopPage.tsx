@@ -12,9 +12,7 @@ function StoreHeader({ name }: { name: string }) {
       <Link to='/shop' className='store-brand'>
         <span className='store-brand__mark' aria-hidden='true'><i /><i /><i /></span>{name}
       </Link>
-      <nav aria-label='Кабинет магазина' className='store-nav'>
-        <Link to='/sales/login'>Кабинет агента</Link><ThemeButton />
-      </nav>
+      <ThemeButton />
     </div>
   </header>;
 }

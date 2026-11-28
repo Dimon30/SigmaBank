@@ -78,9 +78,7 @@ export function App() {
             demoTitle='Выберите компанию для проверки'
             register={
               <Typography.Text view='primary-small' color='secondary' tag='p'>
-                Нет учётной записи? <Link to='/register'>Зарегистрироваться в SigmaBank</Link><br />
-                <Link to='/sales/login'>Вход для агента по продажам</Link><br />
-                <Link to='/shop'>Магазин оборудования</Link>
+                Нет учётной записи? <Link to='/register'>Зарегистрироваться в SigmaBank</Link>
               </Typography.Text>
             }
           />
@@ -89,7 +87,7 @@ export function App() {
       <Route path='/sales/login' element={<LoginScreen
         title='Вход для агента по продажам' product='Кабинет агента' roles={['SALES_AGENT']}
         subtitle='Следите за заказами, этапами заявок и начислением вознаграждения.'
-        demoTitle='Демонстрационный вход' register={<Link to='/login'>Вход для клиента</Link>}
+        demoTitle='Демонстрационный вход'
       />} />
       <Route path='/shop' element={<Suspense fallback={<Loading />}><ShopPage /></Suspense>} />
       <Route path='/shop/checkout' element={<Suspense fallback={<Loading />}><ShopCheckoutPage /></Suspense>} />
