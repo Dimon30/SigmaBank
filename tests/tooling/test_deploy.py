@@ -2,12 +2,14 @@
 from support import ROOT
 import json
 import io
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import tarfile
 import tempfile
+import threading
 import unittest
 
 
@@ -54,6 +56,12 @@ with open(os.environ['COMMAND_LOG'], 'a') as log:
     log.write(json.dumps(sys.argv[1:]) + '\\n')
 if os.environ.get('FAIL_MONITORING') and 'sigma-metrics' in sys.argv and 'up' in sys.argv:
     sys.exit(43)
+if '--force-recreate' in sys.argv and os.environ.get('FAIL_RECREATE'):
+    sys.exit(44)
+if 'port' in sys.argv:
+    service, internal = sys.argv[-2:]
+    port = os.environ.get(service.upper() + '_PORT', internal)
+    print('127.0.0.1:' + port)
 if os.environ.get('FAIL_COMMAND') in sys.argv[1:]:
     sys.exit(42)
 if sys.argv[-2:] == ['printenv', 'PUBLIC_IP']:
@@ -68,6 +76,13 @@ if 'run' in sys.argv and '--interactive=false' not in sys.argv:
 ''')
         self.executable('curl', '''#!/bin/sh
 if [ "${FAIL_HEALTH:-}" = "1" ]; then exit 22; fi
+for url in "$@"; do :; done
+case "$url" in
+    */-/ready)
+        if [ -n "${REAL_READY_CURL:-}" ]; then exec "$REAL_READY_CURL" "$@"; fi
+        printf '%s' "${READY_CODE:-200}"
+        exit 0 ;;
+esac
 printf '%s\\n' '{"schemaVersion":"1"}'
 ''')
         # На macOS нет util-linux. Реальная блокировка проверяется отдельно на Linux.
@@ -155,7 +170,15 @@ printf '%s\\n' '{"schemaVersion":"1"}'
         self.assertEqual(result.returncode, 0, result.stderr)
         commands = self.commands()
         monitoring = [cmd for cmd in commands if 'sigma-metrics' in cmd]
-        self.assertTrue(any('up' in cmd and '--wait' in cmd for cmd in monitoring))
+        starts = [cmd[cmd.index('up'):] for cmd in monitoring if 'up' in cmd]
+        self.assertEqual(len(starts), 2)
+        self.assertIn('--build', starts[0])
+        self.assertIn('--no-deps', starts[1])
+        self.assertIn('--force-recreate', starts[1])
+        self.assertEqual(starts[1][-2:], ['alertmanager', 'monitoring-watchdog'])
+        for start in starts:
+            self.assertIn('--wait', start)
+            self.assertIn('--wait-timeout', start)
         self.assertTrue(any('document-backup' in cmd for cmd in commands))
         self.assertFalse(self.secrets_dir.exists())
         monitoring_env = (self.root / 'shared/monitoring.env').read_text()
@@ -163,6 +186,48 @@ printf '%s\\n' '{"schemaVersion":"1"}'
         self.assertIn('PUBLIC_CLIENT_URL=https://192.0.2.40/', monitoring_env)
         self.assertIn('PUBLIC_BANK_URL=https://192.0.2.40:8444/', monitoring_env)
         self.assertEqual((self.root / 'shared/monitoring.env').stat().st_mode & 0o777, 0o600)
+
+    def test_monitoring_recreation_failure_leaves_previous_release(self):
+        result = self.release(FAIL_RECREATE='1')
+        self.assertEqual(result.returncode, 44)
+        self.assertEqual((self.root / 'current').resolve(), self.previous)
+        self.assertFalse(any('port' in cmd for cmd in self.commands()))
+
+    def test_monitoring_redirect_is_not_ready(self):
+        result = self.release(READY_CODE='302')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('prometheus readiness returned HTTP 302', result.stderr)
+        self.assertEqual((self.root / 'current').resolve(), self.previous)
+
+    @unittest.skipUnless(shutil.which('curl'), 'curl is not installed')
+    def test_monitoring_retries_readiness_on_published_ports(self):
+        # У каждого сервиса свой случайный порт. После перезапуска Alertmanager сначала даёт 503.
+        def endpoint(responses):
+            calls = []
+            class Handler(BaseHTTPRequestHandler):
+                def do_GET(self):
+                    calls.append(self.path)
+                    self.send_response(responses.pop(0))
+                    self.end_headers()
+
+                def log_message(self, *args):
+                    pass
+
+            server = HTTPServer(('127.0.0.1', 0), Handler)
+            thread = threading.Thread(target=server.serve_forever)
+            thread.start()
+            self.addCleanup(server.server_close)
+            self.addCleanup(thread.join)
+            self.addCleanup(server.shutdown)
+            return str(server.server_port), calls
+
+        prometheus_port, prometheus_calls = endpoint([200])
+        alertmanager_port, alertmanager_calls = endpoint([503, 200])
+        result = self.release(REAL_READY_CURL=shutil.which('curl'),
+                              PROMETHEUS_PORT=prometheus_port, ALERTMANAGER_PORT=alertmanager_port)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(prometheus_calls, ['/-/ready'])
+        self.assertEqual(alertmanager_calls, ['/-/ready', '/-/ready'])
 
     def test_failed_build_does_not_update_containers_or_current(self):
         result = self.release(FAIL_COMMAND='build')

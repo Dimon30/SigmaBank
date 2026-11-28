@@ -37,13 +37,8 @@ scrape_configs:
     metrics_path: /probe
     params:
       module: [http_2xx]
-    static_configs:
-      - targets: ['${PUBLIC_API_URL}']
-        labels: {component: api}
-      - targets: ['${PUBLIC_CLIENT_URL}']
-        labels: {component: client-site}
-      - targets: ['${PUBLIC_BANK_URL}']
-        labels: {component: bank-site}
+    file_sd_configs:
+      - files: [/etc/prometheus/probe-targets.yml]
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

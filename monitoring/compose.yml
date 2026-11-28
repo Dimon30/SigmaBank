@@ -35,15 +35,20 @@ services:
     image: prom/prometheus:v3.5.0
     command:
       - --config.file=/etc/prometheus/prometheus.yml
-      - --config.expand-env
       - --web.external-url=${PROMETHEUS_EXTERNAL_URL:-http://localhost:9090}
+      - --web.route-prefix=/
       - --storage.tsdb.retention.time=30d
       - --storage.tsdb.retention.size=10GB
     environment:
       METRICS_ENVIRONMENT: ${METRICS_ENVIRONMENT:-local}
-      PUBLIC_API_URL: ${PUBLIC_API_URL:-http://api:8080/actuator/health/readiness}
-      PUBLIC_CLIENT_URL: ${PUBLIC_CLIENT_URL:-http://client-web:8080/}
-      PUBLIC_BANK_URL: ${PUBLIC_BANK_URL:-http://bank-web:8080/}
+    configs:
+      - source: probe-targets
+        target: /etc/prometheus/probe-targets.yml
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:9090/-/ready']
+      interval: 5s
+      timeout: 3s
+      retries: 20
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
@@ -60,6 +65,12 @@ services:
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --web.external-url=${ALERTMANAGER_EXTERNAL_URL:-http://localhost:9093}
+      - --web.route-prefix=/
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:9093/-/ready']
+      interval: 5s
+      timeout: 3s
+      retries: 20
     volumes:
       - ${ALERTMANAGER_CONFIG_FILE:-../.metrics/alertmanager.yml}:/etc/alertmanager/alertmanager.yml:ro
       - ./telegram.tmpl:/etc/alertmanager/telegram.tmpl:ro
@@ -121,6 +132,22 @@ volumes:
   prometheus:
   grafana:
   alertmanager:
+
+configs:
+  probe-targets:
+    content: |
+      - labels: {component: api}
+        targets:
+          - |-
+            ${PUBLIC_API_URL:-http://api:8080/actuator/health/readiness}
+      - labels: {component: client-site}
+        targets:
+          - |-
+            ${PUBLIC_CLIENT_URL:-http://client-web:8080/}
+      - labels: {component: bank-site}
+        targets:
+          - |-
+            ${PUBLIC_BANK_URL:-http://bank-web:8080/}
 
 secrets:
   telegram_bot_token:
