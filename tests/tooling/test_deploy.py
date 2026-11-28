@@ -155,7 +155,7 @@ printf '%s\\n' '{"schemaVersion":"1"}'
                                    ('gateway', 'deploy/https/gateway')]:
             self.assertEqual(Path(services[service]['build']['context']), release / directory)
         self.assertEqual({name for name, service in services.items() if service.get('ports')}, {'gateway'})
-        self.assertEqual({int(p['published']) for p in services['gateway']['ports']}, {80, 443, 8444})
+        self.assertEqual({int(p['published']) for p in services['gateway']['ports']}, {80, 443, 8444, 8445})
         self.assertTrue(set(services['gateway']['networks']).isdisjoint(services['postgres']['networks']))
         self.assertTrue(set(services['certbot']['networks']).isdisjoint(services['postgres']['networks']))
 
