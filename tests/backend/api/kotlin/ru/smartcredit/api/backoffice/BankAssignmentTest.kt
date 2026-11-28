@@ -76,7 +76,7 @@ class BankAssignmentTest : ApiTest() {
             content = """{"productCode":"INVESTMENT","amount":20000000,"termMonths":60,"purpose":"EQUIPMENT"}"""
         }.andExpect { status { isCreated() } }.andReturn().response
         val id = UUID.fromString(apiJson(response.contentAsString).get("id").asString())
-        jdbc.sql("update applications set status = 'MANUAL_REVIEW' where id = :id").param("id", id).update()
+        jdbc.sql("update applications set status = 'MANUAL_REVIEW', submitted_at = now() where id = :id").param("id", id).update()
         return applications.findById(id)!!
     }
 }

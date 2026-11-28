@@ -43,7 +43,7 @@ class DocumentAccess(private val applications: ApplicationRepository) {
 
     fun loadForDownload(user: CurrentUser, applicationId: UUID): Application {
         val app = applications.findById(applicationId) ?: throw NotFoundException("Документ не найден")
-        if (user.isEmployee && app.status == ApplicationStatus.DRAFT) throw NotFoundException("Документ не найден")
+        if (user.isEmployee && (app.status == ApplicationStatus.DRAFT || app.submittedAt == null)) throw NotFoundException("Документ не найден")
         if (!user.isEmployee && app.companyId != user.companyId) throw NotFoundException("Документ не найден")
         return app
     }

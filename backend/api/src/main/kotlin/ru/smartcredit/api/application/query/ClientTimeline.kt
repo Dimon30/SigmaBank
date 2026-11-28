@@ -1,5 +1,6 @@
 package ru.smartcredit.api.application.query
 
+import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.ApplicationEvent
 import ru.smartcredit.api.application.ApplicationStatus
@@ -43,6 +44,7 @@ object ClientTimeline {
         val actor = when (e.actorType) {
             ActorType.CLIENT -> "Вы"
             ActorType.EMPLOYEE -> "Специалист банка"
+            ActorType.SALES_AGENT -> e.actorName ?: "Агент продаж"
             ActorType.SYSTEM -> "Кредитный конвейер"
         }
         return TimelineItem(e.id, e.type, title, description, e.createdAt, actor)
@@ -60,6 +62,7 @@ object ClientTimeline {
 
     private fun dynamicEvent(e: ApplicationEvent, payload: JsonNode?): Pair<String, String?>? {
         fun text(field: String) = payload?.get(field)?.takeIf { it.isString }?.asString()
+        EventTypes.salesTitles[e.type]?.let { return it to (text("message") ?: text("agentName")) }
         return when (e.type) {
             STATUS_CHANGED -> (STATUS_TITLES[e.toStatus] ?: return null) to text("message")
             SOURCES_COLLECTED -> "Сведения получены" to payload?.get("sources")?.joinToString(", ") {

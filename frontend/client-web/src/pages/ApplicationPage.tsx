@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { trackProductEvent } from '../analytics';
 import {
+  requestId,
   ApiError,
   Card,
   ErrorPlate,
@@ -27,19 +28,28 @@ import { DocumentList } from '../components/Documents';
 import { InfoRequestCard, OfferCard, RejectionCard } from '../components/Decision';
 import { Timeline } from '../components/Progress';
 import { ApplicationStage } from '../components/ApplicationStage';
+import { ApplicationOrder } from '../components/application/ApplicationOrder';
 import { DraftTermsStep } from '../components/application/DraftTermsStep';
 import { DraftFinanceStep } from '../components/application/DraftFinanceStep';
 import { DraftCollateralStep } from '../components/application/DraftCollateralStep';
 import { selectableTerms } from '../components/credit/termOptions';
 import { DraftSaveError } from '../components/application/DraftSaveError';
 import { DraftReviewStep } from '../components/application/DraftReviewStep';
+import { DraftAssistant } from '../assistant/DraftAssistant';
 
 export function ApplicationPage() {
   const { id = '' } = useParams();
-  const { data: app, isLoading, error } = useApplication(id);
+  const { data: app, isLoading, error, refetch } = useApplication(id);
   if (isLoading) return <Page title='Заявка'><Loading /></Page>;
-  if (error || !app) return <Page title='Заявка'><ErrorPlate error={error} /></Page>;
-  return app.status === 'DRAFT' ? <DraftWizard key={app.id} app={app} /> : <StatusView app={app} />;
+  const inaccessible = error instanceof ApiError && [401, 403, 404].includes(error.status);
+  if (inaccessible || !app) return <Page title='Заявка'><ErrorPlate error={error} /></Page>;
+  return <>
+    {error && <div className='sc-stack'>
+      <ErrorPlate error={error} title='Не удалось обновить заявку' />
+      <div><Button view='secondary' size={40} onClick={() => void refetch()}>Обновить заявку</Button></div>
+    </div>}
+    {app.status === 'DRAFT' ? <DraftWizard key={app.id} app={app} /> : <StatusView app={app} />}
+  </>;
 }
 
 // ------------------------------------------------------------------ мастер черновика
@@ -94,13 +104,15 @@ function DraftWizard({ app }: { app: ApplicationView }) {
   const purposes = usePurposes();
   const company = useCompany();
   const submit = useSubmit(app.id);
+  const [showAssistant, setShowAssistant] = useState(false);
+  const [applied, setApplied] = useState(false);
   const cancel = useCancel(app.id);
 
   const [step, setStep] = useState(0);
   useEffect(() => { trackProductEvent(token, 'DRAFT_OPENED', app.id); }, [token, app.id]);
   useEffect(() => { trackProductEvent(token, 'FORM_STEP_VIEWED', app.id, ['terms', 'finance', 'collateral', 'review'][step]); }, [token, app.id, step]);
   const [problems, setProblems] = useState<FieldProblem[]>([]);
-  const { draft, saveState, saveError, conflict, retry, change, setForm, flush, discardPending } = useDraftAutosave(app, (touched) => {
+  const { draft, saveState, saveError, conflict, retry, change, setForm, flush, discardPending, currentVersion } = useDraftAutosave(app, (touched) => {
     setProblems((ps) => ps.filter((p) => !touched.some((f) => p.field === f || p.field.startsWith(`${f}.`))));
   });
 
@@ -132,7 +144,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
   const send = async () => {
     if (!await flush()) return;
     try {
-      await submit.mutateAsync(crypto.randomUUID());
+      await submit.mutateAsync({ idempotencyKey: requestId(), version: currentVersion() });
     } catch (e) {
       const details = e instanceof ApiError ? fieldProblems(e.details) : [];
       if (e instanceof ApiError && e.code === 'INCOMPLETE_APPLICATION' && details.length > 0) {
@@ -154,7 +166,18 @@ function DraftWizard({ app }: { app: ApplicationView }) {
       subtitle={draftSubtitle(saveState)}
       actions={<StatusBadge status={app.status} title={app.stage.title} />}
     >
-      <div className='sc-wizard'>
+      {app.canUseAssistant && showAssistant ? <DraftAssistant id={app.id} version={app.version}
+        savePending={async () => await flush() ? currentVersion() : null}
+        onClose={() => setShowAssistant(false)} onApplied={() => { setShowAssistant(false); setApplied(true); }} /> :
+      <div className='sc-stack'>
+        <ApplicationOrder app={app} requestedAmount={draft.amount} saveBeforeLeaving={flush} />
+        {app.canUseAssistant && <div className='sc-row'>
+          <Button view='secondary' onClick={async () => {
+            if (await flush()) { setApplied(false); setShowAssistant(true); }
+          }}>ИИ-помощник по заявке</Button>
+          {applied && <span role='status'>Изменения сохранены в вашей заявке</span>}
+        </div>}
+        <div className='sc-wizard'>
         <ol className='sc-wizard__steps'>
           {STEPS.map((title, i) => (
             <li key={title}>
@@ -258,6 +281,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
           />
         </div>
       </div>
+      </div>}
     </Page>
   );
 }
@@ -270,6 +294,7 @@ function StatusView({ app }: { app: ApplicationView }) {
     <Page title={`Заявка ${app.number}`} subtitle={app.product?.name} actions={<StatusBadge status={app.status} title={app.stage.title} />}>
       <div className='sc-stack'>
         <ApplicationStage app={app} />
+        <ApplicationOrder app={app} />
         <InfoRequestCard app={app} />
         {app.status !== 'INFO_REQUESTED' && app.documents.length > 0 && (
           <Card title='Документы'>

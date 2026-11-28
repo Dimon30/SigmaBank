@@ -1,4 +1,9 @@
 # Run with docker compose -f docker-compose.yml -f compose.scalable.yml up -d --build
+x-local-llm: &local-llm
+  LLM_ENABLED: ${LLM_ENABLED:-false}
+  LLM_BASE_URL: ${LLM_BASE_URL:-http://llm:11434}
+  LLM_MODEL: ${LLM_MODEL:-qwen3:4b-instruct-2507-q4_K_M}
+
 x-runtime: &runtime
   image: smart-credit/api:local
   build:
@@ -22,10 +27,10 @@ x-runtime: &runtime
     ASYNC_PROCESSING: 'true'
     FLYWAY_ENABLED: 'false'
     DB_POOL_SIZE: '6'
+    SALES_REWARD_RATE_PERCENT: ${SALES_REWARD_RATE_PERCENT:-0.5}
+    SALES_REWARD_CAP_RUB: ${SALES_REWARD_CAP_RUB:-100000}
     DEMO_MODE: ${DEMO_MODE:-true}
-    LLM_ENABLED: ${LLM_ENABLED:-false}
-    LLM_BASE_URL: http://llm:11434
-    LLM_MODEL: ${LLM_MODEL:-qwen3:4b-instruct-2507-q4_K_M}
+    LLM_ENABLED: 'false'
     CONVEYOR_STAGE_DELAY: ${CONVEYOR_STAGE_DELAY:-0s}
   deploy:
     resources:
@@ -73,7 +78,8 @@ services:
     ports: !reset []
     volumes: !reset []
     environment:
-      <<: *env
+      # Only api inherits the RouterAI credentials and provider settings from docker-compose.yml.
+      <<: [*local-llm, *env]
       RUNTIME_ROLE: api
 
   credit-worker:
@@ -100,7 +106,7 @@ services:
   assistant-worker:
     <<: *runtime
     environment:
-      <<: *env
+      <<: [*local-llm, *env]
       RUNTIME_ROLE: assistant
 
   edge:

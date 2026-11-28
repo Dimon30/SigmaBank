@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  requestId,
   downloadFile,
   unwrap,
   useAuth,
@@ -66,7 +67,7 @@ export function useDecide(id: string) {
   return useDossierMutation<DecisionInput>(id, (body) =>
     unwrap(
       api.POST('/api/v1/bank/applications/{id}/decision', {
-        params: { path: { id }, header: { 'Idempotency-Key': crypto.randomUUID() } },
+        params: { path: { id }, header: { 'Idempotency-Key': requestId() } },
         body,
       }),
     ),

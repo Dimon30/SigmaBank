@@ -1,0 +1,88 @@
+import { Button } from '@alfalab/core-components-button';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Card, ErrorPlate, Fact, formatDateTime, formatMoney, unwrap, useAuth } from '@smartcredit/shared';
+import { useState } from 'react';
+import { referralsKey, type Referral, type ReferralPortfolio } from '../referrals/api';
+import { formatCommission, stages, tariffText } from '../referrals/presentation';
+import { type Order, salesOrdersKey } from './api';
+import { OrderComposer } from './OrderComposer';
+import { OrderShare } from './OrderShare';
+
+function AgentOrder({ order, referral }: { order: Order; referral: Referral | undefined }) {
+  const { api } = useAuth();
+  const cache = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const share = useMutation({
+    mutationFn: () => unwrap(api.POST('/api/v1/sales/orders/{id}/invitation', { params: { path: { id: order.id } } })),
+  });
+  const confirm = useMutation({
+    mutationFn: () => unwrap(api.POST('/api/v1/sales/orders/{id}/payment-confirmation', { params: { path: { id: order.id } } })),
+    onSuccess: (updated) => {
+      cache.setQueryData<Order[]>(salesOrdersKey, (orders) => orders?.map((item) => item.id === updated.id ? updated : item));
+      void cache.invalidateQueries({ queryKey: salesOrdersKey });
+      setConfirming(false);
+    },
+  });
+  const paid = order.paymentStatus === 'PAID';
+  const expired = Date.parse(order.expiresAt) <= Date.now();
+  const paidDirectly = paid && (referral?.stage === 'INVITED' || referral?.stage === 'EXPIRED');
+  const canInvite = !paid && !expired && referral?.stage === 'INVITED';
+  const nextStep = paid ? 'Продавец выполняет заказ.' : referral?.stage === 'ISSUED'
+    ? 'Покупатель оплачивает заказ. Продавец подтверждает поступление.' : referral ? stages[referral.stage].next : 'Проверьте поступление оплаты или обновите банковский этап.';
+  return <li className='sc-stack'>
+    <strong>Заказ № {order.number}</strong>
+    <div>{order.items.map((item) => item.quantity + ' × ' + item.name).join(', ')}</div>
+    <div className='sc-facts'>
+      <Fact label='Стоимость заказа'>{formatMoney(order.totalRub)}</Fact>
+      <Fact label='Источник'>{order.source === 'SHOP' ? 'Интернет-магазин' : 'Предложение агента'}</Fact>
+      <Fact label='Банковский этап'>{paidDirectly ? 'Кредитная заявка не создавалась' : referral ? stages[referral.stage].title : 'Загружаем этап'}</Fact>
+      <Fact label='Оплата заказа'>{paid ? 'Оплачен' : 'Ожидаем оплату'}</Fact>
+      <Fact label='Следующий шаг'>{nextStep}</Fact>
+      <Fact label='Вознаграждение'>{referral?.rewardStatus === 'ACCRUED' && referral.rewardRub != null
+        ? 'Начислено ' + formatCommission(referral.rewardRub)
+        : referral?.rewardStatus === 'CANCELLED' ? 'Начисление отменено'
+          : paidDirectly ? 'При прямой оплате комиссия не начисляется.'
+          : referral ? tariffText(referral) + '. Начисление при заключении договора.' : 'Загружаем условия'}</Fact>
+    </div>
+    {!paid && <div className='sc-row'>
+      {canInvite && !share.data && <Button size={32} view='secondary' loading={share.isPending}
+        onClick={() => share.mutate()}>Получить ссылку на заказ</Button>}
+      {!confirming && <Button size={32} view='secondary' onClick={() => setConfirming(true)}>Подтвердить получение оплаты</Button>}
+    </div>}
+    {canInvite && share.data && <OrderShare token={share.data.token} />}
+    {share.error && <ErrorPlate error={share.error} title='Не удалось получить ссылку на заказ' />}
+    {confirming && !paid && <div className='sc-stack'>
+      <p>Проверьте, что {formatMoney(order.totalRub)} поступили по заказу № {order.number}.</p>
+      <div className='sc-row'><Button size={32} view='accent' loading={confirm.isPending} onClick={() => confirm.mutate()}>Оплата получена</Button>
+        <Button size={32} view='text' disabled={confirm.isPending} onClick={() => setConfirming(false)}>Отмена</Button></div>
+      {confirm.error && <ErrorPlate error={confirm.error} title='Не удалось подтвердить поступление' />}
+    </div>}
+  </li>;
+}
+
+export function AgentOrders({ orders, referrals }: { orders: Order[]; referrals: Referral[] | undefined }) {
+  const stageById = new Map(referrals?.map((r) => [r.id, r]));
+  return <Card title='Заказы и заявки'>
+    {orders.length ? <ul className='referral-list'>{orders.map((order) =>
+      <AgentOrder key={order.id} order={order} referral={stageById.get(order.id)} />)}</ul>
+      : <p>Здесь появятся покупки из магазина и предложения, которые вы создадите для клиентов.</p>}
+  </Card>;
+}
+
+export function AgentComposer({ portfolio }: { portfolio: ReferralPortfolio | undefined }) {
+  const cache = useQueryClient();
+  const [created, setCreated] = useState<{ order: Order; token: string } | null>(null);
+  return <Card title='Предложить покупку клиенту'><div className='sc-stack'>
+    {portfolio && <p>Ваш тариф — {tariffText(portfolio)}. Банк начислит вознаграждение при заключении кредитного договора.</p>}
+    {created ? <>
+      <strong>Заказ № {created.order.number} создан</strong>
+      <div>Приглашение действительно до {formatDateTime(created.order.expiresAt)}.</div>
+      <OrderShare token={created.token} />
+      <div><Button view='secondary' size={40} onClick={() => setCreated(null)}>Подготовить следующий заказ</Button></div>
+    </> : <OrderComposer source='AGENT' onCreated={(result) => {
+      setCreated(result);
+      void cache.invalidateQueries({ queryKey: salesOrdersKey });
+      void cache.invalidateQueries({ queryKey: referralsKey });
+    }} />}
+  </div></Card>;
+}

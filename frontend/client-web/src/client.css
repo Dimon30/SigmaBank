@@ -574,3 +574,8 @@
     grid-template-columns: 1fr;
   }
 }
+
+.referral-link { display: grid; gap: 6px; }
+.referral-link input { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--sc-border); border-radius: 8px; font: inherit; color: inherit; background: var(--sc-surface); }
+.referral-list { list-style: none; padding: 0; margin: 0; }
+.referral-list li + li { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--sc-border); }

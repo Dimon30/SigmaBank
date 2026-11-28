@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { Link, NavLink } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { ThemeButton } from './Theme';
@@ -10,7 +9,6 @@ export interface NavItem {
 
 export function AppHeader({ product, nav, live }: { product: string; nav: NavItem[]; live?: boolean }) {
   const { user, logout } = useAuth();
-  const queryClient = useQueryClient();
   return (
     <header className='sigma-header sigma-bank-header'>
       <Link to='/' className='sigma-brand' aria-label='SigmaBank — очередь заявок'>
@@ -41,7 +39,7 @@ export function AppHeader({ product, nav, live }: { product: string; nav: NavIte
               <span className='sigma-avatar'>{user.fullName.split(' ').slice(0, 2).map((s) => s[0]).join('')}</span>
               <span>{user.fullName}<small>{user.position}</small></span>
             </Link>
-            <button type='button' className='sigma-logout' onClick={() => { logout(); queryClient.clear(); }}>Выйти</button>
+            <button type='button' className='sigma-logout' onClick={logout}>Выйти</button>
           </>
         )}
       </div>

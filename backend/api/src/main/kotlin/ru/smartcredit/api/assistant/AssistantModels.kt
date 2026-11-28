@@ -52,6 +52,19 @@ object TaskParser {
         Purpose.WORKING_CAPITAL to Regex("товар|закуп|сырь|зарплат|оборот|налог|материал|сезон"),
     )
 
+    internal fun purposeMentions(text: String): List<Pair<Purpose, String>> {
+        val searchable = text.replace('ё', 'е').replace('Ё', 'Е')
+        return PURPOSES.mapNotNull { (purpose, pattern) ->
+            Regex(pattern.pattern, RegexOption.IGNORE_CASE).find(searchable)?.let { match ->
+                val stem = text.substring(match.range)
+                val ending = text.drop(match.range.last + 1).takeWhile(Char::isLetter)
+                val prefix = Regex("""(?<!\p{L})(?:на|для)\s+(?:(?:покупк[уи]|закупк[уи]|приобретени[ея]|пополнени[ея])\s+)?$""",
+                    RegexOption.IGNORE_CASE).find(text.take(match.range.first))?.value.orEmpty()
+                purpose to (prefix + stem + ending)
+            }
+        }
+    }
+
     fun parse(text: String): ParsedTask {
         val t = text.lowercase().replace('ё', 'е')
         val purpose = PURPOSES.firstOrNull { (_, re) -> re.containsMatchIn(t) }?.first

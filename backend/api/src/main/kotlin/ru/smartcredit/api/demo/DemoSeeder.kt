@@ -27,6 +27,7 @@ class DemoSeeder(
     private val companies: CompanyRepository,
     private val companyService: CompanyService,
     private val passwords: PasswordEncoder,
+    private val sales: SalesDemo,
 ) : ApplicationRunner {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -68,7 +69,8 @@ class DemoSeeder(
                     .onFailure { e -> log.warn("Не удалось получить выписку для {}: {}", p.login, e.message) }
             }
         }
-        log.info("Демо-данные готовы: {} клиентов и 2 сотрудника (пароль для всех — {})", personas.size, DEMO_PASSWORD)
+        sales.seed(hash)
+        log.info("Демо-данные готовы: {} клиентов, 2 агента по продажам и 2 сотрудника кредитования", personas.size)
     }
 
     companion object {

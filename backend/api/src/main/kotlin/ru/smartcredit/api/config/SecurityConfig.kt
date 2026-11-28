@@ -30,7 +30,7 @@ class SecurityConfig(private val errors: ApiSecurityErrors, private val runtime:
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests {
                 if (runtime.role == "events") {
-                    it.requestMatchers("/api/v1/events/**").authenticated()
+                    it.requestMatchers("/api/v1/events/**").hasAnyRole("CLIENT", "UNDERWRITER", "HEAD")
                     it.requestMatchers("/actuator/health/**").permitAll()
                     it.anyRequest().denyAll()
                 } else if (runtime.role !in setOf("all", "api")) {
@@ -45,13 +45,17 @@ class SecurityConfig(private val errors: ApiSecurityErrors, private val runtime:
                     "/api/v1/system/**",
                 ).permitAll()
                 it.requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/demo-login", "/api/v1/auth/register").permitAll()
+                it.requestMatchers(HttpMethod.POST, "/api/v1/public/referrals/preview", "/api/v1/public/orders/preview", "/api/v1/public/shop/orders").permitAll()
+                it.requestMatchers(HttpMethod.GET, "/api/v1/public/shop/catalog").permitAll()
                 it.requestMatchers(HttpMethod.POST, "/api/v1/telemetry/vitals").permitAll()
                 it.requestMatchers(HttpMethod.GET, "/api/v1/auth/demo-accounts", "/api/v1/auth/registration/company").permitAll()
                 it.requestMatchers(HttpMethod.GET, "/api/v1/products", "/api/v1/products/**").permitAll()
                 it.requestMatchers(HttpMethod.POST, "/api/v1/products/recommendations", "/api/v1/products/*/calculation").permitAll()
                 it.requestMatchers("/api/v1/client/**").hasRole("CLIENT")
                 it.requestMatchers("/api/v1/bank/**").hasAnyRole("UNDERWRITER", "HEAD")
-                it.requestMatchers("/api/v1/auth/me", "/api/v1/events/**").authenticated()
+                it.requestMatchers("/api/v1/sales/**").hasRole("SALES_AGENT")
+                it.requestMatchers("/api/v1/events/**").hasAnyRole("CLIENT", "UNDERWRITER", "HEAD")
+                it.requestMatchers("/api/v1/auth/me").authenticated()
                 it.anyRequest().denyAll()
                 }
             }
