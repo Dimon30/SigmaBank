@@ -5,11 +5,11 @@ import { identityKey, retryPrivateQuery } from '../identityKey';
 const agentDraftsKey = (user: UserView | null) => identityKey('in-person-drafts', user);
 const possibleKey = (user: UserView | null) => identityKey('possible-applications', user);
 
-export function useAgentDrafts() {
+export function useAgentDrafts(enabled = true) {
   const { api, user } = useAuth();
   return useQuery({
     queryKey: agentDraftsKey(user),
-    enabled: user?.role === 'SALES_AGENT',
+    enabled: enabled && user?.role === 'SALES_AGENT',
     retry: retryPrivateQuery,
     queryFn: ({ signal }) => unwrap(api.GET('/api/v1/sales/in-person-drafts', { signal })),
     refetchOnWindowFocus: 'always',

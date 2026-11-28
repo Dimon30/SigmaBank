@@ -42,7 +42,14 @@ function Shell() {
 
 export default function CabinetRoutes() {
   const { user } = useAuth();
-  const salesPage = user?.role === 'SALES_AGENT' ? <Suspense fallback={<Loading fullscreen />}><SalesWorkspace /></Suspense> : <Navigate to={user ? '/' : '/sales/login'} replace />;
+  const salesLogin = <LoginScreen
+    title='Вход для агента по продажам' product='Кабинет агента' roles={['SALES_AGENT']}
+    subtitle='Готовьте кредитные черновики на встречах с клиентами и следите за оформлением.'
+    demoTitle='Демонстрационный вход'
+  />;
+  const salesPage = user?.role === 'SALES_AGENT'
+    ? <Suspense fallback={<Loading fullscreen />}><SalesWorkspace /></Suspense>
+    : user ? <Navigate to='/' replace /> : salesLogin;
   return (
     <>
       <div className='sigma-public-theme'><ThemeButton /></div>
@@ -64,11 +71,7 @@ export default function CabinetRoutes() {
             />
           }
         />
-        <Route path='/sales/login' element={<LoginScreen
-          title='Вход для агента по продажам' product='Кабинет агента' roles={['SALES_AGENT']}
-          subtitle='Следите за заказами, этапами заявок и начислением вознаграждения.'
-          demoTitle='Демонстрационный вход'
-        />} />
+        <Route path='/sales/login' element={salesLogin} />
         <Route path='/orders/:token' element={<Suspense fallback={<Loading fullscreen />}><OrderCheckoutPage /></Suspense>} />
         <Route path='/purchases/:id' element={user
           ? (user.role === 'CLIENT' ? <Shell /> : <Navigate to='/sales' replace />)

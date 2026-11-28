@@ -50,7 +50,10 @@ export function PossibleApplications({ query }: { query: ReturnType<typeof usePo
         : query.data.items.length === 0
           ? <p>Для вашей компании пока нет возможных заявок.</p>
           : <>
-              <p>Агент подготовил условия при встрече. Проверьте их перед оформлением. Заявку в банк отправляете вы.</p>
+              <p>
+                Сверьте условия, которые вы обсудили с агентом. Нажмите «Продолжить оформление», чтобы сохранить
+                черновик в разделе «Мои черновики и заявки». Вы сами отправите его в банк после проверки.
+              </p>
               <ul className='referral-list'>{query.data.items.map(item =>
                 <PossibleItem key={item.id} item={item} product={products.data?.find(p => p.code === item.productCode)}
                   onDecline={() => setFeedback('Черновик отклонён.')} />)}</ul>

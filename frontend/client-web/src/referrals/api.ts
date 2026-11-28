@@ -7,10 +7,10 @@ const portfolio = (api: ApiClient, signal: AbortSignal) => unwrap(api.GET('/api/
 export type ReferralPortfolio = Awaited<ReturnType<typeof portfolio>>;
 export type Referral = ReferralPortfolio['items'][number];
 
-export function useReferrals() {
+export function useReferrals(enabled = true) {
   const { api, user } = useAuth();
   return useQuery({
-    queryKey: referralsKey(user), enabled: user?.role === 'SALES_AGENT', retry: retryPrivateQuery,
+    queryKey: referralsKey(user), enabled: enabled && user?.role === 'SALES_AGENT', retry: retryPrivateQuery,
     queryFn: ({ signal }) => portfolio(api, signal),
     refetchOnWindowFocus: 'always',
     refetchInterval: 15_000,

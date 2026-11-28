@@ -11,7 +11,7 @@ const draftStages: Record<InPersonDraftView['status'], string> = {
 };
 
 export function AgentDrafts({ drafts, referrals }: { drafts: InPersonDraftView[]; referrals: Referral[] | undefined }) {
-  const products = useProducts();
+  const products = useProducts(drafts.length > 0);
   const referralById = new Map(referrals?.map(item => [item.id, item]));
   return <Card title='Очные черновики'>
     {drafts.length === 0 ? <p>Очных черновиков пока нет.</p> :

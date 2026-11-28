@@ -42,9 +42,9 @@ export function usePurposes() {
   return useQuery({ queryKey: ['purposes'], queryFn: () => unwrap(api.GET('/api/v1/products/purposes')), staleTime: Infinity });
 }
 
-export function useProducts() {
+export function useProducts(enabled = true) {
   const { api } = useAuth();
-  return useQuery({ queryKey: ['products'], queryFn: () => unwrap(api.GET('/api/v1/products')), staleTime: Infinity });
+  return useQuery({ queryKey: ['products'], enabled, queryFn: () => unwrap(api.GET('/api/v1/products')), staleTime: Infinity });
 }
 
 export function useCreditInputOptions() {

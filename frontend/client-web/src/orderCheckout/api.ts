@@ -20,10 +20,10 @@ export function useCatalog() {
   return useQuery({ queryKey: ['shop-catalog'], queryFn: ({ signal }) => catalog(api, signal) });
 }
 
-export function useSalesOrders() {
+export function useSalesOrders(enabled = true) {
   const { api, user } = useAuth();
   return useQuery({
-    queryKey: salesOrdersKey(user), enabled: user?.role === 'SALES_AGENT', retry: retryPrivateQuery,
+    queryKey: salesOrdersKey(user), enabled: enabled && user?.role === 'SALES_AGENT', retry: retryPrivateQuery,
     queryFn: ({ signal }) => salesOrders(api, signal),
     refetchInterval: 15_000, refetchOnWindowFocus: 'always',
   });

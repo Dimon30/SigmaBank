@@ -8,16 +8,17 @@ const bankUrl = process.env.BANK_URL ?? 'http://localhost:3001';
 async function createAtMeeting(agent: Page, inn: string, description: string) {
   await agent.goto(clientUrl + '/sales/login');
   await agent.getByRole('button', { name: /Анна Орлова/ }).click();
-  await agent.getByRole('button', { name: 'Подготовить черновик' }).click();
   await agent.getByRole('textbox', { name: 'ИНН организации или ИП' }).fill(inn);
+  const next = agent.getByRole('button', { name: 'Перейти к условиям' });
+  await expect(next).toBeDisabled();
+  await agent.getByRole('checkbox', { name: 'Паспорт сверен, данные совпадают' }).check();
+  await next.click();
   await agent.getByRole('combobox', { name: 'Кредитный продукт' }).selectOption('EXPRESS');
   await agent.getByRole('combobox', { name: 'Цель кредита' }).selectOption('WORKING_CAPITAL');
   await agent.getByRole('textbox', { name: 'Сумма кредита' }).fill('1500000');
   await agent.getByRole('combobox', { name: 'Срок кредита' }).selectOption('24');
   await agent.getByRole('textbox', { name: 'Описание покупки или задачи' }).fill(description);
   const create = agent.getByRole('button', { name: 'Создать очный черновик' });
-  await expect(create).toBeDisabled();
-  await agent.getByRole('checkbox', { name: 'Паспорт сверен, данные совпадают' }).check();
   await create.click();
   await expect(agent.getByText(/^Черновик создан\./)).toBeVisible();
 }
@@ -29,12 +30,15 @@ test('очная заявка до регистрации: клиент нахо
   const reviewer = await browser.newPage();
   try {
     await createAtMeeting(agent, inn, description);
+    await agent.getByRole('button', { name: 'Начать следующую встречу' }).click();
+    await expect(agent.getByRole('textbox', { name: 'ИНН организации или ИП' })).toHaveValue('');
+    await expect(agent.getByRole('checkbox', { name: 'Паспорт сверен, данные совпадают' })).not.toBeChecked();
 
     await client.goto(clientUrl + '/register');
     await registerTestCompany(client, request, inn);
     await expect(client).not.toHaveURL(/\/register/);
-    await client.goto(clientUrl + '/applications');
-    await client.getByRole('link', { name: /^Возможные заявки/ }).click();
+    await client.getByRole('link', { name: 'Возможные заявки от агента', exact: true }).click();
+    await expect(client).toHaveURL(clientUrl + '/applications?section=possible');
     await expect(client.getByText('Возможные заявки появятся, когда банк подтвердит ваше право представлять компанию.')).toBeVisible();
     await expect(client.getByText(description, { exact: true })).toHaveCount(0);
     await expect(client.getByRole('button', { name: 'Продолжить оформление' })).toHaveCount(0);
@@ -88,9 +92,56 @@ test('действующий клиент может отклонить очны
     await item.getByRole('button', { name: 'Отклонить черновик' }).click();
     await expect(client.getByText('Черновик отклонён.', { exact: true })).toBeVisible();
     await expect(item).toHaveCount(0);
-    await agent.getByRole('button', { name: 'Обновить', exact: true }).click();
+    await expect(agent.getByText(description, { exact: true })).toHaveCount(0);
+    await agent.getByRole('link', { name: 'Очные черновики', exact: true }).click();
     await expect(agent.getByRole('listitem').filter({ hasText: description })).toContainText('Клиент отклонил черновик');
+    await agent.getByRole('link', { name: 'Очная встреча', exact: true }).click();
+    await expect(agent.getByText(description, { exact: true })).not.toBeVisible();
   } finally {
     await agent.close();
   }
+});
+
+test('очная встреча на телефоне: проверка ИНН до условий и повторная сверка при смене компании', async ({ page: agent }) => {
+  await agent.setViewportSize({ width: 360, height: 800 });
+  const lookups: string[] = [];
+  let orderRequests = 0;
+  let historyReads = 0;
+  await agent.route('**/api/v1/sales/orders', async route => {
+    orderRequests++;
+    await route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"Заказы временно недоступны"}' });
+  });
+  agent.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/v1/auth/registration/company') lookups.push(request.url());
+    if (path === '/api/v1/sales/in-person-drafts' && request.method() === 'GET') historyReads++;
+  });
+  await agent.goto(clientUrl + '/sales/login');
+  await agent.getByRole('button', { name: /Анна Орлова/ }).click();
+  const inn = agent.getByRole('textbox', { name: 'ИНН организации или ИП' });
+  const checked = agent.getByRole('checkbox', { name: 'Паспорт сверен, данные совпадают' });
+  const next = agent.getByRole('button', { name: 'Перейти к условиям' });
+  await inn.fill('0199100221');
+  await expect(next).toBeDisabled();
+  await expect(checked).toBeDisabled();
+  await inn.fill('019910010109');
+  await checked.check();
+  await next.click();
+  const product = agent.getByRole('combobox', { name: 'Кредитный продукт' });
+  await product.selectOption('EXPRESS');
+  expect(orderRequests).toBe(0);
+  expect(historyReads).toBe(0);
+  const ordersFailed = agent.waitForResponse(r => r.url().endsWith('/api/v1/sales/orders') && r.status() === 503);
+  await agent.getByRole('link', { name: 'Заказы магазина', exact: true }).click();
+  await ordersFailed;
+  await agent.getByRole('link', { name: 'Очная встреча', exact: true }).click();
+  await expect(product).toHaveValue('EXPRESS');
+  await agent.getByRole('button', { name: 'Изменить ИНН' }).click();
+  await inn.fill('0199100220');
+  await expect(checked).not.toBeChecked();
+  await expect(next).toBeDisabled();
+  await expect(agent.getByRole('button', { name: 'Создать приглашение' })).toHaveCount(0);
+  await expect(agent.getByRole('button', { name: 'Создать заказ для клиента' })).toHaveCount(0);
+  expect(lookups).toEqual([]);
+  expect(await agent.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

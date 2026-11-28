@@ -1,6 +1,7 @@
 import { Button } from '@alfalab/core-components-button';
 import { Card, ErrorPlate, Fact, formatDateTime, Loading, Page, ThemeButton, useAuth } from '@smartcredit/shared';
-import { Link } from 'react-router';
+import { Activity } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { CreateReferral } from './CreateReferral';
 import { AgentDrafts } from '../inPerson/AgentDrafts';
 import { InPersonComposer } from '../inPerson/InPersonComposer';
@@ -38,38 +39,75 @@ function Portfolio({ data }: { data: ReferralPortfolio }) {
 
 export function SalesWorkspace() {
   const { user, logout } = useAuth();
-  const portfolio = useReferrals();
-  const orders = useSalesOrders();
-  const drafts = useAgentDrafts();
+  const [params] = useSearchParams();
+  const section = params.get('section');
+  const showDrafts = section === 'drafts';
+  const showShop = section === 'shop';
+  const showInvitations = section === 'invitations';
+  const showMeeting = !showDrafts && !showShop && !showInvitations;
+  const needsDrafts = showDrafts || showInvitations;
+  const needsOrders = showShop || showInvitations;
+  const drafts = useAgentDrafts(needsDrafts);
+  const orders = useSalesOrders(needsOrders);
+  const needsPortfolio = needsOrders || (showDrafts && drafts.isSuccess && drafts.data.some(draft => draft.status === 'ACCEPTED'));
+  const portfolio = useReferrals(needsPortfolio);
   const visiblePortfolio = portfolio.isSuccess ? portfolio.data : undefined;
   const knownIds = new Set([...(orders.data ?? []), ...(drafts.data ?? [])].map(item => item.id));
   const ordinary = visiblePortfolio && orders.isSuccess && drafts.isSuccess && {
     ...visiblePortfolio, items: visiblePortfolio.items.filter((item) => !knownIds.has(item.id)),
   };
-  const refresh = () => { void portfolio.refetch(); void orders.refetch(); void drafts.refetch(); };
+  const refreshing = (needsPortfolio && portfolio.isFetching) || (needsOrders && orders.isFetching) || (needsDrafts && drafts.isFetching);
+  const refresh = () => {
+    if (needsPortfolio) void portfolio.refetch();
+    if (needsOrders) void orders.refetch();
+    if (needsDrafts) void drafts.refetch();
+  };
   return <>
     <header className='sigma-header'>
       <Link to='/sales' className='sigma-brand'><b>Σ</b><span>SigmaBank<small>КАБИНЕТ АГЕНТА</small></span></Link>
       <div className='sigma-actions'><span>{user?.fullName}</span><ThemeButton /><button className='sigma-logout' type='button' onClick={logout}>Выйти</button></div>
     </header>
-    <Page title='Привлечение клиентов' subtitle={visiblePortfolio && programs[visiblePortfolio.program]}
-      actions={<Button size={40} view='secondary' loading={portfolio.isFetching || orders.isFetching || drafts.isFetching} onClick={refresh}>Обновить</Button>}>
-      <div key={user?.id + ':' + user?.companyId} className='sc-grid sc-grid--2'>
-        <div className='sc-stack'>
-          <InPersonComposer />
+    <Page title='Привлечение клиентов' subtitle={!showMeeting && visiblePortfolio && programs[visiblePortfolio.program]}
+      actions={!showMeeting && <Button size={40} view='secondary' loading={refreshing} onClick={refresh}>Обновить</Button>}>
+      <nav className='agent-sections' aria-label='Разделы кабинета агента'>
+        <Link to='/sales' aria-current={showMeeting ? 'page' : undefined}>Очная встреча</Link>
+        <Link to='/sales?section=drafts' aria-current={showDrafts ? 'page' : undefined}>Очные черновики</Link>
+        <Link to='/sales?section=shop' aria-current={showShop ? 'page' : undefined}>Заказы магазина</Link>
+        <Link to='/sales?section=invitations' aria-current={showInvitations ? 'page' : undefined}>Приглашения</Link>
+      </nav>
+      <div key={user?.id + ':' + user?.companyId}>
+        <Activity mode={showMeeting ? 'visible' : 'hidden'}>
+          <div className='agent-meeting'><InPersonComposer /></div>
+        </Activity>
+        {showDrafts && <div className='sc-stack'>
           {drafts.isPending && <Loading text='Загружаем очные черновики…' />}
           {drafts.error && <ErrorPlate error={drafts.error} title='Не удалось обновить очные черновики' />}
           {drafts.isSuccess && <AgentDrafts drafts={drafts.data} referrals={visiblePortfolio?.items} />}
-          {orders.isPending && <Loading text='Загружаем заказы и этапы…' />}
-          {orders.error && <ErrorPlate error={orders.error} title='Не удалось обновить заказы' />}
-          {portfolio.error && <ErrorPlate error={portfolio.error} title='Не удалось обновить банковские этапы' />}
-          {orders.isSuccess && <AgentOrders orders={orders.data} referrals={visiblePortfolio?.items} />}
-          {ordinary && <Portfolio data={ordinary} />}
-        </div>
-        <div className='sc-stack'>
-          <AgentComposer portfolio={visiblePortfolio} />
-          <CreateReferral portfolio={visiblePortfolio} />
-        </div>
+          {needsPortfolio && portfolio.error &&
+            <ErrorPlate error={portfolio.error} title='Не удалось обновить банковские этапы' />}
+        </div>}
+        <Activity mode={showShop ? 'visible' : 'hidden'}>
+          <div className='agent-section-grid'>
+            <AgentComposer portfolio={visiblePortfolio} />
+            <div className='sc-stack'>
+              {orders.isPending && <Loading text='Загружаем заказы и этапы…' />}
+              {orders.error && <ErrorPlate error={orders.error} title='Не удалось обновить заказы' />}
+              {portfolio.error && <ErrorPlate error={portfolio.error} title='Не удалось обновить банковские этапы' />}
+              {showShop && orders.isSuccess && <AgentOrders orders={orders.data} referrals={visiblePortfolio?.items} />}
+            </div>
+          </div>
+        </Activity>
+        <Activity mode={showInvitations ? 'visible' : 'hidden'}>
+          <div className='agent-section-grid'>
+            <CreateReferral portfolio={visiblePortfolio} />
+            <div className='sc-stack'>
+              {(portfolio.isPending || orders.isPending || drafts.isPending) && <Loading text='Загружаем приглашения…' />}
+              {(portfolio.error || orders.error || drafts.error) && <ErrorPlate
+                error={portfolio.error ?? orders.error ?? drafts.error} title='Не удалось загрузить список приглашений' />}
+              {showInvitations && ordinary && <Portfolio data={ordinary} />}
+            </div>
+          </div>
+        </Activity>
       </div>
     </Page>
   </>;
