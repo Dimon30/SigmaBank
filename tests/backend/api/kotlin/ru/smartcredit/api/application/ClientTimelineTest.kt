@@ -67,7 +67,7 @@ class ClientTimelineTest {
         assertThat(ClientTimeline.clientTimelineItem(event("DOCUMENT_REMOVED", """{"fileName":"УСН.pdf"}"""))!!.title)
             .isEqualTo("Вы удалили документ УСН.pdf")
         assertThat(ClientTimeline.clientTimelineItem(event("DOCUMENT_REMOVED", """{"fileName":42}"""))!!.title)
-            .isEqualTo("Вы удалили документ ")
+            .isEqualTo("Вы удалили документ")
         assertThat(ClientTimeline.documentNote(null)).isNull()
         assertThat(ClientTimeline.documentNote(mapper.readTree("{}"))).isNull()
         assertThat(ClientTimeline.documentNote(mapper.readTree("""{"kindTitle":"Декларация","status":"UNRECOGNIZED"}""")))

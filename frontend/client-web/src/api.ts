@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import {
+  requestId,
   ApiError,
   apiFetch,
   documentView,
@@ -144,10 +145,10 @@ export function useSubmit(id: string) {
   const { api } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (idempotencyKey: string) =>
+    mutationFn: ({ idempotencyKey, version }: { idempotencyKey: string; version: number }) =>
       unwrap(
         api.POST('/api/v1/client/applications/{id}/submit', {
-          params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey } },
+          params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey, 'If-Match': String(version) } },
         }),
       ),
     onSuccess: (app) => {
@@ -177,7 +178,7 @@ export function useAcceptOffer(id: string) {
     mutationFn: () =>
       unwrap(
         api.POST('/api/v1/client/applications/{id}/offer/accept', {
-          params: { path: { id }, header: { 'Idempotency-Key': crypto.randomUUID() } },
+          params: { path: { id }, header: { 'Idempotency-Key': requestId() } },
         }),
       ),
     onSuccess: (app) => qc.setQueryData(['application', id], app),
@@ -213,11 +214,14 @@ export function useSign(id: string) {
     mutationFn: (password: string) =>
       unwrap(
         api.POST('/api/v1/client/applications/{id}/sign', {
-          params: { path: { id }, header: { 'Idempotency-Key': crypto.randomUUID() } },
+          params: { path: { id }, header: { 'Idempotency-Key': requestId() } },
           body: { password },
         }),
       ),
-    onSuccess: (app) => qc.setQueryData(['application', id], app),
+    onSuccess: async (app) => {
+      qc.setQueryData(['application', id], app);
+      await qc.invalidateQueries({ queryKey: ['signing-status', id] });
+    },
   });
 }
 
@@ -266,7 +270,15 @@ export function useAttachFromAccounting(appId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ form, format }: { form: string; format: 'pdf' | 'png' }) => {
-      const blob = await fetchBlob(`/client/demo-documents/${encodeURIComponent(form)}?format=${format}`, token);
+      let blob: Blob;
+      try {
+        blob = await fetchBlob(`/client/demo-documents/${encodeURIComponent(form)}?format=${format}`, token);
+      } catch (error) {
+        if (error instanceof ApiError && (error.status === 0 || error.status >= 500)) {
+          throw new Error('Бухгалтерия не отдала документ');
+        }
+        throw error;
+      }
       if (blob.size === 0 || (blob.type && blob.type !== (format === 'png' ? 'image/png' : 'application/pdf'))) {
         throw new Error('Бухгалтерия вернула пустой файл или документ неизвестного формата');
       }

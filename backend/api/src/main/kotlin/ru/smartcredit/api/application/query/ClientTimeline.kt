@@ -1,5 +1,6 @@
 package ru.smartcredit.api.application.query
 
+import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.ApplicationEvent
 import ru.smartcredit.api.application.ApplicationStatus
@@ -43,6 +44,7 @@ object ClientTimeline {
         val actor = when (e.actorType) {
             ActorType.CLIENT -> "Вы"
             ActorType.EMPLOYEE -> "Специалист банка"
+            ActorType.SALES_AGENT -> e.actorName ?: "Агент продаж"
             ActorType.SYSTEM -> "Кредитный конвейер"
         }
         return TimelineItem(e.id, e.type, title, description, e.createdAt, actor)
@@ -60,6 +62,7 @@ object ClientTimeline {
 
     private fun dynamicEvent(e: ApplicationEvent, payload: JsonNode?): Pair<String, String?>? {
         fun text(field: String) = payload?.get(field)?.takeIf { it.isString }?.asString()
+        EventTypes.salesTitles[e.type]?.let { return it to (text("message") ?: text("agentName")) }
         return when (e.type) {
             STATUS_CHANGED -> (STATUS_TITLES[e.toStatus] ?: return null) to text("message")
             SOURCES_COLLECTED -> "Сведения получены" to payload?.get("sources")?.joinToString(", ") {
@@ -70,8 +73,8 @@ object ClientTimeline {
                     "(попытка ${it.get("attempt").asInt()} из ${it.get("maxAttempts").asInt()})"
             }
             CONTRACT_SIGNED -> "Вы подписали договор ${text("contractNumber").orEmpty()}" to "Простая электронная подпись, идентификатор ${text("signatureId").orEmpty()}"
-            DOCUMENT_UPLOADED -> "Вы приложили документ ${text("fileName").orEmpty()}" to documentNote(payload)
-            DOCUMENT_REMOVED -> "Вы удалили документ ${text("fileName").orEmpty()}" to null
+            DOCUMENT_UPLOADED -> "Вы приложили документ ${text("fileName").orEmpty()}".trimEnd() to documentNote(payload)
+            DOCUMENT_REMOVED -> "Вы удалили документ ${text("fileName").orEmpty()}".trimEnd() to null
             else -> null
         }
     }

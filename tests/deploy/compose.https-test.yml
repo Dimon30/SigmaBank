@@ -1,0 +1,59 @@
+# Ephemeral probes on an isolated Docker network. Production gateway and issuer definitions are inherited.
+x-probe: &probe
+  image: nginx:stable-alpine
+  networks: [test]
+  volumes:
+    - ./probe.conf:/etc/nginx/conf.d/default.conf:ro
+
+services:
+  gateway:
+    extends: {file: ../../deploy/compose.production.yml, service: gateway}
+    depends_on: !reset {}
+    restart: "no"
+    networks: !override [test, published]
+    ports: !override
+      - "127.0.0.1::80"
+      - "127.0.0.1::443"
+      - "127.0.0.1::8444"
+      - "127.0.0.1::15000"
+
+  certbot:
+    extends: {file: ../../deploy/compose.production.yml, service: certbot}
+    restart: "no"
+    networks: !override [test]
+    environment:
+      ACME_DIRECTORY: https://gateway:14000/dir
+      REQUESTS_CA_BUNDLE: /test/acme.crt
+    volumes:
+      - ${TLS_TEST_DIR:?}/acme.crt:/test/acme.crt:ro
+
+  pebble:
+    image: ghcr.io/letsencrypt/pebble:2.10.3
+    network_mode: service:gateway
+    command: ["-config", "/test-config.json"]
+    environment:
+      PEBBLE_VA_NOSLEEP: "1"
+      PEBBLE_WFE_NONCEREJECT: "0"
+      PEBBLE_AUTHZREUSE: "0"
+    volumes:
+      - ${TLS_TEST_DIR:?}/pebble.json:/test-config.json:ro
+      - ${TLS_TEST_DIR:?}/acme.crt:/test-server.crt:ro
+      - ${TLS_TEST_DIR:?}/acme.key:/test-server.key:ro
+
+  client-web:
+    <<: *probe
+    hostname: client
+  bank-web:
+    <<: *probe
+    hostname: bank
+  api:
+    <<: *probe
+    hostname: api
+
+volumes:
+  letsencrypt:
+  acme-webroot:
+networks:
+  test:
+    internal: true
+  published: {}

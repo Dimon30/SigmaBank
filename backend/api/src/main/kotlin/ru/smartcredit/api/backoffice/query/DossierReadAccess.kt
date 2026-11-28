@@ -13,12 +13,12 @@ import java.util.UUID
 @Component
 class DossierReadAccess(private val applications: ApplicationRepository, private val permissions: DocumentPermissionRepository) {
     fun load(user: CurrentUser, id: UUID): Application {
-        val app = applications.findById(id)?.takeIf { it.status != ApplicationStatus.DRAFT }
+        val app = applications.findById(id)?.takeIf { it.status != ApplicationStatus.DRAFT && it.submittedAt != null }
             ?: throw NotFoundException("Заявка не найдена")
         val allowed = when (user.role) {
             Role.UNDERWRITER -> app.assigneeId == user.id
             Role.HEAD -> permissions.inHeadPortfolio(app.companyId, user.id)
-            Role.CLIENT -> false
+            Role.CLIENT, Role.SALES_AGENT -> false
         }
         if (!allowed) throw NotFoundException("Заявка не найдена")
         return app

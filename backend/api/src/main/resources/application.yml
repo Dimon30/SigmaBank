@@ -63,6 +63,9 @@ app:
     role: ${RUNTIME_ROLE:all}
     asynchronous: ${ASYNC_PROCESSING:false}
   version: ${APP_VERSION:0.1.0}
+  sales:
+    reward-rate-percent: ${SALES_REWARD_RATE_PERCENT:0.5}
+    reward-cap-rub: ${SALES_REWARD_CAP_RUB:100000}
   demo-mode: ${DEMO_MODE:true}
   jwt:
     secret: ${JWT_SECRET:change-me-local-demo-secret-at-least-32-bytes}
@@ -72,6 +75,11 @@ app:
     connect-timeout: 2s
     read-timeout: ${INTEGRATION_READ_TIMEOUT:5s}
   llm:
+    provider: ${LLM_PROVIDER:OLLAMA}
+    router-ai:
+      model: ${ROUTERAI_MODEL:openai/gpt-4o-mini}
+      api-key: ${ROUTERAI_API_KEY:}
+      daily-limit-rub: ${ROUTERAI_DAILY_LIMIT_RUB:600}
     enabled: ${LLM_ENABLED:true}
     base-url: ${LLM_BASE_URL:http://localhost:11434}
     model: ${LLM_MODEL:qwen3:4b-instruct-2507-q4_K_M}

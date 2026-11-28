@@ -99,7 +99,8 @@ data class ApplicationSummary(
 data class ApplicationIdentity(val id: UUID, val number: String, val status: ApplicationStatus, val statusTitle: String)
 data class ApplicationFormView(val amount: BigDecimal?, val termMonths: Int?, val purposeDescription: String?, val form: JsonNode, val bkiConsent: Boolean)
 data class ApplicationLifecycle(val stage: ClientStage, val progress: List<ProgressStep>, val canEdit: Boolean, val canCancel: Boolean,
-    val version: Long, val createdAt: OffsetDateTime, val updatedAt: OffsetDateTime, val submittedAt: OffsetDateTime?)
+    val version: Long, val createdAt: OffsetDateTime, val updatedAt: OffsetDateTime, val submittedAt: OffsetDateTime?,
+    val canUseAssistant: Boolean)
 data class ApplicationDetails(val identity: ApplicationIdentity, val form: ApplicationFormView, val lifecycle: ApplicationLifecycle)
 data class ApplicationReview(val decision: DecisionView?, val infoRequest: InfoRequestView?)
 data class ApplicationCredit(val review: ApplicationReview, val offer: OfferView?, val contract: ContractView?)
@@ -169,7 +170,7 @@ data class ApplicationView(
     ) : this(
         ApplicationDetails(ApplicationIdentity(id, number, status, statusTitle),
             ApplicationFormView(amount, termMonths, purposeDescription, form, bkiConsent),
-            ApplicationLifecycle(stage, progress, canEdit, canCancel, version, createdAt, updatedAt, submittedAt)),
+            ApplicationLifecycle(stage, progress, canEdit, canCancel, version, createdAt, updatedAt, submittedAt, canUseAssistant = false)),
         ApplicationTermsView(null, product, purpose, requiredDocuments, estimate),
         ApplicationCredit(ApplicationReview(decision, infoRequest), offer, contract), documents, timeline,
     )

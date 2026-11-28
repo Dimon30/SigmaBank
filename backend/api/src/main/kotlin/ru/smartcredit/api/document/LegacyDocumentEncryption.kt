@@ -8,7 +8,7 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import ru.smartcredit.api.common.Jsonb
 
-/** Re-encrypts pre-V34 files before the application starts serving requests. */
+/** Re-encrypts pre-V36 files before the application starts serving requests. */
 @Component
 @DependsOnDatabaseInitialization
 class LegacyDocumentEncryption(

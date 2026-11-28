@@ -1,6 +1,8 @@
 import { Card, type ApplicationStatus, type ApplicationView } from '@smartcredit/shared';
 import { ProgressTracker } from './Progress';
 
+import { StatusExplanation } from './application/StatusExplanation';
+
 const stageMessages: Record<ApplicationStatus, { title: string; description?: string }> = {
   DRAFT: { title: 'Заполните заявку перед отправкой' },
   SUBMITTED: {
@@ -53,6 +55,7 @@ export function ApplicationStage({ app }: { app: ApplicationView }) {
         </div>
       </div>
       <ProgressTracker steps={app.progress} />
+      <StatusExplanation key={app.id + ':' + app.version} id={app.id} />
     </Card>
   );
 }

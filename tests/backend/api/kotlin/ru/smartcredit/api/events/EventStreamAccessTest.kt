@@ -15,7 +15,7 @@ import java.util.UUID
 
 class EventStreamAccessTest {
     private val events = mockk<EventRepository>()
-    private val stream = EventStream(events, mockk<Jsonb>())
+    private val stream = EventStream(events, mockk<Jsonb>(), mockk(), mockk())
 
     @Test fun `клиент без компании не получает глобальный журнал и не оставляет подписку`() {
         val user = CurrentUser(UUID.randomUUID(), Role.CLIENT, null, "Клиент")

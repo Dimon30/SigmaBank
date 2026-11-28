@@ -10,10 +10,24 @@ secrets_tmp="/tmp/sigmabank-${run}"
 secrets_archive="$secrets_tmp/monitoring-secrets.tar"
 release="$root/releases/${commit}-${run}"
 env_file="$root/shared/.env"
-trap 'rm -rf "$secrets_tmp" "$archive"' EXIT
 [[ -f "$env_file" && -f "$archive" && -f "$secrets_archive" ]] || { echo 'Missing shared/.env, release archive, or monitoring secrets archive' >&2; exit 1; }
-mkdir -p "$root/releases" "$release"
+mkdir -p "$root/releases"
+# Блокировка действует и для ручных запусков, и после обрыва SSH-клиента.
+exec 9>"$root/deploy.lock"
+flock -w 3600 9 || { echo 'Timed out waiting for another deployment' >&2; exit 1; }
+# Сохраняем только публичный адрес. Серверный .env с паролями имеет приоритет.
+public_env="$root/shared/public-ip.env"
+if [[ -n "${3:-}" ]]; then
+  [[ "$3" =~ ^[0-9a-fA-F:.]+$ ]] || { echo 'Invalid PUBLIC_IP' >&2; exit 1; }
+  temporary_env=$(mktemp "$root/shared/public-ip.XXXXXXXX")
+  printf 'PUBLIC_IP=%s\n' "$3" > "$temporary_env"
+  mv -f "$temporary_env" "$public_env"
+else
+  touch "$public_env"
+fi
+mkdir -p "$release"
 tar -xf "$archive" -C "$release"
+rm -f "$archive"
 monitoring_shared="$root/shared/monitoring"
 mkdir -p "$monitoring_shared"
 chmod 700 "$monitoring_shared"
@@ -23,16 +37,40 @@ chmod 600 "$monitoring_shared/runtime.env"
 telegram_bot_token=$(tr -d '\r\n' < "$monitoring_shared/telegram-bot-token")
 telegram_chat_id=$(tr -d '\r\n' < "$monitoring_shared/telegram-chat-id")
 [[ "$telegram_bot_token" =~ ^[0-9]+:[A-Za-z0-9_-]+$ && "$telegram_chat_id" =~ ^-?[0-9]+$ ]] || { echo 'Invalid Telegram bot token or chat ID' >&2; exit 1; }
-compose=(docker compose --project-name smart-credit --project-directory "$release" --env-file "$env_file" -f "$release/deploy/compose.production.yml")
+# Контексты ../backend и ../frontend считаются от каталога compose-файла (deploy/).
+compose=(docker compose --project-name smart-credit --env-file "$public_env" --env-file "$env_file" -f "$release/deploy/compose.production.yml")
+diagnostics() {
+  status=$?
+  trap - EXIT
+  rm -rf "$secrets_tmp"
+  rm -f "$archive"
+  if (( status != 0 )); then
+    printf 'Release %s failed (exit %s)\n' "$commit" "$status" >&2
+    "${compose[@]}" ps --all >&2 || true
+    "${compose[@]}" logs --no-color --tail=100 >&2 || true
+  fi
+  exit "$status"
+}
+trap diagnostics EXIT
 export APP_COMMIT="$commit"
 "${compose[@]}" config --quiet
-"${compose[@]}" up -d --build --wait --wait-timeout 300
-curl -fsS --max-time 10 http://127.0.0.1/healthz >/dev/null
-curl -fsS --max-time 10 http://127.0.0.1:8081/healthz >/dev/null
-curl -fsS --max-time 10 http://127.0.0.1:3001/healthz >/dev/null
-curl -fsS --max-time 10 http://127.0.0.1/api/v1/system/info | grep -q 'schemaVersion'
-curl -fsS --max-time 10 http://127.0.0.1:3001/api/v1/system/info | grep -q 'schemaVersion'
-
+# Не трогаем работающие контейнеры, пока сборка всех образов не завершилась.
+"${compose[@]}" build
+# --wait ожидает живые контейнеры: одноразовый llm-init с exit 0 иначе считается сбоем.
+"${compose[@]}" up -d --no-build --wait --wait-timeout 300 postgres integration-mocks api document-backup client-web bank-web llm gateway certbot
+# Скрипт передаётся через bash -s: контейнер не должен читать оставшиеся команды из stdin.
+"${compose[@]}" run --rm --no-deps -T --interactive=false llm-init
+# Проверяем публично доверенный IP-сертификат локально, в том числе на сервере за NAT.
+public_ip=$("${compose[@]}" exec -T gateway printenv PUBLIC_IP </dev/null)
+authority="$public_ip"
+if [[ "$public_ip" == *:* ]]; then authority="[$public_ip]"; fi
+for port in 443 8444; do
+  url="https://${authority}:${port}"
+  check=(curl --fail --silent --show-error --noproxy '*' --max-time 10 --connect-to ":${port}:127.0.0.1:${port}")
+  # При первой установке HTTP-01 уже доступен, HTTPS появится после выпуска сертификата.
+  "${check[@]}" --retry 60 --retry-delay 5 --retry-max-time 300 --retry-all-errors -o /dev/null "$url/healthz"
+  "${check[@]}" "$url/api/v1/system/info" | grep -q 'schemaVersion'
+done
 monitoring_env="$root/shared/monitoring.env"
 read_setting() {
   local key="$1"
@@ -53,7 +91,15 @@ grafana_password=$(read_setting GRAFANA_PASSWORD)
 [[ -n "$grafana_password" ]] || grafana_password=$(random_secret)
 monitoring_env_tmp="$monitoring_env.tmp"
 {
-  cat "$monitoring_shared/runtime.env"
+  while IFS='=' read -r name value; do
+    # Старые HTTP defaults больше не описывают внешний HTTPS-стенд.
+    case "$name:$value" in
+      PUBLIC_API_URL:http://api:8080/actuator/health/readiness) value="https://$authority/api/v1/system/info" ;;
+      PUBLIC_CLIENT_URL:http://client-web:8080/) value="https://$authority/" ;;
+      PUBLIC_BANK_URL:http://bank-web:8080/) value="https://$authority:8444/" ;;
+    esac
+    printf '%s=%s\n' "$name" "$value"
+  done < "$monitoring_shared/runtime.env"
   printf 'METRICS_DB_PASSWORD=%s\n' "$metrics_db_password"
   printf 'METRICS_READER_PASSWORD=%s\n' "$metrics_reader_password"
   printf 'METRICS_INGEST_TOKEN=%s\n' "$metrics_ingest_token"
@@ -65,7 +111,7 @@ monitoring_env_tmp="$monitoring_env.tmp"
 } > "$monitoring_env_tmp"
 chmod 600 "$monitoring_env_tmp"
 mv "$monitoring_env_tmp" "$monitoring_env"
-monitoring_compose=(docker compose --project-name sigma-metrics --project-directory "$release" --env-file "$monitoring_env" -f "$release/monitoring/compose.yml")
+monitoring_compose=(docker compose --project-name sigma-metrics --env-file "$monitoring_env" -f "$release/monitoring/compose.yml")
 "${monitoring_compose[@]}" config --quiet
 "${monitoring_compose[@]}" up -d --build --wait --wait-timeout 180
 "${monitoring_compose[@]}" up -d --force-recreate alertmanager monitoring-watchdog

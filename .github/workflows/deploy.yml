@@ -1,0 +1,152 @@
+name: Deploy dev
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Не прерываем обновление контейнеров новым push. Следующий запуск дождётся текущего.
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Доставка dev на сервер
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Проверить актуальность коммита
+        id: revision
+        shell: bash
+        run: |
+          latest=$(git ls-remote --exit-code origin refs/heads/dev | cut -f1)
+          if [[ "$latest" == "$GITHUB_SHA" ]]; then
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Коммит устарел; новый push доставит актуальный dev.'
+            echo 'current=false' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Настроить проверенное SSH-подключение
+        if: steps.revision.outputs.current == 'true'
+        shell: bash
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          for name in DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Не задан secret $name для доставки на сервер."
+              exit 1
+            fi
+          done
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
+      - name: Подготовить секреты мониторинга для передачи на сервер
+        if: steps.revision.outputs.current == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          MONITORING_HEARTBEAT_URL: ${{ secrets.MONITORING_HEARTBEAT_URL }}
+          PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
+          PUBLIC_CLIENT_URL: ${{ vars.PUBLIC_CLIENT_URL }}
+          PUBLIC_BANK_URL: ${{ vars.PUBLIC_BANK_URL }}
+          PROMETHEUS_EXTERNAL_URL: ${{ vars.PROMETHEUS_EXTERNAL_URL }}
+          ALERTMANAGER_EXTERNAL_URL: ${{ vars.ALERTMANAGER_EXTERNAL_URL }}
+        run: |
+          test -n "$TELEGRAM_BOT_TOKEN" && test -n "$TELEGRAM_CHAT_ID"
+          python3 - <<'PY'
+          import os
+          from urllib.parse import urlsplit
+
+          values = {
+              "MONITORING_HEARTBEAT_URL": os.environ["MONITORING_HEARTBEAT_URL"],
+              "PUBLIC_API_URL": os.environ.get("PUBLIC_API_URL") or "http://api:8080/actuator/health/readiness",
+              "PUBLIC_CLIENT_URL": os.environ.get("PUBLIC_CLIENT_URL") or "http://client-web:8080/",
+              "PUBLIC_BANK_URL": os.environ.get("PUBLIC_BANK_URL") or "http://bank-web:8080/",
+              "PROMETHEUS_EXTERNAL_URL": os.environ.get("PROMETHEUS_EXTERNAL_URL") or "http://localhost:9090",
+              "ALERTMANAGER_EXTERNAL_URL": os.environ.get("ALERTMANAGER_EXTERNAL_URL") or "http://localhost:9093",
+          }
+          for name, value in values.items():
+              parsed = urlsplit(value)
+              if parsed.scheme not in {"https", "http"} or not parsed.netloc or parsed.username or parsed.password:
+                  raise SystemExit(f"{name} must be an HTTP(S) URL without embedded credentials")
+              if any(char.isspace() for char in value) or any(char in value for char in '\r\n"'):
+                  raise SystemExit(f"{name} contains characters not supported in the monitoring config")
+          if urlsplit(values["MONITORING_HEARTBEAT_URL"]).scheme != "https":
+              raise SystemExit("MONITORING_HEARTBEAT_URL must use HTTPS")
+          PY
+          secrets_dir="$RUNNER_TEMP/monitoring-secrets"
+          install -d -m 700 "$secrets_dir"
+          printf '%s\n' "$TELEGRAM_BOT_TOKEN" > "$secrets_dir/telegram-bot-token"
+          printf '%s\n' "$TELEGRAM_CHAT_ID" > "$secrets_dir/telegram-chat-id"
+          printf 'url = "%s"\n' "$MONITORING_HEARTBEAT_URL" > "$secrets_dir/monitoring-heartbeat-curl.conf"
+          PUBLIC_API_URL="${PUBLIC_API_URL:-http://api:8080/actuator/health/readiness}"
+          PUBLIC_CLIENT_URL="${PUBLIC_CLIENT_URL:-http://client-web:8080/}"
+          PUBLIC_BANK_URL="${PUBLIC_BANK_URL:-http://bank-web:8080/}"
+          PROMETHEUS_EXTERNAL_URL="${PROMETHEUS_EXTERNAL_URL:-http://localhost:9090}"
+          ALERTMANAGER_EXTERNAL_URL="${ALERTMANAGER_EXTERNAL_URL:-http://localhost:9093}"
+          cat > "$secrets_dir/runtime.env" <<EOF
+          METRICS_ENVIRONMENT=production
+          APPLICATION_NETWORK=smart-credit_default
+          PUBLIC_API_URL=$PUBLIC_API_URL
+          PUBLIC_CLIENT_URL=$PUBLIC_CLIENT_URL
+          PUBLIC_BANK_URL=$PUBLIC_BANK_URL
+          PROMETHEUS_EXTERNAL_URL=$PROMETHEUS_EXTERNAL_URL
+          ALERTMANAGER_EXTERNAL_URL=$ALERTMANAGER_EXTERNAL_URL
+          EOF
+          chmod 600 "$secrets_dir"/*
+          tar -C "$secrets_dir" -cf "$RUNNER_TEMP/monitoring-secrets.tar" .
+          chmod 600 "$RUNNER_TEMP/monitoring-secrets.tar"
+      - name: Передать и развернуть коммит
+        if: steps.revision.outputs.current == 'true'
+        shell: bash
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+          PUBLIC_IP: ${{ vars.PUBLIC_IP }}
+        run: |
+          for name in DEPLOY_HOST DEPLOY_USER; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Не задан secret $name для доставки на сервер."
+              exit 1
+            fi
+          done
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$DEPLOY_USER" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ && "$DEPLOY_PORT" =~ ^[0-9]+$ ]]
+          run_id="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          release_args=("$GITHUB_SHA" "$run_id")
+          if [[ -n "$PUBLIC_IP" ]]; then
+            # ssh передаёт аргументы удалённой оболочке. Передаём только канонический IP.
+            public_ip=$(python3 - <<'PYTHON'
+          import ipaddress
+          import os
+          ip = ipaddress.ip_address(os.environ["PUBLIC_IP"])
+          if not ip.is_global or ip.is_multicast or "%" in str(ip):
+              raise SystemExit("PUBLIC_IP must be a global unicast IP address")
+          print(ip)
+          PYTHON
+            )
+            release_args+=("$public_ip")
+          fi
+          ssh_options=(-i "$HOME/.ssh/deploy_key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+          cleanup_remote_secrets() {
+            ssh "${ssh_options[@]}" -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" "rm -rf /tmp/sigmabank-$run_id" || true
+          }
+          trap cleanup_remote_secrets EXIT
+          ssh "${ssh_options[@]}" -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" "umask 077; mkdir -p /tmp/sigmabank-$run_id"
+          scp "${ssh_options[@]}" -P "$DEPLOY_PORT" "$RUNNER_TEMP/monitoring-secrets.tar" "$DEPLOY_USER@$DEPLOY_HOST:/tmp/sigmabank-${run_id}/monitoring-secrets.tar"
+          git archive --format=tar "$GITHUB_SHA" > "$RUNNER_TEMP/release.tar"
+          scp "${ssh_options[@]}" -P "$DEPLOY_PORT" "$RUNNER_TEMP/release.tar" "$DEPLOY_USER@$DEPLOY_HOST:/tmp/sigmabank-${run_id}.tar"
+          ssh "${ssh_options[@]}" -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" bash -s -- "${release_args[@]}" < deploy/scripts/release.sh
+      - name: Удалить временный SSH-ключ
+        if: always()
+        run: rm -f "$HOME/.ssh/deploy_key" "$RUNNER_TEMP/monitoring-secrets.tar"; rm -rf "$RUNNER_TEMP/monitoring-secrets"

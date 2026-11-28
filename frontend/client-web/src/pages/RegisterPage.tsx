@@ -36,7 +36,7 @@ const EMPTY: RegistrationRequest = {
 };
 
 /** Подключение компании к кабинету: компания по ИНН из ЕГРЮЛ/ЕГРИП, представитель, вход, согласия. */
-export function RegisterPage() {
+export function RegisterPage({ successPath = '/', loginPath = '/login' }: { successPath?: string; loginPath?: string }) {
   const { api, user, startSession } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState<RegistrationRequest>(EMPTY);
@@ -48,7 +48,7 @@ export function RegisterPage() {
   const lookupGeneration = useRef(0);
   const submitting = useRef(false);
 
-  if (user) return <Navigate to='/' replace />;
+  if (user) return <Navigate to={successPath} replace />;
 
   const problem = (field: string) => problems.find((p) => p.field === field)?.message;
   const set = (patch: Partial<RegistrationRequest>) => {
@@ -104,7 +104,7 @@ export function RegisterPage() {
     try {
       const response: TokenResponse = await unwrap(api.POST('/api/v1/auth/register', { body: form }));
       startSession(response);
-      navigate('/', { replace: true });
+      navigate(successPath, { replace: true });
     } catch (err) {
       const details = err instanceof ApiError ? fieldProblems(err.details) : [];
       if (err instanceof ApiError && details.length > 0) {
@@ -133,7 +133,7 @@ export function RegisterPage() {
       <form className='sc-card sc-register__form' onSubmit={submit} noValidate>
         {!API_AVAILABLE && <Plate view='attention' title='Сервер кабинета не подключён'>Регистрация временно недоступна.</Plate>}
         <Typography.Title tag='h1' view='small' font='system' weight='bold'>
-          Подключение компании к кредитному кабинету
+          Регистрация в SigmaBank
         </Typography.Title>
         <Typography.Text view='primary-medium' color='secondary' tag='p'>
           Сведения о компании подтянем из ЕГРЮЛ/ЕГРИП по ИНН — вводить их не нужно.
@@ -170,7 +170,7 @@ export function RegisterPage() {
               Найти
             </Button>
           </div>
-          <RegistrationCompanyPreview company={company} />
+          <RegistrationCompanyPreview company={company} loginPath={loginPath} />
         </section>
 
         {canSubmit && (
@@ -283,24 +283,24 @@ export function RegisterPage() {
             </section>
 
             {error && (
-              <Plate view='negative' title='Не удалось подключить кабинет'>
+              <Plate view='negative' title='Не удалось завершить регистрацию'>
                 {error}
               </Plate>
             )}
             <Button type='submit' view='accent' block loading={busy === 'submit'} disabled={busy === 'submit'}>
-              Подключить кабинет
+              Зарегистрироваться в SigmaBank
             </Button>
           </>
         )}
         <Typography.Text view='primary-small' color='secondary' tag='p'>
-          Уже подключены? <Link to='/login'>Войти</Link>
+          Уже есть учётная запись? <Link to={loginPath}>Войти</Link>
         </Typography.Text>
       </form>
     </div>
   );
 }
 
-function RegistrationCompanyPreview({ company }: { company: RegistrationCompany | null }) {
+function RegistrationCompanyPreview({ company, loginPath }: { company: RegistrationCompany | null; loginPath: string }) {
   if (!company) return null;
   return (
     <div className='sc-register__company'>
@@ -318,7 +318,7 @@ function RegistrationCompanyPreview({ company }: { company: RegistrationCompany 
       </div>
       {company.alreadyRegistered && (
         <Plate view='attention' title='Компания уже подключена к кабинету'>
-          Войдите под учётной записью, созданной при подключении. <Link to='/login'>Перейти ко входу</Link>
+          Войдите под учётной записью, созданной при подключении. <Link to={loginPath}>Перейти ко входу</Link>
         </Plate>
       )}
       {!company.active && (

@@ -8,7 +8,7 @@ import ru.smartcredit.api.common.ApiException
 import org.springframework.http.HttpStatus
 import java.util.UUID
 
-enum class Role { CLIENT, UNDERWRITER, HEAD }
+enum class Role { CLIENT, UNDERWRITER, HEAD, SALES_AGENT }
 
 data class User(
     val id: UUID,
@@ -28,7 +28,7 @@ data class User(
 
 /** Текущий пользователь из JWT. */
 data class CurrentUser(val id: UUID, val role: Role, val companyId: UUID?, val name: String) {
-    val isEmployee: Boolean get() = role != Role.CLIENT
+    val isEmployee: Boolean get() = role == Role.UNDERWRITER || role == Role.HEAD
 
     /** Компания клиента: у клиента она есть всегда (ограничение в БД). */
     fun requireCompany(): UUID = companyId

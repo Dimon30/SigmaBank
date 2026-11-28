@@ -41,9 +41,9 @@ internal class DashboardBreakdownQuery(private val jdbc: JdbcClient) {
         val sources = jdbc.sql(
             """
             select source, count(*) as calls,
-                   count(*) filter (where status in ('OK', 'NOT_FOUND')) as answered,
-                   count(*) filter (where status = 'UNAVAILABLE') as unavailable,
-                   avg(latency_ms) filter (where status = 'OK') as latency
+                   count(*) filter (where ir.status in ('OK', 'NOT_FOUND')) as answered,
+                   count(*) filter (where ir.status = 'UNAVAILABLE') as unavailable,
+                   avg(latency_ms) filter (where ir.status = 'OK') as latency
             from integration_results ir join applications a on a.id=ir.application_id
             where ir.created_at >= :since and exists(select 1 from head_company_portfolio hp where hp.company_id=a.company_id and hp.head_id=:head and hp.revoked_at is null)
             group by source

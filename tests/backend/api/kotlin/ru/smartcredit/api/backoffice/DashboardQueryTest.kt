@@ -23,6 +23,8 @@ class DashboardQueryTest : ApiTest() {
     @Autowired private lateinit var breakdowns: DashboardBreakdownQuery
     @Autowired private lateinit var queue: DashboardQueueQuery
 
+    private val headId: UUID get() = jdbc.sql("select id from users where login = 'head'").query(UUID::class.java).single()
+
     private val since = OffsetDateTime.parse("2100-01-01T00:00:00Z")
 
     @Test
@@ -41,14 +43,14 @@ class DashboardQueryTest : ApiTest() {
         productEvent(oldDraft, "OFFER_DECLINE_REASON", "rate")
         productEvent(oldDraft, "OFFER_DECLINE_REASON", "rate")
 
-        val cohort = cohorts.load(since)
+        val cohort = cohorts.load(since, headId)
         assertThat(cohort.submitted).isEqualTo(2)
         assertThat(cohort.decisions).isEqualTo(DashboardDecisions(2, 1, 1, 0, 1, 95, 2))
         assertThat(cohort.funnel.map { it.count }).containsExactly(2, 1, 2, 1, 0, 0, 0)
         assertThat(cohort.funnel[1].share).isEqualByComparingTo("0.5")
         assertThat(cohort.issuedCount).isZero()
         assertThat(cohort.issuedAmount).isZero()
-        val journey = journeys.load(since)
+        val journey = journeys.load(since, headId)
         assertThat(journey.funnel.map { it.count }).containsExactly(2, 1, 1, 1, 0, 0)
         assertThat(journey.funnel[1].share).isEqualByComparingTo("0.5")
         assertThat(journey.declineReasons).containsExactly(ReasonStat("rate", "Высокая ставка", 1))
@@ -66,7 +68,7 @@ class DashboardQueryTest : ApiTest() {
         decision(answered, "REJECTED", "SYSTEM", since.plusSeconds(10), reasons)
         decision(missing, "REJECTED", "EMPLOYEE", since.plusMinutes(2), reasons)
 
-        val breakdown = breakdowns.load(since)
+        val breakdown = breakdowns.load(since, headId)
         val bki = breakdown.sources.single()
         assertThat(bki.calls).isEqualTo(3)
         assertThat(bki.answered).isEqualTo(2)
@@ -75,19 +77,19 @@ class DashboardQueryTest : ApiTest() {
         assertThat(bki.averageLatencyMs).isEqualTo(123)
         assertThat(breakdown.reasons).containsExactly(ReasonStat("CURRENT_OVERDUE", "Текущая просрочка", 1))
         assertThat(dashboardShare(0, 0)).isNull()
-        val empty = cohorts.load(since.plusYears(1))
+        val empty = cohorts.load(since.plusYears(1), headId)
         assertThat(empty.decisions).isEqualTo(DashboardDecisions(0, 0, 0, 0, 0, null, null))
     }
 
     @Test
     fun `SLA отсчитывается от последнего входа в ручное рассмотрение`() {
-        val before = queue.current()
+        val before = queue.current(headId)
         val id = application(since, null)
         jdbc.sql("update applications set status = 'MANUAL_REVIEW', updated_at = now() - interval '12 hours' where id = :id")
             .param("id", id).update()
         event(id, "MANUAL_REVIEW", OffsetDateTime.now().minusHours(10))
         event(id, "MANUAL_REVIEW", OffsetDateTime.now().minusHours(1))
-        val current = queue.current()
+        val current = queue.current(headId)
         assertThat(current.waitingSpecialist).isEqualTo(before.waitingSpecialist + 1)
         assertThat(current.overdue).isEqualTo(before.overdue)
     }

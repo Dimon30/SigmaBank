@@ -26,9 +26,9 @@ class ApiViewContractTest : ApiTest() {
         assertThat(raw.get("details").get("identity").get("status").asString()).isEqualTo("DRAFT")
         assertThat(raw.get("details").get("form").get("amount").decimalValue()).isEqualByComparingTo("1000000")
         val id = UUID.fromString(raw.get("details").get("identity").get("id").asString())
-        jdbc.sql("update applications set status='MANUAL_REVIEW' where id=:id").param("id", id).update()
+        jdbc.sql("update applications set status='MANUAL_REVIEW', submitted_at=now() where id=:id").param("id", id).update()
         val dossier = mapper.readTree(mvc.get("/api/v1/bank/applications/$id") {
-            header("Authorization", "Bearer ${tokenFor("analyst")}")
+            header("Authorization", "Bearer ${tokenFor("head")}")
         }.andExpect { status { isOk() } }.andReturn().response.contentAsString)
         assertThat(dossier.properties().map { it.key }).containsExactlyInAnyOrder("context", "sourcesSection", "credit", "timeline")
         assertThat(dossier.get("context").get("application").get("details").get("id").asString()).isEqualTo(id.toString())

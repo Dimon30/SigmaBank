@@ -15,14 +15,18 @@ import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
-import ru.smartcredit.api.application.ApplicationEvent
 import ru.smartcredit.api.application.ApplicationRepository
+import ru.smartcredit.api.document.DocumentPermissionRepository
+import ru.smartcredit.api.application.ApplicationEvent
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.auth.Role
+import ru.smartcredit.api.common.ApiException
+import org.springframework.http.HttpStatus
 import ru.smartcredit.api.common.Jsonb
-import ru.smartcredit.api.document.DocumentPermissionRepository
+import java.time.Instant
 import java.time.Duration
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.sql.DataSource
@@ -39,19 +43,34 @@ data class StreamEvent(
 /**
  * Сквозная видимость (ADR-0005): событие пишется в журнал в той же транзакции, что и переход статуса;
  * после коммита PostgreSQL доставляет NOTIFY всем экземплярам api, и каждый рассылает событие своим
- * подписчикам по SSE. Клиент получает события своей компании, сотрудники банка — все.
+ * подписчикам по SSE. Клиент получает события своей компании, сотрудники банка — изменения с момента подачи.
  */
 @Component
-class EventStream(private val events: EventRepository, private val json: Jsonb,
-    private val applications: ApplicationRepository, private val documentPermissions: DocumentPermissionRepository) {
+class EventStream(
+    private val events: EventRepository,
+    private val json: Jsonb,
+    private val applications: ApplicationRepository,
+    private val documentPermissions: DocumentPermissionRepository,
+) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    private class Subscriber(val emitter: SseEmitter, val user: CurrentUser, val companyId: UUID?, var cursor: Long, val expiresAt: java.time.Instant)
+    private class Subscriber(
+        val emitter: SseEmitter,
+        val user: CurrentUser,
+        val companyId: UUID?,
+        @Volatile var cursor: Long,
+        val expiresAt: Instant,
+    )
 
     private val subscribers = ConcurrentHashMap<UUID, Subscriber>()
+    private val dirty = AtomicBoolean(false)
 
-    fun subscribe(user: CurrentUser, lastEventId: Long?, expiresAt: java.time.Instant = java.time.Instant.now().plusSeconds(1800)): SseEmitter {
-        val companyId = if (user.isEmployee) null else user.requireCompany()
+    fun subscribe(user: CurrentUser, lastEventId: Long?, expiresAt: Instant = Instant.now().plusSeconds(1800)): SseEmitter {
+        val companyId = when {
+            user.isEmployee -> null
+            user.role == Role.CLIENT -> user.requireCompany()
+            else -> throw ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Поток событий недоступен для этой роли")
+        }
         val emitter = SseEmitter(Duration.ofMinutes(30).toMillis())
         val id = UUID.randomUUID()
         val subscriber = Subscriber(emitter, user, companyId, lastEventId ?: events.latestId(), expiresAt)
@@ -60,45 +79,55 @@ class EventStream(private val events: EventRepository, private val json: Jsonb,
         emitter.onTimeout { subscribers.remove(id) }
         emitter.onError { subscribers.remove(id) }
         catchUp(id, subscriber)
-        runCatching { emitter.send(SseEmitter.event().name("ready").data("{}", MediaType.APPLICATION_JSON)) }
+        if (subscribers.containsKey(id)) runCatching { emitter.send(SseEmitter.event().name("ready").data("{}", MediaType.APPLICATION_JSON)) }
         return emitter
     }
 
-    private val dirty=java.util.concurrent.atomic.AtomicBoolean(false)
-    fun dispatch(@Suppress("UNUSED_PARAMETER") eventId: Long) { dirty.set(true) }
+    fun dispatch(@Suppress("UNUSED_PARAMETER") eventId: Long) {
+        dirty.set(true)
+    }
 
     @Scheduled(fixedDelay = 500)
-    fun flushSignals() { if (dirty.getAndSet(false)) reconcile() }
+    fun flushSignals() {
+        if (dirty.getAndSet(false)) reconcile()
+    }
 
     @Scheduled(fixedDelay = 2_000)
     fun reconcile() {
-        subscribers.entries.groupBy { it.value.companyId }.forEach { (company, group) ->
-            val batch=events.listSince(group.minOf { it.value.cursor },company,500)
-            group.forEach { entry ->
-                val id=entry.key; val s=entry.value
-                synchronized(s) {
-                    if (java.time.Instant.now().isAfter(s.expiresAt)) { s.emitter.complete(); subscribers.remove(id) }
-                    else batch.filter { it.id>s.cursor }.forEach { event ->
-                        if (visible(s.user, event) && !send(id,s,event)) return@forEach
-                        s.cursor = event.id
-                    }
-                }
-            }
+        subscribers.entries.groupBy { it.value.companyId }.forEach { (companyId, group) ->
+            val cursor = group.minOf { it.value.cursor }
+            // listSince фильтрует в SQL до limit: для банка — от события подачи, для клиента — по компании.
+            val batch = events.listSince(cursor, companyId, BATCH_SIZE)
+            group.forEach { (id, subscriber) -> deliver(id, subscriber, batch) }
         }
     }
 
-    private fun catchUp(id: UUID, s: Subscriber) = synchronized(s) {
-        if (java.time.Instant.now().isAfter(s.expiresAt)) { s.emitter.complete(); subscribers.remove(id); return@synchronized }
-        // Bounded batch per subscriber; the next notification/poll continues the replay.
-        events.listSince(s.cursor,s.companyId,500).forEach { event ->
-            if (visible(s.user, event) && !send(id,s,event)) return@forEach
-            s.cursor = event.id
+    private fun catchUp(id: UUID, subscriber: Subscriber) {
+        val batch = events.listSince(subscriber.cursor, subscriber.companyId, BATCH_SIZE)
+        deliver(id, subscriber, batch)
+    }
+
+    private fun deliver(id: UUID, subscriber: Subscriber, batch: List<ApplicationEvent>) = synchronized(subscriber) {
+        if (!active(id, subscriber)) return@synchronized
+        for (event in batch) {
+            if (event.id <= subscriber.cursor) continue
+            if (!active(id, subscriber)) break
+            if (visible(subscriber.user, event) && !send(id, subscriber, event)) break
+            subscriber.cursor = event.id
         }
+    }
+
+    private fun active(id: UUID, subscriber: Subscriber): Boolean {
+        if (Instant.now().isBefore(subscriber.expiresAt)) return subscribers.containsKey(id)
+        subscribers.remove(id)
+        subscriber.emitter.complete()
+        return false
     }
 
     @Scheduled(fixedDelay = 15_000)
     fun heartbeat() {
         subscribers.forEach { (id, s) ->
+            if (!active(id, s)) return@forEach
             try {
                 s.emitter.send(SseEmitter.event().comment("ping"))
             } catch (e: Exception) {
@@ -106,6 +135,8 @@ class EventStream(private val events: EventRepository, private val json: Jsonb,
             }
         }
     }
+
+    private companion object { const val BATCH_SIZE = 500 }
 
     val subscriberCount: Int get() = subscribers.size
 
@@ -115,14 +146,14 @@ class EventStream(private val events: EventRepository, private val json: Jsonb,
         val hasDossier = when (user.role) {
             Role.UNDERWRITER -> app.assigneeId == user.id
             Role.HEAD -> documentPermissions.inHeadPortfolio(app.companyId, user.id)
-            Role.CLIENT -> false
+            Role.CLIENT, Role.SALES_AGENT -> false
         }
         if (!hasDossier) return false
         if (event.type in setOf("DOCUMENT_UPLOADED", "DOCUMENT_REMOVED", "DOCUMENT_RECOGNIZED")) {
             return when (user.role) {
                 Role.UNDERWRITER -> documentPermissions.canReadApplication(app.id, user.id)
                 Role.HEAD -> documentPermissions.canReadCompany(app.companyId, user.id)
-                Role.CLIENT -> false
+                Role.CLIENT, Role.SALES_AGENT -> false
             }
         }
         return true
@@ -193,5 +224,5 @@ class EventsController(private val stream: EventStream) {
     fun stream(
         @AuthenticationPrincipal jwt: Jwt,
         @RequestHeader(name = "Last-Event-ID", required = false) lastEventId: String?,
-    ): SseEmitter = stream.subscribe(CurrentUser.from(jwt), lastEventId?.toLongOrNull(), jwt.expiresAt ?: java.time.Instant.now())
+    ): SseEmitter = stream.subscribe(CurrentUser.from(jwt), lastEventId?.toLongOrNull(), jwt.expiresAt ?: Instant.now())
 }

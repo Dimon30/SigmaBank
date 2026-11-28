@@ -60,7 +60,7 @@ class DocumentCommandTransactionTest : ApiTest() {
             assertThat(events.listByApplication(app.id)).hasSize(history.size + 1)
             throw failure
         }.`when`(events).append(app, EventTypes.DOCUMENT_REMOVED, ActorType.CLIENT, user.id, user.name,
-            payload = mapOf("documentId" to id, "fileName" to doc.fileName))
+            payload = mapOf("documentId" to id))
 
         assertThatThrownBy { deletion.delete(user, app.id, id) }.isSameAs(failure)
         assertThat(documents.findById(id)).isEqualTo(saved)

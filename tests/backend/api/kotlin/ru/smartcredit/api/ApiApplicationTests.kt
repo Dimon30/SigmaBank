@@ -1,15 +1,18 @@
 package ru.smartcredit.api
 
+import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.web.servlet.get
 
 class ApiApplicationTests : ApiTest() {
+    @Autowired private lateinit var flyway: Flyway
 
     @Test
     fun `миграции применяются и сервис отдаёт версию схемы`() {
         mvc.get("/api/v1/system/info").andExpect {
             status { isOk() }
-            jsonPath("$.schemaVersion") { isNotEmpty() }
+            jsonPath("$.schemaVersion") { value(flyway.info().current().version.version) }
         }
     }
 

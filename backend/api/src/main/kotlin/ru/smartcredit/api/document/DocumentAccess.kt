@@ -31,7 +31,7 @@ class DocumentAccess(private val applications: ApplicationRepository, private va
 
     private fun requireClient(user: CurrentUser, found: Application?): Application {
         val app = found ?: throw NotFoundException("Заявка не найдена")
-        if (user.isEmployee || app.companyId != user.companyId) throw NotFoundException("Заявка не найдена")
+        if (user.role != Role.CLIENT || app.companyId != user.companyId) throw NotFoundException("Заявка не найдена")
         return app
     }
 
@@ -46,8 +46,9 @@ class DocumentAccess(private val applications: ApplicationRepository, private va
         val app = applications.findById(applicationId) ?: throw NotFoundException("Документ не найден")
         val allowed = when (user.role) {
             Role.CLIENT -> app.companyId == user.companyId
-            Role.UNDERWRITER -> app.status != ApplicationStatus.DRAFT && app.assigneeId == user.id && permissions.canReadApplication(app.id, user.id)
-            Role.HEAD -> app.status != ApplicationStatus.DRAFT && permissions.inHeadPortfolio(app.companyId, user.id) && permissions.canReadCompany(app.companyId, user.id)
+            Role.SALES_AGENT -> false
+            Role.UNDERWRITER -> app.status != ApplicationStatus.DRAFT && app.submittedAt != null && app.assigneeId == user.id && permissions.canReadApplication(app.id, user.id)
+            Role.HEAD -> app.status != ApplicationStatus.DRAFT && app.submittedAt != null && permissions.inHeadPortfolio(app.companyId, user.id) && permissions.canReadCompany(app.companyId, user.id)
         }
         if (!allowed) throw NotFoundException("Документ не найден")
         return app
@@ -55,8 +56,9 @@ class DocumentAccess(private val applications: ApplicationRepository, private va
 
     fun canSeeDocumentMetadata(user: CurrentUser, app: Application): Boolean = when (user.role) {
         Role.CLIENT -> app.companyId == user.companyId
-        Role.UNDERWRITER -> app.status != ApplicationStatus.DRAFT && app.assigneeId == user.id && permissions.canReadApplication(app.id, user.id)
-        Role.HEAD -> app.status != ApplicationStatus.DRAFT && permissions.inHeadPortfolio(app.companyId, user.id) && permissions.canReadCompany(app.companyId, user.id)
+        Role.SALES_AGENT -> false
+        Role.UNDERWRITER -> app.status != ApplicationStatus.DRAFT && app.submittedAt != null && app.assigneeId == user.id && permissions.canReadApplication(app.id, user.id)
+        Role.HEAD -> app.status != ApplicationStatus.DRAFT && app.submittedAt != null && permissions.inHeadPortfolio(app.companyId, user.id) && permissions.canReadCompany(app.companyId, user.id)
     }
 
 }

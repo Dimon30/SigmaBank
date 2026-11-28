@@ -49,9 +49,11 @@ export async function uploadFile<T>(path: string, file: File, token: string | nu
   const body = new FormData();
   body.append('file', file);
   const response = await fetchResponse(`${API_BASE}${path}`, { method: 'POST', headers: authHeaders(token), body });
-  if (!response.ok) throw await errorOf(response, response.status >= 500
-    ? 'Сервис загрузки временно недоступен — попробуйте ещё раз'
-    : 'Не удалось загрузить файл — проверьте формат и попробуйте ещё раз');
+  if (!response.ok) {
+    const hint = response.status >= 500 ? 'Сервис загрузки временно недоступен — попробуйте ещё раз'
+      : response.status === 415 ? 'Не удалось загрузить файл — проверьте формат и попробуйте ещё раз' : undefined;
+    throw await errorOf(response, hint);
+  }
   return decodeJson(response, decode);
 }
 

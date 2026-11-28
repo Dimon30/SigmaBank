@@ -1,7 +1,7 @@
 import type { Role, TokenResponse, UserView } from '../api/types';
 import { isRecord, isNullableString } from '../api/validation.ts';
 
-const roles = { CLIENT: true, UNDERWRITER: true, HEAD: true } satisfies Record<Role, true>;
+const roles = { CLIENT: true, SALES_AGENT: true, UNDERWRITER: true, HEAD: true } satisfies Record<Role, true>;
 export const isRole = (value: unknown): value is Role => typeof value === 'string' && Object.hasOwn(roles, value);
 
 export function isUser(value: unknown): value is UserView {

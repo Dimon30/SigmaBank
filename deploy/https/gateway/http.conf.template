@@ -1,0 +1,21 @@
+log_format sigma_gateway '$remote_addr [$time_local] $request_method port=$server_port '
+                         'status=$status bytes=$body_bytes_sent time=$request_time id=$request_id';
+
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+    server_tokens off;
+    # Order links carry a private token in the path.
+    access_log /var/log/nginx/access.log sigma_gateway;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/acme;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 308 https://${PUBLIC_AUTHORITY}$request_uri;
+    }
+}

@@ -1,0 +1,37 @@
+.order-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.order-items > li, .order-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.order-items > li { padding: 12px 0; border-bottom: 1px solid var(--sc-border); }
+.order-items small { display: block; color: var(--sc-text-secondary); margin-top: 4px; }
+.order-total { font-size: 1.12rem; }
+.order-choice {
+  border: 1px solid var(--sc-border);
+  border-radius: 12px;
+  padding: 9px 12px;
+  background: var(--sc-surface);
+  color: inherit;
+  font: inherit;
+}
+.order-agent-quantity { width: 148px; max-width: 100%; align-self: center; }
+.order-quantity-context {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.order-field { display: grid; gap: 6px; }
+.order-url { width: 100%; min-width: 0; box-sizing: border-box; }
+.order-actions { align-items: center; }
+.order-section { margin-bottom: 20px; }
+.order-section p { margin-block: 0; }

@@ -31,7 +31,17 @@ data class AppProperties(
      * ответы формируются по шаблонам. В модель передаются только нужные факты: ФИО не передаются, а ИНН, номера счетов,
      * телефоны и email вырезаются из текстов (Redact).
      */
+    enum class LlmProvider { OLLAMA, ROUTERAI }
+
+    class RouterAi(
+        val model: String = "openai/gpt-4o-mini",
+        val apiKey: String = "",
+        val dailyLimitRub: java.math.BigDecimal = java.math.BigDecimal("600"),
+    )
+
     data class Llm(
+        val provider: LlmProvider = LlmProvider.OLLAMA,
+        val routerAi: RouterAi = RouterAi(),
         val enabled: Boolean = true,
         val baseUrl: String = "http://localhost:11434",
         val model: String = "qwen3:4b-instruct-2507-q4_K_M",

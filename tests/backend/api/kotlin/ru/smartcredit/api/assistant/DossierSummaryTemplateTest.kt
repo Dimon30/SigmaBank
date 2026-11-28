@@ -70,9 +70,9 @@ class DossierSummaryTemplateTest : ApiTest() {
             content = """{"productCode":"EXPRESS","amount":1000000,"termMonths":12,"purpose":"WORKING_CAPITAL"}"""
         }.andExpect { status { isCreated() } }.andReturn().response.contentAsString
         val id = UUID.fromString(apiJson(created).get("id").asString())
-        jdbc.sql("update applications set status = 'MANUAL_REVIEW' where id = :id").param("id", id).update()
+        jdbc.sql("update applications set status = 'MANUAL_REVIEW', submitted_at = now() where id = :id").param("id", id).update()
         val body = mvc.get("/api/v1/bank/applications/$id") {
-            header("Authorization", "Bearer ${tokenFor("analyst")}")
+            header("Authorization", "Bearer ${tokenFor("head")}")
         }.andExpect { status { isOk() } }.andReturn().response.contentAsString
         return mapper.readValue(body, Dossier::class.java)
     }

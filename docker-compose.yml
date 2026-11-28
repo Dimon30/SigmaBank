@@ -60,6 +60,13 @@ services:
       JWT_SECRET: ${JWT_SECRET:-change-me-local-demo-secret-at-least-32-bytes}
       REQUIRE_HTTPS: ${REQUIRE_HTTPS:-false}
       MOCKS_BASE_URL: http://integration-mocks:8090
+      LLM_ENABLED: ${LLM_ENABLED:-true}
+      LLM_PROVIDER: ${LLM_PROVIDER:-OLLAMA}
+      ROUTERAI_MODEL: ${ROUTERAI_MODEL:-openai/gpt-4o-mini}
+      ROUTERAI_API_KEY: ${ROUTERAI_API_KEY:-}
+      SALES_REWARD_RATE_PERCENT: ${SALES_REWARD_RATE_PERCENT:-0.5}
+      SALES_REWARD_CAP_RUB: ${SALES_REWARD_CAP_RUB:-100000}
+      ROUTERAI_DAILY_LIMIT_RUB: ${ROUTERAI_DAILY_LIMIT_RUB:-600}
       LLM_BASE_URL: ${LLM_BASE_URL:-http://llm:11434}
       LLM_MODEL: ${LLM_MODEL:-qwen3:4b-instruct-2507-q4_K_M}
       DEMO_MODE: ${DEMO_MODE:-true}
