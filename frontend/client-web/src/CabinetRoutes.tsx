@@ -2,7 +2,7 @@ import { Typography } from '@alfalab/core-components-typography';
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
 import { CabinetHeader } from './components/CabinetHeader';
-import { Loading, LoginScreen, RequireAuth, ThemeButton, useAuth, useEventStream } from '@smartcredit/shared';
+import { Loading, LoginScreen, Page, RequireAuth, ThemeButton, useAuth, useEventStream } from '@smartcredit/shared';
 import { ApplicationPage } from './pages/ApplicationPage';
 import { ApplicationsPage } from './pages/ApplicationsPage';
 import { CompanyPage } from './pages/CompanyPage';
@@ -42,7 +42,7 @@ function Shell() {
 
 export default function CabinetRoutes() {
   const { user } = useAuth();
-  const salesPage = user?.role === 'SALES_AGENT' ? <Suspense fallback={<Loading />}><SalesWorkspace /></Suspense> : <Navigate to={user ? '/' : '/sales/login'} replace />;
+  const salesPage = user?.role === 'SALES_AGENT' ? <Suspense fallback={<Loading fullscreen />}><SalesWorkspace /></Suspense> : <Navigate to={user ? '/' : '/sales/login'} replace />;
   return (
     <>
       <div className='sigma-public-theme'><ThemeButton /></div>
@@ -69,17 +69,17 @@ export default function CabinetRoutes() {
           subtitle='Следите за заказами, этапами заявок и начислением вознаграждения.'
           demoTitle='Демонстрационный вход'
         />} />
-        <Route path='/orders/:token' element={<Suspense fallback={<Loading />}><OrderCheckoutPage /></Suspense>} />
+        <Route path='/orders/:token' element={<Suspense fallback={<Loading fullscreen />}><OrderCheckoutPage /></Suspense>} />
         <Route path='/purchases/:id' element={user
           ? (user.role === 'CLIENT' ? <Shell /> : <Navigate to='/sales' replace />)
           : <LoginScreen product='Покупка в кредит' title='Вход для просмотра заказа'
             subtitle='Войдите в кабинет компании, которая оформляла покупку.' roles={['CLIENT']}
             demoTitle='Выберите компанию для проверки' />}>
-          <Route index element={<Suspense fallback={<Loading />}><PurchasePage /></Suspense>} />
+          <Route index element={<Suspense fallback={<Page title='Заказ'><Loading /></Page>}><PurchasePage /></Suspense>} />
         </Route>
         <Route path='/sales' element={salesPage} />
         <Route path='/sales/:id' element={<Navigate to='/sales' replace />} />
-        <Route path='/referral/:token' element={<Suspense fallback={<Loading />}><InvitationPage /></Suspense>} />
+        <Route path='/referral/:token' element={<Suspense fallback={<Loading fullscreen />}><InvitationPage /></Suspense>} />
         <Route path='/register' element={user?.role === 'SALES_AGENT' ? <Navigate to='/sales' replace /> : <RegisterPage />} />
         <Route
           element={

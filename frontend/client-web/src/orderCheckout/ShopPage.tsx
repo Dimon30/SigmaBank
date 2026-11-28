@@ -38,7 +38,7 @@ export function ShopPage() {
           <img src={machinePhoto} width={1080} height={810} alt='Промышленный станок с ЧПУ в заводском цехе' fetchPriority='high' />
         </div>
         {base ? <PurchaseDetails base={base} feeder={feeder} />
-          : <div className='store-loading' role='status'><Loading text='Загружаем товар…' /></div>}
+          : <div className='store-loading'><Loading text='Загружаем товар…' /></div>}
       </article>}
     </main>
   </div>;

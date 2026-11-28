@@ -184,9 +184,30 @@ body {
 }
 .sc-loading {
   display: flex;
+  justify-content: center;
+  text-align: center;
   align-items: center;
   gap: 12px;
   padding: 24px 0;
+}
+.sc-loading--screen {
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+  flex-direction: column;
+}
+
+/* Заголовок страницы остаётся видимым, пока загружается её содержимое. */
+.sc-page:has(> .sc-loading) {
+  display: flex;
+  flex-direction: column;
+}
+#root > .sc-page:has(> .sc-loading) {
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+}
+.sc-page > .sc-loading {
+  flex: 1;
+  flex-direction: column;
 }
 .sc-strong {
   font-weight: 600;

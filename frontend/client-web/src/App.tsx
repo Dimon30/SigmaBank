@@ -37,7 +37,7 @@ export function App() {
         </Suspense>
       } />
       <Route path='*' element={
-        <Suspense fallback={<Loading text='Загружаем страницу…' />}>
+        <Suspense fallback={<Loading fullscreen text='Загружаем страницу…' />}>
           <CabinetRoutes />
         </Suspense>
       } />

@@ -12,7 +12,7 @@ export function StoreCheckoutLayout({ merchantName, pending, children }: Checkou
       <Link className='store-back' to='/shop'><span aria-hidden='true'>← </span>Вернуться к товару</Link>
       <h1>Комплектация заказа</h1>
       <Card>
-        <div className={pending ? 'store-loading' : undefined} role={pending ? 'status' : undefined}>{children}</div>
+        <div className={pending ? 'store-loading' : undefined}>{children}</div>
       </Card>
     </main>
   </div>;
