@@ -4,7 +4,9 @@ import { Card, Fact, formatDateTime, formatMoney } from '@smartcredit/shared';
 import type { Order } from './api';
 import './orders.css';
 
-export function OrderSummary({ order, agentName }: { order: Order; agentName?: string }) {
+export function OrderSummary({ order, agentName, showDeadline = false }: {
+  order: Order; agentName?: string; showDeadline?: boolean;
+}) {
   return <Card title={'Заказ № ' + order.number}>
     <div className='sc-stack'>
       <div>{order.merchantName}</div>
@@ -14,7 +16,10 @@ export function OrderSummary({ order, agentName }: { order: Order; agentName?: s
         <strong>{formatMoney(item.quantity * item.unitPriceRub)}</strong>
       </li>)}</ul>
       <div className='order-total'><span>Итого по заказу</span><strong>{formatMoney(order.totalRub)}</strong></div>
-      <div className='sc-muted'>Приглашение действительно до {formatDateTime(order.expiresAt)}</div>
+      {showDeadline && <div className='sc-muted'>
+        {order.source === 'SHOP' ? 'Начать оформление заказа по этой цене можно до ' : 'Приглашение действительно до '}
+        <time dateTime={order.expiresAt}>{formatDateTime(order.expiresAt)}</time>
+      </div>}
     </div>
   </Card>;
 }

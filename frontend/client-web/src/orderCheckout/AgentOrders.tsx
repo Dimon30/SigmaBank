@@ -8,6 +8,13 @@ import { type Order, salesOrdersKey } from './api';
 import { OrderComposer } from './OrderComposer';
 import { OrderShare } from './OrderShare';
 
+const shopStages = {
+  ...stages,
+  INVITED: { title: 'Заказ создан', next: 'Покупатель выбирает способ оплаты.' },
+  EXPIRED: { title: 'Срок оформления истёк', next: 'Покупатель может выбрать товар на витрине по актуальной цене.' },
+  CLOSED: { ...stages.CLOSED, next: 'Покупатель может оплатить заказ по счёту.' },
+};
+
 function AgentOrder({ order, referral }: { order: Order; referral: Referral | undefined }) {
   const { api } = useAuth();
   const cache = useQueryClient();
@@ -27,15 +34,16 @@ function AgentOrder({ order, referral }: { order: Order; referral: Referral | un
   const expired = Date.parse(order.expiresAt) <= Date.now();
   const paidDirectly = paid && (referral?.stage === 'INVITED' || referral?.stage === 'EXPIRED');
   const canInvite = !paid && !expired && referral?.stage === 'INVITED';
+  const stage = referral && (order.source === 'SHOP' ? shopStages : stages)[referral.stage];
   const nextStep = paid ? 'Продавец выполняет заказ.' : referral?.stage === 'ISSUED'
-    ? 'Покупатель оплачивает заказ. Продавец подтверждает поступление.' : referral ? stages[referral.stage].next : 'Проверьте поступление оплаты или обновите банковский этап.';
+    ? 'Покупатель оплачивает заказ. Продавец подтверждает поступление.' : stage?.next ?? 'Проверьте поступление оплаты или обновите банковский этап.';
   return <li className='sc-stack'>
     <strong>Заказ № {order.number}</strong>
     <div>{order.items.map((item) => item.quantity + ' × ' + item.name).join(', ')}</div>
     <div className='sc-facts'>
       <Fact label='Стоимость заказа'>{formatMoney(order.totalRub)}</Fact>
       <Fact label='Источник'>{order.source === 'SHOP' ? 'Интернет-магазин' : 'Предложение агента'}</Fact>
-      <Fact label='Банковский этап'>{paidDirectly ? 'Кредитная заявка не создавалась' : referral ? stages[referral.stage].title : 'Загружаем этап'}</Fact>
+      <Fact label='Банковский этап'>{paidDirectly ? 'Кредитная заявка не создавалась' : stage?.title ?? 'Загружаем этап'}</Fact>
       <Fact label='Оплата заказа'>{paid ? 'Оплачен' : 'Ожидаем оплату'}</Fact>
       <Fact label='Следующий шаг'>{nextStep}</Fact>
       <Fact label='Вознаграждение'>{referral?.rewardStatus === 'ACCRUED' && referral.rewardRub != null

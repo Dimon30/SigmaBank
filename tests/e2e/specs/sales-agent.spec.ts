@@ -33,7 +33,7 @@ test('приглашение продавца → собственная зая�
     const client = await clientContext.newPage();
     await client.goto(invitation);
     await expect(client.getByRole('heading', { name: 'Вас приглашает Анна Орлова' })).toBeVisible();
-    await expect(button(client, 'Зарегистрироваться')).toBeVisible();
+    await expect(button(client, 'Зарегистрироваться в SigmaBank')).toBeVisible();
     await button(client, 'Войти').click();
     await client.getByRole('button', { name: /Профиль-М/ }).click();
     await expect(client.getByRole('heading', { name: /Вас приглашает Анна Орлова/ })).toBeVisible();

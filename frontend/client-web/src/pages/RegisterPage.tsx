@@ -133,7 +133,7 @@ export function RegisterPage({ successPath = '/', loginPath = '/login' }: { succ
       <form className='sc-card sc-register__form' onSubmit={submit} noValidate>
         {!API_AVAILABLE && <Plate view='attention' title='Сервер кабинета не подключён'>Регистрация временно недоступна.</Plate>}
         <Typography.Title tag='h1' view='small' font='system' weight='bold'>
-          Подключение компании к кредитному кабинету
+          Регистрация в SigmaBank
         </Typography.Title>
         <Typography.Text view='primary-medium' color='secondary' tag='p'>
           Сведения о компании подтянем из ЕГРЮЛ/ЕГРИП по ИНН — вводить их не нужно.
@@ -283,17 +283,17 @@ export function RegisterPage({ successPath = '/', loginPath = '/login' }: { succ
             </section>
 
             {error && (
-              <Plate view='negative' title='Не удалось подключить кабинет'>
+              <Plate view='negative' title='Не удалось завершить регистрацию'>
                 {error}
               </Plate>
             )}
             <Button type='submit' view='accent' block loading={busy === 'submit'} disabled={busy === 'submit'}>
-              Подключить кабинет
+              Зарегистрироваться в SigmaBank
             </Button>
           </>
         )}
         <Typography.Text view='primary-small' color='secondary' tag='p'>
-          Уже подключены? <Link to={loginPath}>Войти</Link>
+          Уже есть учётная запись? <Link to={loginPath}>Войти</Link>
         </Typography.Text>
       </form>
     </div>

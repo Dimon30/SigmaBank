@@ -28,5 +28,5 @@ export async function registerTestCompany(client: Page, request: APIRequestConte
   await client.getByLabel('Повторите пароль', { exact: true }).fill('DemoRef2026');
   await client.getByText(/^Даю согласие на обработку персональных данных/).click();
   await client.getByText('Подтверждаю, что вправе действовать от имени компании').click();
-  await client.getByRole('button', { name: 'Подключить кабинет', exact: true }).click();
+  await client.getByRole('button', { name: 'Зарегистрироваться в SigmaBank', exact: true }).click();
 }

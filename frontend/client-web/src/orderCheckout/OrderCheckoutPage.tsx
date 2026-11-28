@@ -22,7 +22,9 @@ function ClientFinancing({ token, order }: { token: string; order: Order }) {
   });
   return <FinancingForm order={order}>{(terms, ready) => <div className='sc-stack'>
     <div><Button view='accent' disabled={!ready} loading={accept.isPending} onClick={() => accept.mutate(terms)}>Создать заявку по заказу</Button></div>
-    {accept.error && <ErrorPlate error={accept.error} title='Не удалось создать заявку' />}
+    {accept.error instanceof ApiError && accept.error.status === 404 && order.source === 'SHOP'
+      ? <p role='alert'>Заказ недоступен для оформления. Вернитесь в каталог, чтобы посмотреть актуальную цену.</p>
+      : accept.error && <ErrorPlate error={accept.error} title='Не удалось создать заявку' />}
   </div>}</FinancingForm>;
 }
 
@@ -37,7 +39,7 @@ function Checkout({ token, order, agentName, applicationId }: { token: string; o
 
   return <Page title='Оформление заказа' actions={<Link to='/shop'>К каталогу</Link>}>
     <div className='sc-grid sc-grid--2'>
-      <OrderSummary order={order} agentName={agentName} />
+      <OrderSummary order={order} agentName={agentName} showDeadline={!applicationId && order.paymentStatus !== 'PAID'} />
       {order.paymentStatus === 'PAID'
         ? <OrderInvoice order={order} />
         : <Card title='Способ оплаты'><div className='sc-stack'>
@@ -52,7 +54,7 @@ function Checkout({ token, order, agentName, applicationId }: { token: string; o
             ? <ClientFinancing token={token} order={order} />
             : <FinancingForm order={order}>{(_, ready) => <div className='sc-row'>
               <Button view='accent' disabled={!ready} onClick={() => authStep('login')}>Войти в SigmaBank</Button>
-              <Button view='secondary' disabled={!ready} onClick={() => authStep('register')}>Подключить кабинет</Button>
+              <Button view='secondary' disabled={!ready} onClick={() => authStep('register')}>Зарегистрироваться в SigmaBank</Button>
             </div>}</FinancingForm>)}
         </div></Card>}
     </div>
@@ -85,7 +87,7 @@ export function OrderCheckoutPage() {
   const registerPath = path + '&step=register';
   if (!user && query.get('step') === 'login') return <LoginScreen product='Кредит на покупку' title='Вход в SigmaBank'
     subtitle='После входа вы вернётесь к расчёту своего заказа.' roles={['CLIENT']} demoTitle='Кабинет компании'
-    register={<p>Нет доступа к кабинету? <Link to={registerPath}>Подключить кабинет</Link></p>} />;
+    register={<p>Нет учётной записи? <Link to={registerPath}>Зарегистрироваться в SigmaBank</Link></p>} />;
   if (!user && query.get('step') === 'register') return <RegisterPage successPath={path} loginPath={loginPath} />;
   if (query.has('step')) return <Navigate replace to={path} />;
   return <OrderLanding key={token} token={token} />;

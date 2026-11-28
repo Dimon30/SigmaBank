@@ -43,7 +43,7 @@ function Shell() {
 }
 
 const PAGE_TITLES: Record<string, string> = {
-  '/login': 'Вход в кабинет', '/register': 'Подключение компании', '/credit': 'Подобрать кредит',
+  '/login': 'Вход в кабинет', '/register': 'Регистрация в SigmaBank', '/credit': 'Подобрать кредит',
   '/shop': 'Магазин оборудования', '/shop/checkout': 'Комплектация заказа', '/company': 'Компания', '/applications': 'Мои заявки',
 };
 
@@ -78,7 +78,7 @@ export function App() {
             demoTitle='Выберите компанию для проверки'
             register={
               <Typography.Text view='primary-small' color='secondary' tag='p'>
-                Нет учётной записи? <Link to='/register'>Подключить компанию</Link><br />
+                Нет учётной записи? <Link to='/register'>Зарегистрироваться в SigmaBank</Link><br />
                 <Link to='/sales/login'>Вход для агента по продажам</Link><br />
                 <Link to='/shop'>Магазин оборудования</Link>
               </Typography.Text>
