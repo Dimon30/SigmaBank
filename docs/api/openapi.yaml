@@ -1879,67 +1879,18 @@ components:
           type: integer
           format: int32
     JsonNode:
-      type: object
-      properties:
-        array:
-          type: boolean
-        empty:
-          type: boolean
-        "null":
-          type: boolean
-        float:
-          type: boolean
-        string:
-          type: boolean
-        boolean:
-          type: boolean
-        nodeType:
-          type: string
-          enum:
-          - ARRAY
-          - BINARY
-          - BOOLEAN
-          - MISSING
-          - "NULL"
-          - NUMBER
-          - OBJECT
-          - POJO
-          - STRING
-        missingNode:
-          type: boolean
-        valueNode:
-          type: boolean
-        short:
-          type: boolean
-        double:
-          type: boolean
-        bigDecimal:
-          type: boolean
-        bigInteger:
-          type: boolean
-        textual:
-          type: boolean
-          deprecated: true
-        binary:
-          type: boolean
-        pojo:
-          type: boolean
-        int:
-          type: boolean
-        long:
-          type: boolean
-        container:
-          type: boolean
-        number:
-          type: boolean
-        object:
-          type: boolean
-        integralNumber:
-          type: boolean
-        floatingPointNumber:
-          type: boolean
-        embeddedValue:
-          type: boolean
+      description: JSON value stored in a form or metrics payload.
+      oneOf:
+      - type: object
+        additionalProperties:
+          $ref: "#/components/schemas/JsonNode"
+      - type: array
+        items:
+          $ref: "#/components/schemas/JsonNode"
+      - type: string
+      - type: number
+      - type: boolean
+      - type: "null"
     OfferPresentation:
       type: object
       properties:
@@ -2811,9 +2762,11 @@ components:
           - string
           - "null"
         form:
-          oneOf:
-          - $ref: "#/components/schemas/JsonNode"
-          - type: "null"
+          type:
+          - object
+          - "null"
+          additionalProperties:
+            $ref: "#/components/schemas/JsonNode"
         bkiConsent:
           type:
           - boolean

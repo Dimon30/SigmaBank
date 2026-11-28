@@ -8,11 +8,11 @@ import { MoneyField } from '../MoneyField';
 interface Props {
   draft: LocalDraft;
   productOptions: { key: string; content: string }[];
-  purposeOptions: { key: string; content: string }[];
+  purposeOptions: { key: PurposeCode; content: string }[];
   termOptions: { key: string; content: string }[];
-  amountHint?: string;
+  amountHint?: string | undefined;
   estimate: ApplicationView['estimate'];
-  productTerms?: string;
+  productTerms?: string | undefined;
   problemFor: (field: string) => string | undefined;
   onProductChange: (code: string) => void;
   onPurposeChange: (code: PurposeCode) => void;
@@ -32,7 +32,7 @@ export function DraftTermsStep({
           label='Продукт'
           block
           options={productOptions}
-          selected={draft.productCode ?? undefined}
+          selected={draft.productCode}
           error={problemFor('productCode')}
           onChange={({ selected }) => selected && onProductChange(selected.key)}
         />
@@ -40,9 +40,12 @@ export function DraftTermsStep({
           label='Цель'
           block
           options={purposeOptions}
-          selected={draft.purpose ?? undefined}
+          selected={draft.purpose}
           error={problemFor('purpose')}
-          onChange={({ selected }) => selected && onPurposeChange(selected.key as PurposeCode)}
+          onChange={({ selected }) => {
+            const option = purposeOptions.find(p => p.key === selected?.key);
+            if (option) onPurposeChange(option.key);
+          }}
         />
         <MoneyField
           label='Сумма'
@@ -55,9 +58,13 @@ export function DraftTermsStep({
           label='Срок'
           block
           options={termOptions}
-          selected={draft.termMonths ? String(draft.termMonths) : undefined}
+          selected={draft.termMonths ? String(draft.termMonths) : null}
           error={problemFor('termMonths')}
-          onChange={({ selected }) => selected && onTermChange(Number(selected.key))}
+          onChange={({ selected }) => {
+            const option = termOptions.find((candidate) => candidate.key === selected?.key);
+            const months = option ? Number(option.key) : Number.NaN;
+            if (Number.isSafeInteger(months) && months > 0) onTermChange(months);
+          }}
         />
       </div>
       <Textarea

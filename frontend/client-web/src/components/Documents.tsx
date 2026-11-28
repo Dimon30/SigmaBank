@@ -48,7 +48,7 @@ export function DocumentUpload({ appId, onUploaded }: { appId: string; onUploade
       {(accounting.data?.length ?? 0) > 0 && (
         <div className='sc-upload__accounting'>
           <span className='sc-muted'>Из вашей бухгалтерии:</span>
-          {accounting.data!.map((d) => (
+          {accounting.data?.map((d) => (
             <span key={d.form} className='sc-upload__source'>
               <Button
                 view='secondary'

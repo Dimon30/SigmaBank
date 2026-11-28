@@ -11,6 +11,7 @@ import {
   formatDateTime,
   formatMoney,
   formatMonths,
+  fieldProblems,
   useAuth,
   Loading,
   Page,
@@ -133,11 +134,11 @@ function DraftWizard({ app }: { app: ApplicationView }) {
     try {
       await submit.mutateAsync(crypto.randomUUID());
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'INCOMPLETE_APPLICATION' && Array.isArray(e.details)) {
+      const details = e instanceof ApiError ? fieldProblems(e.details) : [];
+      if (e instanceof ApiError && e.code === 'INCOMPLETE_APPLICATION' && details.length > 0) {
         trackProductEvent(token, 'FORM_VALIDATION_FAILED', app.id);
-        const list = e.details as FieldProblem[];
-        setProblems(list);
-        setStep(Math.min(...list.map((p) => stepOf(p.field))));
+        setProblems(details);
+        setStep(Math.min(...details.map((p) => stepOf(p.field))));
       }
     }
   };

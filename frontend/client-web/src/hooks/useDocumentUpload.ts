@@ -4,6 +4,7 @@ import { useAttachFromAccounting, useUploadDocument } from '../api';
 
 interface UploadAction {
   name?: string;
+  invalidReason?: string;
   send: () => Promise<DocumentView>;
 }
 
@@ -31,6 +32,11 @@ export function useDocumentUpload(appId: string, onUploaded?: (document: Documen
     const failures: string[] = [];
     try {
       for (const action of actions) {
+        if (action.invalidReason) {
+          failures.push(`${action.name ? `${action.name}: ` : ''}${action.invalidReason}`);
+          setError(new Error(failures.join('\n')));
+          continue;
+        }
         let document: DocumentView;
         try {
           document = await action.send();
@@ -40,7 +46,10 @@ export function useDocumentUpload(appId: string, onUploaded?: (document: Documen
           continue;
         }
         // Пока сервер отвечал, пользователь мог заполнить форму вручную.
-        onUploadedRef.current?.(document);
+        try { onUploadedRef.current?.(document); } catch {
+          failures.push(`${action.name ? `${action.name}: ` : ''}Документ загружен, но не удалось обновить форму. Обновите данные заявки.`);
+          setError(new Error(failures.join('\n')));
+        }
       }
     } finally {
       locked.current = false;
@@ -48,10 +57,18 @@ export function useDocumentUpload(appId: string, onUploaded?: (document: Documen
     }
   };
 
-  const uploadFiles = (files: FileList | File[] | null) => run(Array.from(files ?? []).map((file) => ({
-    name: file.name,
-    send: () => upload.mutateAsync(file),
-  })));
+  const uploadFiles = (files: FileList | File[] | null) => run(Array.from(files ?? []).map((file) => {
+    const extensionAllowed = /\.(pdf|png|jpe?g)$/i.test(file.name);
+    const mimeAllowed = ['application/pdf', 'image/png', 'image/jpeg'].includes(file.type.toLowerCase());
+    const invalidReason = file.size <= 0
+      ? 'файл пустой'
+      : file.size > 10 * 1024 * 1024
+        ? 'размер файла больше 10 МБ'
+        : !extensionAllowed || (file.type !== '' && !mimeAllowed)
+          ? 'поддерживаются только PDF, PNG и JPEG'
+          : undefined;
+    return { name: file.name, ...(invalidReason ? { invalidReason } : {}), send: () => upload.mutateAsync(file) };
+  }));
 
   const attachDocument = (source: { form: string; format: 'pdf' | 'png' }) => run([
     { send: () => attach.mutateAsync(source) },

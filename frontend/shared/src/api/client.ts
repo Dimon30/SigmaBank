@@ -1,5 +1,6 @@
 import createClient, { type Middleware } from 'openapi-fetch';
-import { ApiError, API_ORIGIN } from './http';
+import { API_ORIGIN } from './http';
+import { ApiError, responseError, requestError, invalidResponse } from './errors';
 import type { paths } from './schema';
 import { apiPayload, type ApiPayload } from './viewModels';
 
@@ -15,7 +16,13 @@ export function createApiClient(getToken: () => string | null, onUnauthorized: (
       return request;
     },
     onResponse({ response, request }) {
-      if (response.status === 401 && !request.url.includes('/auth/')) onUnauthorized();
+      const authAction = /\/auth\/(login|demo-login|register)$/.test(new URL(request.url).pathname);
+      const current = getToken();
+      const sent = request.headers.get('Authorization');
+      if (!authAction && sent !== (current ? `Bearer ${current}` : null)) {
+        throw new ApiError(0, 'SESSION_CHANGED', 'Сессия изменилась — обновите данные');
+      }
+      if (response.status === 401 && !authAction) onUnauthorized();
       return response;
     },
   };
@@ -23,14 +30,14 @@ export function createApiClient(getToken: () => string | null, onUnauthorized: (
   return client;
 }
 
-type Result<T> = { data?: T; error?: unknown; response: Response };
+type Result<T> = { data?: T | undefined; error?: unknown; response: Response };
 
 /** Разворачивает ответ openapi-fetch: данные или ApiError с кодом и сообщением сервера. */
 export async function unwrap<T>(call: Promise<Result<T>>): Promise<ApiPayload<T>> {
-  const { data, error, response } = await call;
+  const { data, error, response } = await call.catch((error: unknown) => { throw requestError(error); });
   if (!response.ok || error !== undefined) {
-    const body = (error ?? {}) as { code?: string; message?: string; details?: unknown };
-    throw new ApiError(response.status, body.code ?? `HTTP_${response.status}`, body.message ?? 'Ошибка запроса', body.details);
+    throw responseError(response.status, error);
   }
+  if (data === undefined && response.status !== 204) throw invalidResponse();
   return apiPayload(data as T);
 }

@@ -3,20 +3,23 @@ import type { components } from './schema';
 type S = components['schemas'];
 
 /** Данные мастера заявки (поле form): структура согласована с проверкой полноты на сервере. */
-export interface ApplicationForm {
+export type JsonNode = S['JsonNode'];
+export type RawApplicationView = S['ApplicationView'];
+export type RawDossierResponse = S['Dossier'];
+export interface ApplicationForm extends Record<string, JsonNode> {
   finance?: {
     annualRevenue?: number | null;
     netProfit?: number | null;
     monthlyLoanPayments?: number | null;
     employees?: number | null;
-  };
+  } | undefined;
   collateral?: {
     type?: 'EQUIPMENT' | 'VEHICLE' | 'REAL_ESTATE' | null;
     description?: string | null;
     value?: number | null;
-  };
-  guarantee?: { ownerGuarantee?: boolean | null };
-  confirmations?: { dataAccurate?: boolean | null };
+  } | undefined;
+  guarantee?: { ownerGuarantee?: boolean | null | undefined } | undefined;
+  confirmations?: { dataAccurate?: boolean | null | undefined } | undefined;
 }
 
 export type ApplicationView = S['ApplicationIdentity'] & Omit<S['ApplicationFormView'], 'form'> &
