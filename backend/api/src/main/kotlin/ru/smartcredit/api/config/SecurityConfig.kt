@@ -27,7 +27,7 @@ class SecurityConfig(private val errors: ApiSecurityErrors, private val runtime:
         val converter = JwtAuthenticationConverter().apply { setJwtGrantedAuthoritiesConverter(authorities) }
 
         return http
-            .apply { if (props.requireHttps) requiresChannel { it.anyRequest().requiresSecure() } }
+            .apply { if (props.requireHttps) redirectToHttps { } }
             .csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests {
