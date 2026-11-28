@@ -229,7 +229,7 @@ jobs:
   deploy:
     name: Доставка на сервер
     needs: [backend, frontend, docs, stack]
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && vars.DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     environment: production
     concurrency:
@@ -239,9 +239,9 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
-      - name: Проверить, что коммит остаётся последним в main
+      - name: Проверить, что коммит остаётся последним в dev
         run: |
-          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA" || { echo 'Коммит устарел; доставка пропущена.'; exit 1; }
+          test "$(git ls-remote origin refs/heads/dev | cut -f1)" = "$GITHUB_SHA" || { echo 'Коммит устарел; доставка пропущена.'; exit 1; }
       - name: Настроить проверенное SSH-подключение
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
