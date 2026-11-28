@@ -1379,6 +1379,7 @@ components:
           - ACTIVE
           - LIQUIDATING
           - TERMINATED
+          - null
         statusTitle:
           type: string
         region:
@@ -1474,6 +1475,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - null
         purposeTitle:
           type:
           - string
@@ -1518,6 +1520,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - null
         purposeDescription:
           type:
           - string
@@ -1782,6 +1785,7 @@ components:
           enum:
           - INCOME_STATEMENT
           - USN_DECLARATION
+          - null
         kindTitle:
           type:
           - string
@@ -2177,6 +2181,7 @@ components:
           - REJECTED
           - INFO_REQUESTED
           - MANUAL_REVIEW
+          - null
         reasons:
           type: array
           items:
@@ -2800,6 +2805,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - null
         purposeDescription:
           type:
           - string
@@ -3214,6 +3220,7 @@ components:
           - REJECTED
           - INFO_REQUESTED
           - MANUAL_REVIEW
+          - null
         flags:
           type: array
           items:

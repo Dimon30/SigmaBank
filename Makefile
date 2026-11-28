@@ -2,8 +2,10 @@ SHELL := /bin/bash
 COMPOSE := docker compose
 # Одна версия с packageManager/CI, независимо от глобального pnpm.
 PNPM ?= npx -y pnpm@10.34.7
+TEST_CONFIG ?= tests/config.json
+TEST_ENV_ARGS := $(if $(TEST_ENV),--environment $(TEST_ENV),)
 
-.PHONY: help up up-ai down reset logs ps stats test test-backend test-frontend lock-backend check e2e collection docs docs-build metrics-up metrics-down metrics-code metrics-benchmark metrics-credentials metrics-import metrics-sync
+.PHONY: test-unit test-api test-load test-up test-history metrics-isolated help up up-ai down reset logs ps stats test test-backend test-frontend lock-backend check e2e collection docs docs-build metrics-up metrics-down metrics-code metrics-benchmark metrics-credentials metrics-import metrics-sync
 
 help: ## Список команд
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -31,22 +33,38 @@ ps: ## Состояние контейнеров и healthchecks
 stats: ## Потребление памяти и CPU
 	docker stats --no-stream $$($(COMPOSE) ps -q)
 
-test: test-backend test-frontend ## Все автотесты
+test: ## Все проверки: unit, JVM, типы, API, браузеры, история и нагрузка по конфигурации
+	python3 tests/run.py all --config "$(TEST_CONFIG)" $(TEST_ENV_ARGS)
+
+test-unit: ## Unit-тесты Python/Node, включая конфигурацию нагрузки и валидацию контрактов
+	python3 tests/run.py unit --config "$(TEST_CONFIG)" $(TEST_ENV_ARGS)
+
+test-api: ## Health, семь сценариев и коллекция с проверкой схем ответов
+	python3 tests/run.py api --config "$(TEST_CONFIG)" $(TEST_ENV_ARGS)
+
+test-load: ## Нагрузка: генератор запускается локально или на сервере из tests/config.json
+	python3 tests/load/run.py --config "$(TEST_CONFIG)" $(TEST_ENV_ARGS)
+
+test-up: ## Локальный стенд со source maps для браузерного покрытия
+	APP_COMMIT=$$(python3 scripts/metrics/manage.py version) $(COMPOSE) -f docker-compose.yml -f tests/e2e/compose.yml up -d --build --wait --wait-timeout 300
+
+test-history: ## Интеграционные тесты работающего приёмника истории
+	python3 tests/run.py history --config "$(TEST_CONFIG)" $(TEST_ENV_ARGS)
 
 test-backend: ## Тесты сервера (нужен Docker для Testcontainers)
-	cd backend && ./gradlew test
+	python3 tests/run.py backend --config "$(TEST_CONFIG)" $(TEST_ENV_ARGS)
 
-test-frontend: ## Проверка типов и лицензий фронтенда
-	cd frontend && $(PNPM) install --frozen-lockfile && $(PNPM) typecheck && $(PNPM) licenses list --prod --json | node scripts/check-licenses.mjs
+test-frontend: ## Проверка типов всех приложений и unit-тестов фронтенда
+	python3 tests/run.py unit frontend --config "$(TEST_CONFIG)" $(TEST_ENV_ARGS)
 
 lock-backend: ## Обновить lock-файлы Gradle после изменения зависимостей
 	cd backend && ./gradlew resolveAndLockAll --write-locks
 
-e2e: ## Сквозной тест в браузере (установленный Google Chrome; стенд должен быть запущен)
-	cd e2e && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 $(PNPM) install --frozen-lockfile && $(PNPM) exec playwright test
+e2e: ## Браузерные сценарии и V8-покрытие (стенд должен быть запущен)
+	python3 tests/run.py e2e --config "$(TEST_CONFIG)" $(TEST_ENV_ARGS)
 
 collection: ## Все запросы коллекции docs/api по запущенному стенду
-	python3 scripts/check_collection.py
+	python3 tests/api/check_collection.py
 
 docs: ## Сайт документации (Docusaurus) из README и docs/: http://localhost:3002
 	cd docs-site && $(PNPM) install --frozen-lockfile && $(PNPM) start
@@ -55,8 +73,8 @@ docs-build: ## Собрать сайт документации в docs-site/bui
 	cd docs-site && $(PNPM) install --frozen-lockfile && $(PNPM) build
 
 check: ## Smoke-проверка стенда и сквозной прогон шести демо-сценариев через API
-	./scripts/smoke.sh
-	python3 scripts/demo_scenarios.py
+	./tests/api/smoke.sh
+	python3 tests/api/demo_scenarios.py
 
 metrics-up: ## Панель метрик: http://localhost:3030 (создаёт локальные пароли)
 	python3 scripts/metrics/manage.py up
@@ -72,8 +90,9 @@ metrics-code: ## Измерить код, тестовое покрытие и �
 	cd frontend && $(PNPM) install --frozen-lockfile && $(PNPM) build && node scripts/code-metrics.mjs
 	python3 scripts/metrics/manage.py package
 
-metrics-benchmark: ## Изолированный стенд: 3 повтора с чистой БД и прогревом, затем браузеры
-	cd e2e && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 $(PNPM) install --frozen-lockfile
+metrics-benchmark: test-load ## Нагрузочный прогон выбранной среды из конфигурации
+
+metrics-isolated: ## Прежний отдельный локальный стенд для сравнения версий с чистой БД
 	python3 scripts/metrics/manage.py benchmark
 
 metrics-import: ## Импорт CI-артефакта или каталога: make metrics-import FILE=путь
