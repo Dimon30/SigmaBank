@@ -54,7 +54,7 @@ const config: Config = {
         { type: 'doc', docId: 'intro', label: 'О проекте', position: 'left' },
         { to: '/architecture', label: 'Архитектура', position: 'left' },
         { to: '/api', label: 'API', position: 'left' },
-        { to: '/test-scenarios', label: 'Сценарии проверки', position: 'left' },
+        { to: '/test-scenarios', label: 'Тестовые сценарии', position: 'left' },
         { href: REPO, label: 'GitHub', position: 'right' },
       ],
     },

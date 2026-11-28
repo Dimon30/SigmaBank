@@ -8,7 +8,7 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Продукт',
       collapsed: false,
-      items: ['process', 'state-machine', 'scoring-and-decision', 'test-scenarios', 'product-analytics'],
+      items: ['client-journey', 'test-scenarios', 'process', 'state-machine', 'scoring-and-decision', 'product-analytics'],
     },
     {
       type: 'category',
