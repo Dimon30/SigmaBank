@@ -569,8 +569,36 @@
   border-radius: 12px;
   background: var(--sc-bg);
 }
+.sc-passport-upload {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sc-passport-upload__field {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--sc-border);
+  border-radius: 10px;
+  background: var(--sc-surface);
+  font-weight: 600;
+}
+.sc-passport-upload__field input {
+  max-width: 100%;
+  font: inherit;
+  font-weight: 400;
+}
+.sc-passport-upload__field small {
+  color: var(--sc-text-secondary);
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+.sc-passport-upload__field .sc-passport-upload__error {
+  color: #d0281c;
+}
 @media (max-width: 760px) {
   .sc-register__inn {
+    grid-template-columns: 1fr;
+  }
+  .sc-passport-upload {
     grid-template-columns: 1fr;
   }
 }

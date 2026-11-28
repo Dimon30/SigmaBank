@@ -44,7 +44,9 @@ test('очная заявка до регистрации: клиент нахо
     await expect(client.getByRole('button', { name: 'Продолжить оформление' })).toHaveCount(0);
 
     await reviewer.goto(bankUrl + '/login');
-    await reviewer.getByRole('button', { name: /Руководов Олег Павлович/ }).click();
+    await reviewer.getByLabel('Логин', { exact: true }).fill('head');
+    await reviewer.getByLabel('Пароль', { exact: true }).fill('demo1234');
+    await reviewer.getByRole('button', { name: 'Войти', exact: true }).click();
     await reviewer.getByRole('link', { name: 'Полномочия', exact: true }).click();
     const review = reviewer.locator('section').filter({ hasText: inn }).filter({ has: reviewer.getByRole('checkbox') }).last();
     await review.getByRole('checkbox', { name: 'Полномочия представителя проверены банком' }).check();

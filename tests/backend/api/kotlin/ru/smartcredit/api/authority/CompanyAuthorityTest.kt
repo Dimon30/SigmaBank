@@ -10,6 +10,9 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.transaction.annotation.Transactional
 import ru.smartcredit.api.ApiTest
+import ru.smartcredit.api.approveRegistration
+import ru.smartcredit.api.registrationLogin
+import ru.smartcredit.api.submitRegistration
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.auth.Role
 import ru.smartcredit.api.auth.UserRepository
@@ -41,21 +44,23 @@ class CompanyAuthorityTest : ApiTest() {
 
     @Test
     fun `заявление представителя о полномочиях требует решения назначенного руководителя`() {
-        val inn = TaxpayerId.completeCompany("770516120")
-        val response = mvc.post("/api/v1/auth/register") {
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"inn":"$inn","firstName":"Пётр","lastName":"Петров","position":"Генеральный директор",
-                "phone":"+79123455678","email":"authority-test@example.org","login":"authority-test","password":"Sigmatest2033",
-                "personalDataConsent":true,"authorityConfirmed":true}"""
-        }.andExpect { status { isCreated() } }.andReturn().response
-        val registered = mapper.readTree(response.contentAsByteArray)
+        val inn = TaxpayerId.completeCompany("019916120")
+        val registration = mvc.submitRegistration("""{"inn":"$inn","firstName":"Пётр","lastName":"Петров","position":"Генеральный директор",
+            "phone":"+79123455678","email":"authority-test@example.org","login":"authority-test","password":"Sigmatest2033",
+            "personalDataConsent":true,"authorityConfirmed":true}""").andExpect {
+            status { isAccepted() }
+            jsonPath("$.status") { value("PENDING") }
+        }.andReturn().response
+        val analyst = tokenFor("analyst")
+        val registrationId = mapper.readTree(registration.contentAsByteArray).get("id").asString()
+        mvc.approveRegistration(registrationId, analyst).andExpect { status { isNoContent() } }
+        val session = mvc.registrationLogin("authority-test", "Sigmatest2033").andExpect { status { isOk() } }.andReturn().response
+        val customer = mapper.readTree(session.contentAsByteArray).get("accessToken").asString()
         val client = users.findByLogin("authority-test")!!
         val actor = CurrentUser(client.id, client.role, client.companyId, client.fullName)
         val id = jdbc.sql("select id from company_authorities where representative_id=:user")
             .param("user", client.id).query(UUID::class.java).single()
         val head = tokenFor("head")
-        val analyst = tokenFor("analyst")
-        val customer = registered.get("accessToken").asString()
         assertThat(authority.isConfirmed(actor)).isFalse()
 
         fun decide(token: String, action: String, version: Int) = mvc.post("/api/v1/bank/company-authorities/$id/decision") {

@@ -7,7 +7,8 @@ export const isRole = (value: unknown): value is Role => typeof value === 'strin
 export function isUser(value: unknown): value is UserView {
   if (!isRecord(value)) return false;
   return ['id', 'login', 'fullName'].every(key => typeof value[key] === 'string' && value[key].trim().length > 0)
-    && isRole(value['role']) && ['position', 'companyId', 'companyName'].every(key => isNullableString(value[key]));
+    && isRole(value['role']) && ['position', 'companyId', 'companyName'].every(key => isNullableString(value[key]))
+    && ['phone', 'email'].every(key => value[key] === undefined || isNullableString(value[key]));
 }
 
 export function isSession(value: unknown, now = Date.now()): value is TokenResponse {

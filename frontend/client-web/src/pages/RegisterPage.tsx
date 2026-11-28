@@ -11,6 +11,7 @@ import {
   ApiError,
   API_AVAILABLE,
   Fact,
+  apiFetch,
   formatDate,
   fieldProblems,
   unwrap,
@@ -18,8 +19,8 @@ import {
   type FieldProblem,
   type RegistrationCompany,
   type RegistrationRequest,
-  type TokenResponse,
 } from '@smartcredit/shared';
+import { registrationDestinations, saveTracking } from './registrationTracking';
 
 const EMPTY: RegistrationRequest = {
   inn: '',
@@ -35,20 +36,33 @@ const EMPTY: RegistrationRequest = {
   authorityConfirmed: false,
 };
 
+function registrationSubmission(value: unknown): { id: string; accessToken: string } {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new ApiError(0, 'INVALID_RESPONSE', 'Не удалось получить номер заявки');
+  const record = value as Record<string, unknown>;
+  if (typeof record['id'] !== 'string' || typeof record['accessToken'] !== 'string') {
+    throw new ApiError(0, 'INVALID_RESPONSE', 'Не удалось получить номер заявки');
+  }
+  return { id: record['id'], accessToken: record['accessToken'] };
+}
+
 /** Подключение компании к кабинету: компания по ИНН из ЕГРЮЛ/ЕГРИП, представитель, вход, согласия. */
-export function RegisterPage({ successPath = '/', loginPath = '/login' }: { successPath?: string; loginPath?: string }) {
-  const { api, user, startSession } = useAuth();
+export function RegisterPage({ successPath, loginPath }: { successPath?: string; loginPath?: string }) {
+  const destinations = registrationDestinations(successPath);
+  const login = loginPath ?? destinations.login;
+  const { api, user } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState<RegistrationRequest>(EMPTY);
   const [repeat, setRepeat] = useState('');
   const [company, setCompany] = useState<RegistrationCompany | null>(null);
+  const [passportPage2, setPassportPage2] = useState<File | null>(null);
+  const [passportPage3, setPassportPage3] = useState<File | null>(null);
   const [problems, setProblems] = useState<FieldProblem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'lookup' | 'submit' | null>(null);
   const lookupGeneration = useRef(0);
   const submitting = useRef(false);
 
-  if (user) return <Navigate to={successPath} replace />;
+  if (user) return <Navigate to={destinations.success} replace />;
 
   const problem = (field: string) => problems.find((p) => p.field === field)?.message;
   const set = (patch: Partial<RegistrationRequest>) => {
@@ -94,6 +108,14 @@ export function RegisterPage({ successPath = '/', loginPath = '/login' }: { succ
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!API_AVAILABLE || submitting.current) return;
+    if (!passportPage2 || !passportPage3) {
+      setProblems((ps) => [
+        ...ps.filter((p) => p.field !== 'passportPage2' && p.field !== 'passportPage3'),
+        ...(!passportPage2 ? [{ field: 'passportPage2', message: 'Загрузите фото 2-й страницы паспорта' }] : []),
+        ...(!passportPage3 ? [{ field: 'passportPage3', message: 'Загрузите фото 3-й страницы паспорта' }] : []),
+      ]);
+      return;
+    }
     if (form.password !== repeat) {
       setProblems((ps) => [...ps, { field: 'repeat', message: 'Пароли не совпадают' }]);
       return;
@@ -102,9 +124,13 @@ export function RegisterPage({ successPath = '/', loginPath = '/login' }: { succ
     setBusy('submit');
     setError(null);
     try {
-      const response: TokenResponse = await unwrap(api.POST('/api/v1/auth/register', { body: form }));
-      startSession(response);
-      navigate(successPath, { replace: true });
+      const body = new FormData();
+      body.append('request', new Blob([JSON.stringify(form)], { type: 'application/json' }), 'request.json');
+      body.append('passportPage2', passportPage2, passportPage2.name);
+      body.append('passportPage3', passportPage3, passportPage3.name);
+      const response = await apiFetch('/auth/register', registrationSubmission, { method: 'POST', body });
+      saveTracking(response, destinations.success);
+      navigate('/registration/pending', { replace: true });
     } catch (err) {
       const details = err instanceof ApiError ? fieldProblems(err.details) : [];
       if (err instanceof ApiError && details.length > 0) {
@@ -170,7 +196,10 @@ export function RegisterPage({ successPath = '/', loginPath = '/login' }: { succ
               Найти
             </Button>
           </div>
-          <RegistrationCompanyPreview company={company} loginPath={loginPath} />
+          <Typography.Text view='secondary-small' color='secondary' tag='p'>
+            Для организации укажите её 10-значный ИНН, для ИП — 12-значный ИНН предпринимателя. Личный ИНН руководителя организации не заменяет ИНН компании.
+          </Typography.Text>
+          <RegistrationCompanyPreview company={company} loginPath={login} />
         </section>
 
         {canSubmit && (
@@ -224,7 +253,41 @@ export function RegisterPage({ successPath = '/', loginPath = '/login' }: { succ
 
             <section className='sc-register__section'>
               <Typography.Title tag='h2' view='xsmall' font='system' weight='bold'>
-                3. Вход в кабинет
+                3. Фото паспорта
+              </Typography.Title>
+              <Typography.Text view='primary-small' color='secondary' tag='p'>
+                Загрузите чёткие фото страниц 2 и 3. Они будут зашифрованы и удалены после решения банка.
+              </Typography.Text>
+              <div className='sc-grid sc-grid--2 sc-passport-upload'>
+                <label className='sc-passport-upload__field'>
+                  <span>Страница 2</span>
+                  <input type='file' accept='image/jpeg,image/png' capture='environment' disabled={busy === 'submit'} onChange={(event) => {
+                    const file = event.currentTarget.files?.[0] ?? null;
+                    setPassportPage2(file);
+                    setProblems((ps) => ps.filter((p) => p.field !== 'passportPage2'));
+                  }} />
+                  {passportPage2 && <small>{passportPage2.name}</small>}
+                  {problem('passportPage2') && <small className='sc-passport-upload__error'>{problem('passportPage2')}</small>}
+                </label>
+                <label className='sc-passport-upload__field'>
+                  <span>Страница 3</span>
+                  <input type='file' accept='image/jpeg,image/png' capture='environment' disabled={busy === 'submit'} onChange={(event) => {
+                    const file = event.currentTarget.files?.[0] ?? null;
+                    setPassportPage3(file);
+                    setProblems((ps) => ps.filter((p) => p.field !== 'passportPage3'));
+                  }} />
+                  {passportPage3 && <small>{passportPage3.name}</small>}
+                  {problem('passportPage3') && <small className='sc-passport-upload__error'>{problem('passportPage3')}</small>}
+                </label>
+              </div>
+              <Typography.Text view='secondary-small' color='secondary' tag='p'>
+                JPG или PNG, до 5 МБ на фото. Проверьте, чтобы текст и фотография были хорошо видны.
+              </Typography.Text>
+            </section>
+
+            <section className='sc-register__section'>
+              <Typography.Title tag='h2' view='xsmall' font='system' weight='bold'>
+                4. Вход в кабинет
               </Typography.Title>
               <div className='sc-grid sc-grid--3'>
                 <Input
@@ -267,7 +330,7 @@ export function RegisterPage({ successPath = '/', loginPath = '/login' }: { succ
 
             <section className='sc-register__section'>
               <Checkbox
-                label='Даю согласие на обработку персональных данных в соответствии с Федеральным законом № 152-ФЗ «О персональных данных»'
+                label='Даю согласие на обработку персональных данных для проверки заявки. Фото страниц паспорта хранятся в зашифрованном виде и удаляются после решения банка.'
                 disabled={busy === 'submit'}
                 checked={form.personalDataConsent}
                 error={problem('personalDataConsent')}
@@ -287,13 +350,13 @@ export function RegisterPage({ successPath = '/', loginPath = '/login' }: { succ
                 {error}
               </Plate>
             )}
-            <Button type='submit' view='accent' block loading={busy === 'submit'} disabled={busy === 'submit'}>
-              Зарегистрироваться в SigmaBank
+            <Button type='submit' view='accent' block loading={busy === 'submit'} disabled={busy === 'submit' || !passportPage2 || !passportPage3}>
+              Отправить заявку на проверку
             </Button>
           </>
         )}
         <Typography.Text view='primary-small' color='secondary' tag='p'>
-          Уже есть учётная запись? <Link to={loginPath}>Войти</Link>
+          Уже есть учётная запись? <Link to={login}>Войти</Link>
         </Typography.Text>
       </form>
     </div>

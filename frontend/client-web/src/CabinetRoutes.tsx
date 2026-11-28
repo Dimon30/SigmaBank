@@ -9,6 +9,8 @@ import { CompanyPage } from './pages/CompanyPage';
 import { CreditPage } from './pages/CreditPage';
 import { HomePage } from './pages/HomePage';
 import { RegisterPage } from './pages/RegisterPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { RegistrationPendingPage } from './pages/RegistrationPendingPage';
 
 const SalesWorkspace = lazy(() => import('./referrals/SalesWorkspace').then((module) => ({ default: module.SalesWorkspace })));
 
@@ -54,6 +56,7 @@ export default function CabinetRoutes() {
     <>
       <div className='sigma-public-theme'><ThemeButton /></div>
       <Routes>
+        <Route path='/registration/pending' element={<RegistrationPendingPage />} />
         <Route
           path='/login'
           element={
@@ -96,6 +99,7 @@ export default function CabinetRoutes() {
           <Route path='applications' element={<ApplicationsPage />} />
           <Route path='applications/:id' element={<ApplicationPage />} />
           <Route path='company' element={<CompanyPage />} />
+          <Route path='profile' element={<ProfilePage />} />
         </Route>
         <Route path='*' element={<Navigate to='/' replace />} />
       </Routes>

@@ -1,6 +1,8 @@
 package ru.smartcredit.api.document
 
 import ru.smartcredit.api.config.AppProperties
+import ru.smartcredit.api.crypto.EnvelopeEncryption
+import ru.smartcredit.api.crypto.SealedPayload
 import org.springframework.stereotype.Component
 import java.nio.file.Files
 import java.nio.file.Path
@@ -14,11 +16,11 @@ import javax.crypto.spec.SecretKeySpec
 
 /** Envelope encryption: a random AES-256 key per document, protected by a host-local master key. */
 @Component
-class DocumentVault(props: AppProperties) {
+class DocumentVault(props: AppProperties) : EnvelopeEncryption {
     private val random = SecureRandom()
     private val masterKey = loadMasterKey(Path.of(props.documents.masterKeyFile))
 
-    fun seal(file: ByteArray, metadata: ByteArray): SealedDocument {
+    override fun seal(file: ByteArray, metadata: ByteArray): SealedDocument {
         val dataKey = ByteArray(KEY_BYTES).also(random::nextBytes)
         return SealedDocument(
             file = encrypt(dataKey, file),
@@ -27,7 +29,7 @@ class DocumentVault(props: AppProperties) {
         )
     }
 
-    fun openFile(file: ByteArray, wrappedKey: ByteArray): ByteArray = decrypt(unwrap(wrappedKey), file)
+    override fun openFile(file: ByteArray, wrappedKey: ByteArray): ByteArray = decrypt(unwrap(wrappedKey), file)
 
     fun openMetadata(metadata: ByteArray, wrappedKey: ByteArray): ByteArray = decrypt(unwrap(wrappedKey), metadata)
 
@@ -89,4 +91,4 @@ class DocumentVault(props: AppProperties) {
     }
 }
 
-data class SealedDocument(val file: ByteArray, val wrappedKey: ByteArray, val metadata: ByteArray)
+data class SealedDocument(override val file: ByteArray, override val wrappedKey: ByteArray, val metadata: ByteArray) : SealedPayload

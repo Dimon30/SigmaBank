@@ -41,9 +41,3 @@ data class RegistrationCompany(
     /** Должности на выбор: у ИП — сам предприниматель или его сотрудник. */
     val positions: List<String>,
 )
-
-@Service
-class RegistrationService internal constructor(private val preparation: RegistrationPreparation,
-    private val writer: RegistrationWriter, private val auth: AuthService) {
-    fun register(r: RegistrationRequest): TokenResponse = auth.issue(writer.create(preparation.prepare(r)))
-}

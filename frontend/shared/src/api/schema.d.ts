@@ -575,8 +575,76 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Регистрация представителя компании: сведения о компании подтягиваются из ЕГРЮЛ/ЕГРИП, сразу выдаётся токен */
+        /** Отправить заявку на подключение кабинета с фото страниц паспорта */
         post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/registration-requests/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Получить статус заявки по одноразовому токену наблюдения */
+        post: operations["registrationApplicationStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank/registration-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Очередь общих заявок на регистрацию */
+        get: operations["pendingRegistrationRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank/registration-requests/{id}/passport/{page}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Посмотреть фото страницы паспорта по заявке */
+        get: operations["registrationPassportPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank/registration-requests/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Одобрить или отклонить заявку на регистрацию */
+        post: operations["decideRegistrationRequest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1001,6 +1069,23 @@ export interface paths {
         /** Текущий пользователь */
         get: operations["me"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Обновить контактные данные и ФИО текущего пользователя */
+        put: operations["updateProfile"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1949,6 +2034,53 @@ export interface components {
             personalDataConsent: boolean;
             authorityConfirmed: boolean;
         };
+        RegistrationApplicationUpload: {
+            request: components["schemas"]["RegistrationRequest"];
+            /** Format: binary */
+            passportPage2: string;
+            /** Format: binary */
+            passportPage3: string;
+        };
+        /** @enum {string} */
+        RegistrationApplicationStatus: "PENDING" | "APPROVED" | "REJECTED";
+        RegistrationSubmitted: {
+            /** Format: uuid */
+            id: string;
+            accessToken: string;
+            status: components["schemas"]["RegistrationApplicationStatus"];
+            /** Format: date-time */
+            submittedAt: string;
+        };
+        RegistrationStatusRequest: {
+            accessToken: string;
+        };
+        RegistrationStatusView: {
+            status: components["schemas"]["RegistrationApplicationStatus"];
+            statusTitle: string;
+            /** Format: date-time */
+            submittedAt: string;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            message: string | null;
+        };
+        RegistrationReviewItem: {
+            /** Format: uuid */
+            id: string;
+            inn: string;
+            companyName: string;
+            companyKind: string;
+            ogrn: string;
+            applicantName: string;
+            position: string;
+            phone: string;
+            email: string;
+            /** Format: date-time */
+            submittedAt: string;
+        };
+        RegistrationDecisionRequest: {
+            approved: boolean;
+            rejectionMessage: string | null;
+        };
         TokenResponse: {
             accessToken: string;
             /** Format: date-time */
@@ -1966,6 +2098,14 @@ export interface components {
             /** Format: uuid */
             companyId: string | null;
             companyName: string | null;
+            phone: string | null;
+            email: string | null;
+        };
+        ProfileUpdateRequest: {
+            fullName: string;
+            position: string;
+            phone: string;
+            email: string;
         };
         LoginRequest: {
             login: string;
@@ -3235,18 +3375,111 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RegistrationRequest"];
+                "multipart/form-data": components["schemas"]["RegistrationApplicationUpload"];
             };
         };
         responses: {
-            /** @description Created */
-            201: {
+            /** @description Accepted */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["TokenResponse"];
+                    "*/*": components["schemas"]["RegistrationSubmitted"];
                 };
+            };
+        };
+    };
+    registrationApplicationStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrationStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RegistrationStatusView"];
+                };
+            };
+        };
+    };
+    pendingRegistrationRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RegistrationReviewItem"][];
+                };
+            };
+        };
+    };
+    registrationPassportPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                page: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Изображение JPEG, доступно сотрудникам банка только пока заявка ожидает решения */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+        };
+    };
+    decideRegistrationRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrationDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Решение сохранено, фото и данные заявки удалены из хранилища ожидания */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3821,6 +4054,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["UserView"];
+                };
+            };
+        };
+    };
+    updateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TokenResponse"];
                 };
             };
         };

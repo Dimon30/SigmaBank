@@ -11,6 +11,7 @@ import ru.smartcredit.api.assessment.ScoringResultRepository
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.backoffice.EmployeeDecisionPolicy
 import ru.smartcredit.api.backoffice.EmployeeDecisionRequest
+import ru.smartcredit.api.backoffice.query.DossierReadAccess
 import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.product.ProductRepository
 import java.util.UUID
@@ -31,9 +32,9 @@ internal class BankDecisionGuard {
 }
 
 @Component
-internal class EmployeeDecisionContextQuery(private val access: BankApplicationAccess, private val guard: BankDecisionGuard) {
+internal class EmployeeDecisionContextQuery(private val access: DossierReadAccess, private val guard: BankDecisionGuard) {
     fun read(user: CurrentUser, id: UUID, request: EmployeeDecisionRequest): EmployeeDecisionContext {
-        val app = access.load(id)
+        val app = access.loadForReview(user, id)
         return EmployeeDecisionContext(app, user, request, guard.target(app, request))
     }
 }

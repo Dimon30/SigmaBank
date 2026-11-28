@@ -25,6 +25,7 @@ internal class BankAssignmentCommand(
     fun assign(user: CurrentUser, id: UUID, assigneeId: UUID = user.id) {
         val app = access.load(id)
         if (app.status != ApplicationStatus.MANUAL_REVIEW) throw ConflictException("NOT_IN_REVIEW", "Взять в работу можно только заявку на ручном рассмотрении")
+        if (user.role == Role.UNDERWRITER && app.assigneeId == user.id) return
         if (user.role == Role.HEAD && !documentPermissions.inHeadPortfolio(app.companyId, user.id)) {
             throw ru.smartcredit.api.common.NotFoundException("Заявка не найдена")
         }
@@ -35,8 +36,14 @@ internal class BankAssignmentCommand(
         if (user.role == Role.UNDERWRITER && app.assigneeId != null && app.assigneeId != user.id) {
             throw ru.smartcredit.api.common.NotFoundException("Заявка не найдена")
         }
+        if (user.role == Role.UNDERWRITER) {
+            if (!applications.claimManualReview(id, assigneeId)) {
+                throw ConflictException("ALREADY_ASSIGNED", "Заявку уже взял в работу другой сотрудник")
+            }
+        } else {
+            applications.assign(id, assigneeId)
+        }
         documentPermissions.revokeAllApplicationGrants(id)
-        applications.assign(id, assigneeId)
         val assigneeName = users.findById(assigneeId)?.fullName ?: user.name
         events.append(app, EventTypes.ASSIGNED, ActorType.EMPLOYEE, user.id, user.name, payload = mapOf("assignee" to assigneeName))
     }
