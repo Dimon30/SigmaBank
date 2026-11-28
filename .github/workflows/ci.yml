@@ -8,7 +8,7 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   backend:
@@ -234,7 +234,7 @@ jobs:
     environment: production
     concurrency:
       group: production-deploy
-      cancel-in-progress: false
+      cancel-in-progress: true
     permissions:
       contents: read
     steps:
