@@ -4,7 +4,9 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.test.web.servlet.post
 import org.springframework.transaction.support.TransactionTemplate
 import ru.smartcredit.api.ApiTest
 import ru.smartcredit.api.application.ActorType
@@ -56,6 +58,39 @@ class SalesReferralsTest : ApiTest() {
 
     private fun client(login: String = "demo-coffee") = users.findByLogin(login)!!.let { CurrentUser(it.id, it.role, it.companyId, it.fullName) }
     private fun invite(agent: CurrentUser) = referrals.create(agent, UUID.randomUUID())
+
+    @Test
+    fun `guest sees only inviter name and must sign in to claim the link`() {
+        val inviter = agent()
+        val link = invite(inviter)
+        val owner = client()
+        fun postToken(path: String, token: String = link.token) = mvc.post(path) {
+            contentType = MediaType.APPLICATION_JSON
+            content = mapper.writeValueAsString(ReferralTokenRequest(token))
+        }
+        val publicPath = "/api/v1/public/referrals/preview"
+        fun expectLanding() = postToken(publicPath).andExpect {
+            status { isOk() }
+            jsonPath("$.length()") { value(1) }
+            jsonPath("$.agentName") { value(inviter.name) }
+        }
+        expectLanding()
+        for (operation in listOf("preview", "accept")) {
+            postToken("/api/v1/client/referrals/$operation").andExpect { status { isUnauthorized() } }
+        }
+        assertThat(referrals.preview(owner, link.token).applicationId).isNull()
+
+        val draft = referrals.accept(owner, link.token)
+        expectLanding()
+        expire(link.id)
+        for (token in listOf(link.token, "A".repeat(43), "invalid")) {
+            postToken(publicPath, token).andExpect {
+                status { isNotFound() }
+                jsonPath("$.message") { value("Приглашение недоступно") }
+            }
+        }
+        assertThat(referrals.preview(owner, link.token).applicationId).isEqualTo(draft.applicationId)
+    }
 
     @Test
     fun `restarting demo seeding preserves both portfolios and the accepted client's draft`() {

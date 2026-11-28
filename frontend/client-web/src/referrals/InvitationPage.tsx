@@ -1,7 +1,9 @@
 import { Button } from '@alfalab/core-components-button';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError, Card, ErrorPlate, formatDateTime, Loading, LoginScreen, Page, unwrap, useAuth } from '@smartcredit/shared';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { RegisterPage } from '../pages/RegisterPage';
+import { GuestInvitation } from './GuestInvitation';
 import { useInvitation } from './api';
 
 function ClientInvitation({ token }: { token: string }) {
@@ -54,13 +56,20 @@ function ClientInvitation({ token }: { token: string }) {
 
 export function InvitationPage() {
   const { token = '' } = useParams();
-  const { user, logout } = useAuth();
-  if (!user) return <LoginScreen product='Кредит для бизнеса' title='Вход по приглашению'
-    subtitle='Войдите в действующий кабинет компании, чтобы посмотреть приглашение и решить, начинать ли заявку.'
-    roles={['CLIENT']} demoTitle='Вход в демо-кабинет клиента' />;
-  if (user.role !== 'CLIENT') return <Page title='Вход по приглашению'><Card>
-    <p>Для открытия приглашения войдите в кабинет компании как клиент банка.</p>
-    <div className='sc-row'><Button view='accent' onClick={logout}>Войти как клиент</Button><Link to='/sales'>Вернуться в кабинет агента</Link></div>
-  </Card></Page>;
+  const { user } = useAuth();
+  const [query] = useSearchParams();
+  const path = '/referral/' + encodeURIComponent(token);
+  const loginPath = path + '?step=login';
+  const registerPath = path + '?step=register';
+  if (!user) {
+    if (query.get('step') === 'login') return <LoginScreen product='Кредит для бизнеса' title='Вход по приглашению'
+      subtitle='Войдите в кабинет компании, чтобы продолжить по приглашению.'
+      roles={['CLIENT']} demoTitle='Вход в демо-кабинет клиента'
+      register={<p>Нет учётной записи? <Link to={registerPath}>Зарегистрироваться</Link></p>} />;
+    if (query.get('step') === 'register') return <RegisterPage successPath={path} loginPath={loginPath} />;
+    return <GuestInvitation token={token} />;
+  }
+  if (user.role !== 'CLIENT') return <GuestInvitation token={token} />;
+  if (query.has('step')) return <Navigate to={path} replace />;
   return <ClientInvitation key={token} token={token} />;
 }

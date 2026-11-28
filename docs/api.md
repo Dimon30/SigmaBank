@@ -23,7 +23,8 @@
 |---|---|
 | Агент смотрит этапы и начисления по своим приглашениям | `GET /sales/referrals` |
 | Агент создаёт приглашение на одну заявку | `POST /sales/referrals` с UUID в `Idempotency-Key` |
-| Клиент проверяет имя пригласившего до создания заявки | `POST /client/referrals/preview` с полем `token` |
+| Гость видит имя агента до входа или регистрации | `POST /public/referrals/preview` с полем `token` |
+| Клиент проверяет приглашение после входа | `POST /client/referrals/preview` с полем `token` |
 | Клиент принимает приглашение и открывает собственный черновик | `POST /client/referrals/accept` с полем `token` |
 | Владелец черновика получает предложение ИИ-помощника | `POST /client/applications/{id}/assistant/proposal` |
 

@@ -35,7 +35,7 @@ const EMPTY: RegistrationRequest = {
 };
 
 /** Подключение компании к кабинету: компания по ИНН из ЕГРЮЛ/ЕГРИП, представитель, вход, согласия. */
-export function RegisterPage() {
+export function RegisterPage({ successPath = '/', loginPath = '/login' }: { successPath?: string; loginPath?: string }) {
   const { api, user, startSession } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState<RegistrationRequest>(EMPTY);
@@ -45,7 +45,7 @@ export function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'lookup' | 'submit' | null>(null);
 
-  if (user) return <Navigate to='/' replace />;
+  if (user) return <Navigate to={successPath} replace />;
 
   const problem = (field: string) => problems.find((p) => p.field === field)?.message;
   const set = (patch: Partial<RegistrationRequest>) => {
@@ -91,7 +91,7 @@ export function RegisterPage() {
     try {
       const response: TokenResponse = await unwrap(api.POST('/api/v1/auth/register', { body: form }));
       startSession(response);
-      navigate('/', { replace: true });
+      navigate(successPath, { replace: true });
     } catch (err) {
       if (err instanceof ApiError && Array.isArray(err.details)) {
         setProblems(err.details as FieldProblem[]);
@@ -152,7 +152,7 @@ export function RegisterPage() {
               Найти
             </Button>
           </div>
-          <RegistrationCompanyPreview company={company} />
+          <RegistrationCompanyPreview company={company} loginPath={loginPath} />
         </section>
 
         {canSubmit && (
@@ -267,14 +267,14 @@ export function RegisterPage() {
           </>
         )}
         <Typography.Text view='primary-small' color='secondary' tag='p'>
-          Уже подключены? <Link to='/login'>Войти</Link>
+          Уже подключены? <Link to={loginPath}>Войти</Link>
         </Typography.Text>
       </form>
     </div>
   );
 }
 
-function RegistrationCompanyPreview({ company }: { company: RegistrationCompany | null }) {
+function RegistrationCompanyPreview({ company, loginPath }: { company: RegistrationCompany | null; loginPath: string }) {
   if (!company) return null;
   return (
     <div className='sc-register__company'>
@@ -292,7 +292,7 @@ function RegistrationCompanyPreview({ company }: { company: RegistrationCompany 
       </div>
       {company.alreadyRegistered && (
         <Plate view='attention' title='Компания уже подключена к кабинету'>
-          Войдите под учётной записью, созданной при подключении. <Link to='/login'>Перейти ко входу</Link>
+          Войдите под учётной записью, созданной при подключении. <Link to={loginPath}>Перейти ко входу</Link>
         </Plate>
       )}
       {!company.active && (

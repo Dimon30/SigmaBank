@@ -41,6 +41,17 @@ class Referrals internal constructor(
     }
 
     @Transactional(readOnly = true)
+    fun publicPreview(token: String): PublicReferralPreview {
+        if (!ReferralTokens.valid(token)) throw unavailable()
+        val name = jdbc.sql("""select u.full_name from sales_referrals f
+            join users u on u.id = f.agent_id
+            where f.token_hash = :hash and f.expires_at > clock_timestamp() and u.role = 'SALES_AGENT'""")
+            .param("hash", ReferralTokens.hash(token))
+            .query(String::class.java).optional().orElseThrow { unavailable() }
+        return PublicReferralPreview(name)
+    }
+
+    @Transactional(readOnly = true)
     fun preview(client: CurrentUser, token: String): ReferralPreview {
         access.client(client)
         val row = invitation(client, token, lock = false)
