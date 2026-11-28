@@ -58,7 +58,7 @@ function rewriteLink(target, source) {
   if (!fs.existsSync(abs)) throw new Error(`Ссылка на несуществующий файл: ${target} в ${source}`);
   const isDir = fs.statSync(abs).isDirectory();
   if (clean === 'docs/adr') return `/adr${anchor}`;
-  const dest = !isDir && destOf(clean);
+  const dest = isDir ? null : destOf(clean);
   if (dest?.endsWith('.md')) {
     const rel = path.posix.relative(path.posix.dirname(destOf(source)), dest);
     return `${rel.startsWith('.') ? rel : `./${rel}`}${anchor}`;

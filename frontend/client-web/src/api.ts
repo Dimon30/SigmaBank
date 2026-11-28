@@ -18,7 +18,7 @@ import {
 } from '@smartcredit/shared';
 
 /** Статусы, в которых заявка «едет» по конвейеру без участия клиента — обновляем экран сами. */
-const IN_PROGRESS = new Set(['SUBMITTED', 'CHECKING', 'ENRICHMENT', 'SCORING', 'MANUAL_REVIEW', 'SIGNED']);
+const IN_PROGRESS = new Set(['SUBMITTED', 'CHECKING', 'ENRICHMENT', 'SCORING', 'MANUAL_REVIEW', 'OFFER_ACCEPTED', 'SIGNED']);
 
 export function useCompany() {
   const { api } = useAuth();
@@ -75,7 +75,7 @@ export function useApplication(id: string) {
     queryFn: () =>
       unwrap(api.GET('/api/v1/client/applications/{id}', { params: { path: { id } } })) as Promise<ApplicationView>,
     // Основной канал обновлений — SSE; опрос раз в 10 с — страховка на случай обрыва потока
-    refetchInterval: (query) => (query.state.data && (IN_PROGRESS.has(query.state.data.status) || query.state.data.offer?.presentation.canAccept) ? 10_000 : false),
+    refetchInterval: (query) => (query.state.data && (IN_PROGRESS.has(query.state.data.status) || query.state.data.documents.some(d => ['UPLOADED','PROCESSING'].includes(d.status)) || query.state.data.offer?.presentation.canAccept) ? 10_000 : false),
   });
 }
 
@@ -281,5 +281,14 @@ export function useExplanation(id: string) {
   return useMutation({
     mutationFn: () =>
       unwrap(api.GET('/api/v1/client/applications/{id}/explanation', { params: { path: { id } } })) as Promise<Explanation>,
+  });
+}
+
+export function useSigningStatus(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['signing-status', id],
+    queryFn: () => import('@smartcredit/shared').then(({ apiFetch }) => apiFetch<{ state: string }>(`/client/applications/${id}/signing`)),
+    enabled,
+    refetchInterval: enabled ? 3000 : false,
   });
 }

@@ -26,7 +26,7 @@ def violations(report):
     for source, target in sorted({(edge['from'], edge['to']) for edge in details['edges']}):
         reason = None
         if source == CORE and target.startswith(API) and target not in {
-            API + 'auth', API + 'common', API + 'observability', API + 'product',
+            API + 'auth', API + 'common', API + 'observability', API + 'product', API + 'runtime',
         }:
             reason = 'ядро заявки зависит от сценариев или реализации другого модуля'
         elif target.endswith('.web'):

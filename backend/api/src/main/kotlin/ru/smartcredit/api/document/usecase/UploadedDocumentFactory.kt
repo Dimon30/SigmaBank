@@ -9,13 +9,15 @@ import java.util.UUID
 
 import ru.smartcredit.api.document.*
 @Service
-internal class UploadedDocumentFactory(private val recognition: ReportRecognitionService) {
+internal class UploadedDocumentFactory(private val recognition: ReportRecognitionService, private val runtime: ru.smartcredit.api.runtime.RuntimeRole) {
     fun create(u: DocumentUpload): StoredDocument {
         val type = u.type
         val bytes = u.bytes
         val id = UUID.randomUUID()
         val fileName = safeName(u.name, type)
-        return recognition.recognize(bytes, type).let { r ->
+        val outcome = if (runtime.asynchronous) ru.smartcredit.api.document.RecognitionOutcome(DocumentStatus.UPLOADED, null, null, 0, null)
+            else recognition.recognize(bytes, type)
+        return outcome.let { r ->
             StoredDocument(
                 id = id, applicationId = u.applicationId, companyId = u.companyId, uploadedBy = u.userId, fileName = fileName,
                 contentType = type.contentType, sizeBytes = bytes.size.toLong(), sha256 = u.sha,

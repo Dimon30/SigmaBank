@@ -42,3 +42,8 @@ COPY --from=build-client-web /repo/client-web/dist /usr/share/nginx/html
 
 FROM web-base AS bank-web
 COPY --from=build-bank-web /repo/bank-web/dist /usr/share/nginx/html
+
+FROM web-base AS edge
+COPY nginx/scalable.conf /etc/nginx/nginx.conf
+HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=10 \
+  CMD wget -q -O /dev/null http://127.0.0.1:8080/actuator/health || exit 1

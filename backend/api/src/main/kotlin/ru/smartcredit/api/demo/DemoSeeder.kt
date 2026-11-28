@@ -19,8 +19,10 @@ import java.util.UUID
  * кредитного процесса — и сотрудники банка. Сведения о компаниях подтягиваются из реестра (симулятора).
  */
 @Component
+@org.springframework.core.annotation.Order(0)
 class DemoSeeder(
     private val props: AppProperties,
+    private val runtime: ru.smartcredit.api.runtime.RuntimeRole,
     private val users: UserRepository,
     private val companies: CompanyRepository,
     private val companyService: CompanyService,
@@ -49,7 +51,7 @@ class DemoSeeder(
     )
 
     override fun run(args: ApplicationArguments) {
-        if (!props.demoMode) return
+        if (!props.demoMode || runtime.role !in setOf("all","migration")) return
         val hash = passwords.encode(DEMO_PASSWORD)
         personas.forEachIndexed { i, p ->
             val companyId = companies.insertIfAbsent(UUID.randomUUID(), p.inn, p.kind, p.brand)

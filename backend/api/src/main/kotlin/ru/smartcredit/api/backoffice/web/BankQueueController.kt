@@ -23,5 +23,7 @@ class BankQueueController(private val queries: ru.smartcredit.api.backoffice.que
         @RequestParam(required = false) group: QueueGroup?,
         @RequestParam(required = false, defaultValue = "false") mine: Boolean,
         @RequestParam(required = false) q: String?,
-    ) = queries.queue(group, mine, q, CurrentUser.from(jwt))
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "100") size: Int,
+    ) = queries.queue(group, mine, q, CurrentUser.from(jwt),page,size)
 }

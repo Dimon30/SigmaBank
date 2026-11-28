@@ -19,8 +19,9 @@ import java.util.UUID
 @RestController
 @RequestMapping("/api/v1/client/applications")
 @Tag(name = "client-applications", description = "Заявки клиента: черновик, автосохранение, отправка, статус")
-class ClientContractSigningController(private val contracts: ru.smartcredit.api.contract.signing.ContractSigningService, private val queries: ApplicationQueryService) {
+class ClientContractSigningController(private val contracts: ru.smartcredit.api.contract.signing.ContractSigningService, private val queries: ApplicationQueryService, private val runtime: ru.smartcredit.api.runtime.RuntimeRole) {
 
+    @io.swagger.v3.oas.annotations.responses.ApiResponses(value = [io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200"), io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "202")])
     @PostMapping("/{id}/sign")
     @Operation(operationId = "sign", summary = "Подписать договор простой электронной подписью: ключ — пароль от кабинета (63-ФЗ, ст. 9)")
     fun sign(
@@ -28,9 +29,9 @@ class ClientContractSigningController(private val contracts: ru.smartcredit.api.
         @PathVariable id: UUID,
         @RequestHeader("Idempotency-Key") idempotencyKey: String,
         @RequestBody request: SignRequest,
-    ): ApplicationView {
+    ): org.springframework.http.ResponseEntity<ApplicationView> {
         val user = CurrentUser.from(jwt)
         contracts.sign(user, id, request.password, idempotencyKey)
-        return queries.view(user, id)
+        return org.springframework.http.ResponseEntity.status(if (runtime.asynchronous) 202 else 200).body(queries.view(user, id))
     }
 }

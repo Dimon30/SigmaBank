@@ -27,6 +27,8 @@ internal class DocumentViewProjector(private val evidencePolicy: DocumentEvidenc
     }
     companion object {
         private val STATUS_TITLES = mapOf(
+            DocumentStatus.UPLOADED to "Ожидает обработки",
+            DocumentStatus.PROCESSING to "Распознаётся",
             DocumentStatus.RECOGNIZED to "Распознан",
             DocumentStatus.UNRECOGNIZED to "Не распознан",
             DocumentStatus.FAILED to "Не удалось прочитать",

@@ -38,6 +38,10 @@ class ApiViewContractTest : ApiTest() {
 
     @Test
     fun `OpenAPI описывает сгруппированные ответы`() {
+        System.getenv("EXPORT_OPENAPI")?.let { destination ->
+            val yaml = mvc.get("/v3/api-docs.yaml").andExpect { status { isOk() } }.andReturn().response.contentAsByteArray
+            java.nio.file.Files.write(java.nio.file.Path.of(destination), yaml)
+        }
         val bytes = mvc.get("/v3/api-docs").andExpect { status { isOk() } }.andReturn().response.contentAsByteArray
         val schemas = mapper.readTree(bytes).get("components").get("schemas")
         assertThat(schemas.get("ApplicationView").get("properties").has("details")).isTrue()

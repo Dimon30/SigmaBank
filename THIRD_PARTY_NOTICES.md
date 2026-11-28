@@ -119,7 +119,7 @@
 
 <!-- backend-licenses:start -->
 
-Сформировано скриптом `scripts/backend_licenses.py` из lock-файлов Gradle (runtimeClasspath модулей api, integration-mocks, fns-common) и POM-файлов: 118 библиотек. Сводка: Apache-2.0 — 107, MIT — 4, EPL-2.0 / LGPL-2.1 — 2, BSD-3-Clause — 2, EPL-2.0 / GPL-2.0-with-classpath-exception — 1, BSD-2-Clause / CC0-1.0 — 1, BSD-2-Clause — 1.
+Сформировано скриптом `scripts/backend_licenses.py` из lock-файлов Gradle (runtimeClasspath модулей api, integration-mocks, fns-common) и POM-файлов: 168 библиотек. Сводка: Apache-2.0 — 156, MIT — 5, EPL-2.0 / LGPL-2.1 — 2, BSD-3-Clause — 2, EPL-2.0 / GPL-2.0-with-classpath-exception — 1, BSD-2-Clause / CC0-1.0 — 1, BSD-2-Clause — 1.
 
 | Группа | Артефакт | Версия | Лицензия |
 |---|---|---|---|
@@ -142,6 +142,20 @@
 | io.micrometer | micrometer-jakarta9 | 1.17.1 | Apache-2.0 |
 | io.micrometer | micrometer-observation | 1.17.1 | Apache-2.0 |
 | io.micrometer | micrometer-registry-prometheus | 1.17.1 | Apache-2.0 |
+| io.netty | netty-buffer | 4.2.17.Final | Apache-2.0 |
+| io.netty | netty-codec | 4.2.17.Final | Apache-2.0 |
+| io.netty | netty-codec-base | 4.2.17.Final | Apache-2.0 |
+| io.netty | netty-codec-compression | 4.2.17.Final | Apache-2.0 |
+| io.netty | netty-codec-http | 4.2.17.Final | Apache-2.0 |
+| io.netty | netty-codec-http2 | 4.2.17.Final | Apache-2.0 |
+| io.netty | netty-codec-marshalling | 4.2.17.Final | Apache-2.0 |
+| io.netty | netty-codec-protobuf | 4.2.17.Final | Apache-2.0 |
+| io.netty | netty-common | 4.2.17.Final | Apache-2.0 |
+| io.netty | netty-handler | 4.2.17.Final | Apache-2.0 |
+| io.netty | netty-resolver | 4.2.17.Final | Apache-2.0 |
+| io.netty | netty-transport | 4.2.17.Final | Apache-2.0 |
+| io.netty | netty-transport-classes-epoll | 4.2.17.Final | Apache-2.0 |
+| io.netty | netty-transport-native-unix-common | 4.2.17.Final | Apache-2.0 |
 | io.prometheus | prometheus-metrics-config | 1.7.0 | Apache-2.0 |
 | io.prometheus | prometheus-metrics-core | 1.7.0 | Apache-2.0 |
 | io.prometheus | prometheus-metrics-exposition-formats | 1.7.0 | Apache-2.0 |
@@ -156,6 +170,9 @@
 | jakarta.validation | jakarta.validation-api | 3.1.1 | Apache-2.0 |
 | jakarta.xml.bind | jakarta.xml.bind-api | 4.0.5 | BSD-3-Clause |
 | org.apache.commons | commons-lang3 | 3.20.0 | Apache-2.0 |
+| org.apache.httpcomponents.client5 | httpclient5 | 5.6.4 | Apache-2.0 |
+| org.apache.httpcomponents.core5 | httpcore5 | 5.4.3 | Apache-2.0 |
+| org.apache.httpcomponents.core5 | httpcore5-h2 | 5.4.3 | Apache-2.0 |
 | org.apache.logging.log4j | log4j-api | 2.25.5 | Apache-2.0 |
 | org.apache.logging.log4j | log4j-to-slf4j | 2.25.5 | Apache-2.0 |
 | org.apache.pdfbox | fontbox | 3.0.8 | Apache-2.0 |
@@ -175,6 +192,7 @@
 | org.jetbrains.kotlin | kotlin-stdlib | 2.3.21 | Apache-2.0 |
 | org.jspecify | jspecify | 1.0.1 | Apache-2.0 |
 | org.postgresql | postgresql | 42.7.13 | BSD-2-Clause |
+| org.reactivestreams | reactive-streams | 1.0.4 | MIT |
 | org.slf4j | jul-to-slf4j | 2.0.18 | MIT |
 | org.slf4j | slf4j-api | 2.0.18 | MIT |
 | org.springdoc | springdoc-openapi-starter-common | 3.1.1 | Apache-2.0 |
@@ -237,9 +255,43 @@
 | org.webjars | swagger-ui | 5.32.14 | Apache-2.0 |
 | org.webjars | webjars-locator-lite | 1.1.4 | MIT |
 | org.yaml | snakeyaml | 2.6 | Apache-2.0 |
+| software.amazon.awssdk | annotations | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | apache5-client | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | arns | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | auth | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | aws-core | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | aws-query-protocol | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | aws-xml-protocol | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | checksums | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | checksums-spi | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | crt-core | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | endpoints-spi | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | eventstream | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | http-auth | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | http-auth-aws | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | http-auth-aws-eventstream | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | http-auth-spi | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | http-client-spi | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | identity-spi | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | json-utils | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | metrics-spi | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | netty-nio-client | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | profiles | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | protocol-core | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | regions | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | retries | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | retries-spi | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | s3 | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | sdk-core | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | third-party-jackson-core | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | url-connection-client | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | utils | 2.57.5 | Apache-2.0 |
+| software.amazon.awssdk | utils-lite | 2.57.5 | Apache-2.0 |
 | tools.jackson | jackson-bom | 3.1.5 | Apache-2.0 |
 | tools.jackson.core | jackson-core | 3.1.5 | Apache-2.0 |
 | tools.jackson.core | jackson-databind | 3.1.5 | Apache-2.0 |
 | tools.jackson.module | jackson-module-kotlin | 3.1.5 | Apache-2.0 |
 
 <!-- backend-licenses:end -->
+
+Локальное S3-хранилище: SeaweedFS 4.55, Apache-2.0 ([исходники и лицензия](https://github.com/seaweedfs/seaweedfs/tree/4.55)). Сборка из официального бинарного релиза и контрольные суммы: `deploy/object-store/Dockerfile`.

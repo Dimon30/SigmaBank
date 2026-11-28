@@ -1,6 +1,6 @@
 import { Button } from '@alfalab/core-components-button';
 import { Plate } from '@alfalab/core-components-plate';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { trackProductEvent } from '../analytics';
 import {
@@ -116,6 +116,17 @@ function DraftWizard({ app }: { app: ApplicationView }) {
   const autofill = (doc: DocumentView) => {
     if (doc.usedAsEvidence && draft.form.finance?.annualRevenue == null) applyDocument(doc);
   };
+
+  const seenDocuments = useRef(new Set(app.documents.filter(d => d.status === 'RECOGNIZED').map(d => d.id)));
+  useEffect(() => {
+    const fresh = app.documents.filter(d => d.status === 'RECOGNIZED' && !seenDocuments.current.has(d.id));
+    fresh.forEach(d => seenDocuments.current.add(d.id));
+    const doc = fresh.find(d => d.usedAsEvidence);
+    if (doc && draft.form.finance?.annualRevenue == null) {
+      const revenue = doc.annualizedRevenue ?? doc.revenue;
+      if (revenue != null) setForm({ finance: { annualRevenue: revenue, ...(doc.netProfit != null ? { netProfit: doc.netProfit } : {}) } });
+    }
+  }, [app.documents, draft.form.finance?.annualRevenue, setForm]);
 
   const send = async () => {
     if (!await flush()) return;

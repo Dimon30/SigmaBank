@@ -214,7 +214,7 @@ class ConveyorFlowTest(@Autowired private val mapper: JsonMapper) {
         assertThat(scan.get("method").asString()).isEqualTo("распознавание изображения (OCR)")
         assertThat(scan.get("status").asString()).isEqualTo("RECOGNIZED")
         assertThat(scan.get("revenue").decimalValue()).isEqualByComparingTo("9600000")
-        assertThat(scan.get("usedAsEvidence").asBoolean()).isTrue()
+        assertThat(scan.get("usedAsEvidence").asBoolean()).describedAs("OCR result: %s", scan).isTrue()
     }
 
     private fun ocrInstalled(): Boolean = runCatching {

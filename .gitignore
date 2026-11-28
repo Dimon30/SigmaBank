@@ -33,3 +33,11 @@ docs-site/.repo-static/
 .metrics/
 e2e/node_modules/
 __pycache__/
+
+# Прочее
+**/meetings
+**/routerai-models.json
+
+# Локальные кеши и случайный lock-файл без корневого package.json
+.pnpm-store/
+/package-lock.json

@@ -81,3 +81,11 @@ metrics-import: ## Импорт CI-артефакта или каталога: m
 
 metrics-sync: ## Забрать измерения последних 30 запусков CI через авторизованный GitHub CLI
 	python3 scripts/metrics/manage.py sync
+
+SCALABLE_COMPOSE := docker compose -f docker-compose.yml -f compose.scalable.yml
+.PHONY: up-scalable down-scalable
+up-scalable: ## Раздельные API, воркеры, SSE и S3
+	$(SCALABLE_COMPOSE) up -d --build
+
+down-scalable: ## Остановить раздельное развёртывание с сохранением данных
+	$(SCALABLE_COMPOSE) down

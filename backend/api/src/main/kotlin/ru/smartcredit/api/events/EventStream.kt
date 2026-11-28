@@ -42,30 +42,50 @@ data class StreamEvent(
 class EventStream(private val events: EventRepository, private val json: Jsonb) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    private class Subscriber(val emitter: SseEmitter, val companyId: UUID?, val employee: Boolean)
+    private class Subscriber(val emitter: SseEmitter, val companyId: UUID?, val employee: Boolean, var cursor: Long, val expiresAt: java.time.Instant)
 
     private val subscribers = ConcurrentHashMap<UUID, Subscriber>()
 
-    fun subscribe(user: CurrentUser, lastEventId: Long?): SseEmitter {
+    fun subscribe(user: CurrentUser, lastEventId: Long?, expiresAt: java.time.Instant = java.time.Instant.now().plusSeconds(1800)): SseEmitter {
         val companyId = if (user.isEmployee) null else user.requireCompany()
         val emitter = SseEmitter(Duration.ofMinutes(30).toMillis())
         val id = UUID.randomUUID()
-        val subscriber = Subscriber(emitter, companyId, user.isEmployee)
+        val subscriber = Subscriber(emitter, companyId, user.isEmployee, lastEventId ?: events.latestId(), expiresAt)
         subscribers[id] = subscriber
         emitter.onCompletion { subscribers.remove(id) }
         emitter.onTimeout { subscribers.remove(id) }
         emitter.onError { subscribers.remove(id) }
-        // Пропущенное за время обрыва — из журнала (Last-Event-ID)
-        if (lastEventId != null) {
-            events.listSince(lastEventId, companyId, 500).forEach { send(id, subscriber, it) }
-        }
+        catchUp(id, subscriber)
         runCatching { emitter.send(SseEmitter.event().name("ready").data("{}", MediaType.APPLICATION_JSON)) }
         return emitter
     }
 
-    fun dispatch(eventId: Long) {
-        val event = events.findById(eventId) ?: return
-        subscribers.forEach { (id, s) -> if (s.employee || s.companyId == event.companyId) send(id, s, event) }
+    private val dirty=java.util.concurrent.atomic.AtomicBoolean(false)
+    fun dispatch(@Suppress("UNUSED_PARAMETER") eventId: Long) { dirty.set(true) }
+
+    @Scheduled(fixedDelay = 500)
+    fun flushSignals() { if (dirty.getAndSet(false)) reconcile() }
+
+    @Scheduled(fixedDelay = 2_000)
+    fun reconcile() {
+        subscribers.entries.groupBy { it.value.companyId }.forEach { (company, group) ->
+            val batch=events.listSince(group.minOf { it.value.cursor },company,500)
+            group.forEach { entry ->
+                val id=entry.key; val s=entry.value
+                synchronized(s) {
+                    if (java.time.Instant.now().isAfter(s.expiresAt)) { s.emitter.complete(); subscribers.remove(id) }
+                    else batch.filter { it.id>s.cursor }.forEach { event -> if (send(id,s,event)) s.cursor=event.id }
+                }
+            }
+        }
+    }
+
+    private fun catchUp(id: UUID, s: Subscriber) = synchronized(s) {
+        if (java.time.Instant.now().isAfter(s.expiresAt)) { s.emitter.complete(); subscribers.remove(id); return@synchronized }
+        // Bounded batch per subscriber; the next notification/poll continues the replay.
+        events.listSince(s.cursor,s.companyId,500).forEach { event ->
+            if (send(id,s,event)) s.cursor=event.id
+        }
     }
 
     @Scheduled(fixedDelay = 15_000)
@@ -81,20 +101,22 @@ class EventStream(private val events: EventRepository, private val json: Jsonb) 
 
     val subscriberCount: Int get() = subscribers.size
 
-    private fun send(id: UUID, s: Subscriber, e: ApplicationEvent) {
+    private fun send(id: UUID, s: Subscriber, e: ApplicationEvent): Boolean {
         try {
             val payload = StreamEvent(e.id, e.applicationId, e.type, e.toStatus?.name, e.createdAt.toString())
             s.emitter.send(SseEmitter.event().id(e.id.toString()).name("application-event").data(json.write(payload), MediaType.APPLICATION_JSON))
+            return true
         } catch (ex: Exception) {
             log.debug("Подписчик {} отключился: {}", id, ex.message)
             subscribers.remove(id)
+            return false
         }
     }
 }
 
 /** Слушает канал application_events на выделенном соединении и передаёт id событий в рассылку. */
 @Component
-class PgEventListener(private val dataSource: DataSource, private val stream: EventStream) : SmartLifecycle {
+class PgEventListener(private val dataSource: DataSource, private val stream: EventStream, private val runtime: ru.smartcredit.api.runtime.RuntimeRole) : SmartLifecycle {
     private val log = LoggerFactory.getLogger(javaClass)
 
     @Volatile
@@ -102,6 +124,7 @@ class PgEventListener(private val dataSource: DataSource, private val stream: Ev
     private var thread: Thread? = null
 
     override fun start() {
+        if (!runtime.runs("events")) return
         running = true
         thread = Thread.ofVirtual().name("pg-event-listener").start(::loop)
     }
@@ -143,5 +166,5 @@ class EventsController(private val stream: EventStream) {
     fun stream(
         @AuthenticationPrincipal jwt: Jwt,
         @RequestHeader(name = "Last-Event-ID", required = false) lastEventId: String?,
-    ): SseEmitter = stream.subscribe(CurrentUser.from(jwt), lastEventId?.toLongOrNull())
+    ): SseEmitter = stream.subscribe(CurrentUser.from(jwt), lastEventId?.toLongOrNull(), jwt.expiresAt ?: java.time.Instant.now())
 }

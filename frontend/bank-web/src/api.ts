@@ -11,17 +11,17 @@ import {
   type QueueResponse,
 } from '@smartcredit/shared';
 
-export function useQueue(group: QueueGroup | null, mine: boolean, q: string) {
+export function useQueue(group: QueueGroup | null, mine: boolean, q: string, page = 0) {
   const { api } = useAuth();
   return useQuery({
-    queryKey: ['bank', 'queue', group, mine, q],
+    queryKey: ['bank', 'queue', group, mine, q, page],
     placeholderData: keepPreviousData,
     // Остаток SLA вычисляет сервер; перечитываем его снимок раз в минуту.
     refetchInterval: 60_000,
     queryFn: () =>
       unwrap(
         api.GET('/api/v1/bank/applications', {
-          params: { query: { group: group ?? undefined, mine, q: q || undefined } },
+          params: { query: { group: group ?? undefined, mine, q: q || undefined, page, size: 100 } },
         }),
       ) as Promise<QueueResponse>,
   });

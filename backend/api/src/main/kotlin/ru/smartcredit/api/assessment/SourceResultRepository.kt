@@ -9,8 +9,9 @@ import java.util.UUID
 
 /** Сохранённые ответы внешних источников и их доступность. Запись использует транзакцию вызывающего сценария. */
 @Repository
-class SourceResultRepository(private val jdbc: JdbcClient, private val json: Jsonb) {
-    fun saveSource(applicationId: UUID, source: SourceCode, status: String, payload: Any?, latencyMs: Long, error: String?) {
+class SourceResultRepository(private val jdbc: JdbcClient, private val json: Jsonb, private val lease: ru.smartcredit.api.runtime.ConveyorLease, private val tx: org.springframework.transaction.support.TransactionTemplate) {
+    fun saveSource(applicationId: UUID, source: SourceCode, status: String, payload: Any?, latencyMs: Long, error: String?) = tx.executeWithoutResult {
+        lease.fence()
         jdbc.sql(
             """
             insert into integration_results (application_id, source, status, payload, latency_ms, error)

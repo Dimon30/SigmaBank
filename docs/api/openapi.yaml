@@ -1,37 +1,37 @@
 openapi: 3.1.0
 info:
   title: Умный кредитный кабинет — API
-  description: 'Сервер кредитного конвейера для малого и микробизнеса: кабинет клиента,
-    обработка заявки банком, скоринг и кредитное решение. Авторизация: POST /api/v1/auth/login
-    → Bearer-токен.'
+  description: "Сервер кредитного конвейера для малого и микробизнеса: кабинет кли\
+    ента, обработка заявки банком, скоринг и кредитное решение. Авторизация: POST\
+    \ /api/v1/auth/login → Bearer-токен."
   version: 0.1.0
 servers:
-- url: http://127.0.0.1:8080
+- url: http://localhost
   description: Generated server url
 security:
 - bearer: []
 tags:
 - name: bank-applications
-  description: 'Рабочее место: очередь заявок, досье клиента, решения специалиста'
+  description: "Рабочее место: очередь заявок, досье клиента, решения специалиста"
 - name: assistant
-  description: ИИ-помощник с шаблонными ответами, если модель недоступна
+  description: "ИИ-помощник с шаблонными ответами, если модель недоступна"
 - name: events
-  description: 'Поток событий (SSE): изменения заявок в реальном времени'
+  description: "Поток событий (SSE): изменения заявок в реальном времени"
 - name: client-documents
-  description: 'Документы клиента: загрузка, распознавание, сверка'
+  description: "Документы клиента: загрузка, распознавание, сверка"
 - name: products
-  description: 'Кредитные продукты: каталог, подбор под задачу, калькулятор'
+  description: "Кредитные продукты: каталог, подбор под задачу, калькулятор"
 - name: system
   description: Служебная информация о сервисе
 - name: client-company
-  description: 'Компания клиента: сведения из ЕГРЮЛ/ЕГРИП'
+  description: "Компания клиента: сведения из ЕГРЮЛ/ЕГРИП"
 - name: client-feed
-  description: 'Персональная лента: следующие шаги, предложения, новости и советы
-    под клиента'
+  description: "Персональная лента: следующие шаги, предложения, новости и советы\
+    \ под клиента"
 - name: bank
   description: Рабочее место сотрудника банка
 - name: client-applications
-  description: 'Заявки клиента: черновик, автосохранение, отправка, статус'
+  description: "Заявки клиента: черновик, автосохранение, отправка, статус"
 - name: auth
   description: Вход и профиль пользователя
 paths:
@@ -44,10 +44,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/VitalRequest'
+              $ref: "#/components/schemas/VitalRequest"
         required: true
       responses:
-        '204':
+        "204":
           description: No Content
   /api/v1/products/{code}/calculation:
     post:
@@ -65,15 +65,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CalculationRequest'
+              $ref: "#/components/schemas/CalculationRequest"
         required: true
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/CalculationResult'
+                $ref: "#/components/schemas/CalculationResult"
   /api/v1/products/recommendations:
     post:
       tags:
@@ -85,15 +85,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RecommendationRequest'
+              $ref: "#/components/schemas/RecommendationRequest"
         required: true
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/RecommendationResponse'
+                $ref: "#/components/schemas/RecommendationResponse"
   /api/v1/client/feed/{key}/read:
     post:
       tags:
@@ -107,7 +107,7 @@ paths:
         schema:
           type: string
       responses:
-        '200':
+        "200":
           description: OK
   /api/v1/client/company/refresh:
     post:
@@ -116,31 +116,32 @@ paths:
       summary: Обновить сведения из ЕГРЮЛ/ЕГРИП
       operationId: refresh
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/CompanyView'
+                $ref: "#/components/schemas/CompanyView"
   /api/v1/client/assistant/parse:
     post:
       tags:
       - assistant
-      summary: 'Разобрать задачу клиента, описанную своими словами: цель, сумма, срок'
+      summary: "Разобрать задачу клиента, описанную своими словами: цель, сумма, с\
+        рок"
       operationId: parse
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ParseRequest'
+              $ref: "#/components/schemas/ParseRequest"
         required: true
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/ParsedTask'
+                $ref: "#/components/schemas/ParsedTask"
   /api/v1/client/applications:
     get:
       tags:
@@ -148,33 +149,33 @@ paths:
       summary: Заявки компании
       operationId: list
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/ApplicationSummary'
+                  $ref: "#/components/schemas/ApplicationSummary"
     post:
       tags:
       - client-applications
-      summary: Создать черновик заявки (можно сразу с продуктом, суммой и сроком из
-        подбора)
+      summary: "Создать черновик заявки (можно сразу с продуктом, суммой и сроком\
+        \ из подбора)"
       operationId: create
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateDraftRequest'
+              $ref: "#/components/schemas/CreateDraftRequest"
         required: true
       responses:
-        '201':
+        "201":
           description: Created
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/ApplicationView'
+                $ref: "#/components/schemas/ApplicationView"
   /api/v1/client/applications/{id}/submit:
     post:
       tags:
@@ -194,18 +195,18 @@ paths:
         schema:
           type: string
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/ApplicationView'
+                $ref: "#/components/schemas/ApplicationView"
   /api/v1/client/applications/{id}/sign:
     post:
       tags:
       - client-applications
-      summary: 'Подписать договор простой электронной подписью: ключ — пароль от кабинета
-        (63-ФЗ, ст. 9)'
+      summary: "Подписать договор простой электронной подписью: ключ — пароль от к\
+        абинета (63-ФЗ, ст. 9)"
       operationId: sign
       parameters:
       - name: id
@@ -223,15 +224,21 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SignRequest'
+              $ref: "#/components/schemas/SignRequest"
         required: true
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/ApplicationView'
+                $ref: "#/components/schemas/ApplicationView"
+        "202":
+          description: Accepted
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationView"
   /api/v1/client/applications/{id}/offer/decline:
     post:
       tags:
@@ -246,12 +253,12 @@ paths:
           type: string
           format: uuid
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/ApplicationView'
+                $ref: "#/components/schemas/ApplicationView"
   /api/v1/client/applications/{id}/offer/accept:
     post:
       tags:
@@ -271,12 +278,12 @@ paths:
         schema:
           type: string
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/ApplicationView'
+                $ref: "#/components/schemas/ApplicationView"
   /api/v1/client/applications/{id}/info-response:
     post:
       tags:
@@ -294,15 +301,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InfoResponseRequest'
+              $ref: "#/components/schemas/InfoResponseRequest"
         required: true
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/ApplicationView'
+                $ref: "#/components/schemas/ApplicationView"
   /api/v1/client/applications/{id}/documents:
     get:
       tags:
@@ -317,19 +324,19 @@ paths:
           type: string
           format: uuid
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/DocumentView'
+                  $ref: "#/components/schemas/DocumentView"
     post:
       tags:
       - client-documents
-      summary: 'Загрузить документ (PDF, PNG, JPEG до 10 МБ): распознаётся сразу,
-        показатели сверяются с заявкой'
+      summary: "Загрузить документ (PDF, PNG, JPEG до 10 МБ): асинхронная обработк\
+        а, показатели сверяются с заявкой"
       operationId: upload
       parameters:
       - name: id
@@ -350,12 +357,18 @@ paths:
               required:
               - file
       responses:
-        '201':
+        "201":
           description: Created
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/DocumentView'
+                $ref: "#/components/schemas/DocumentView"
+        "202":
+          description: Accepted
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DocumentView"
   /api/v1/client/applications/{id}/cancel:
     post:
       tags:
@@ -370,12 +383,12 @@ paths:
           type: string
           format: uuid
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/ApplicationView'
+                $ref: "#/components/schemas/ApplicationView"
   /api/v1/client/analytics/events:
     post:
       tags:
@@ -385,10 +398,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ProductEventRequest'
+              $ref: "#/components/schemas/ProductEventRequest"
         required: true
       responses:
-        '204':
+        "204":
           description: No Content
   /api/v1/client/analytics/applications/{id}/events:
     post:
@@ -406,10 +419,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ProductEventRequest'
+              $ref: "#/components/schemas/ProductEventRequest"
         required: true
       responses:
-        '204':
+        "204":
           description: No Content
   /api/v1/bank/applications/{id}/info-request:
     post:
@@ -428,21 +441,21 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/EmployeeInfoRequest'
+              $ref: "#/components/schemas/EmployeeInfoRequest"
         required: true
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/Dossier'
+                $ref: "#/components/schemas/Dossier"
   /api/v1/bank/applications/{id}/decision:
     post:
       tags:
       - bank-applications
-      summary: Решение специалиста по заявке на ручном рассмотрении (одобрить, иные
-        условия, отказ)
+      summary: "Решение специалиста по заявке на ручном рассмотрении (одобрить, ин\
+        ые условия, отказ)"
       operationId: decide
       parameters:
       - name: id
@@ -460,15 +473,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/EmployeeDecisionRequest'
+              $ref: "#/components/schemas/EmployeeDecisionRequest"
         required: true
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/Dossier'
+                $ref: "#/components/schemas/Dossier"
   /api/v1/bank/applications/{id}/assign:
     post:
       tags:
@@ -483,32 +496,32 @@ paths:
           type: string
           format: uuid
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/Dossier'
+                $ref: "#/components/schemas/Dossier"
   /api/v1/auth/register:
     post:
       tags:
       - auth
-      summary: 'Регистрация представителя компании: сведения о компании подтягиваются
-        из ЕГРЮЛ/ЕГРИП, сразу выдаётся токен'
+      summary: "Регистрация представителя компании: сведения о компании подтягиваю\
+        тся из ЕГРЮЛ/ЕГРИП, сразу выдаётся токен"
       operationId: register
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RegistrationRequest'
+              $ref: "#/components/schemas/RegistrationRequest"
         required: true
       responses:
-        '201':
+        "201":
           description: Created
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/TokenResponse'
+                $ref: "#/components/schemas/TokenResponse"
   /api/v1/auth/login:
     post:
       tags:
@@ -519,15 +532,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/LoginRequest'
+              $ref: "#/components/schemas/LoginRequest"
         required: true
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/TokenResponse'
+                $ref: "#/components/schemas/TokenResponse"
   /api/v1/auth/demo-login:
     post:
       tags:
@@ -538,20 +551,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DemoLoginRequest'
+              $ref: "#/components/schemas/DemoLoginRequest"
         required: true
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/TokenResponse'
+                $ref: "#/components/schemas/TokenResponse"
   /api/v1/client/applications/{id}:
     get:
       tags:
       - client-applications
-      summary: 'Заявка: статус простыми словами, прогресс, таймлайн'
+      summary: "Заявка: статус простыми словами, прогресс, таймлайн"
       operationId: get
       parameters:
       - name: id
@@ -561,12 +574,12 @@ paths:
           type: string
           format: uuid
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/ApplicationView'
+                $ref: "#/components/schemas/ApplicationView"
     patch:
       tags:
       - client-applications
@@ -589,15 +602,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateDraftRequest'
+              $ref: "#/components/schemas/UpdateDraftRequest"
         required: true
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/ApplicationView'
+                $ref: "#/components/schemas/ApplicationView"
   /api/v1/system/info:
     get:
       tags:
@@ -605,12 +618,12 @@ paths:
       summary: Версия сервиса и схемы БД
       operationId: info
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/SystemInfo'
+                $ref: "#/components/schemas/SystemInfo"
   /api/v1/products:
     get:
       tags:
@@ -618,14 +631,14 @@ paths:
       summary: Каталог продуктов
       operationId: list_2
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/ProductView'
+                  $ref: "#/components/schemas/ProductView"
   /api/v1/products/{code}:
     get:
       tags:
@@ -639,12 +652,12 @@ paths:
         schema:
           type: string
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/ProductView'
+                $ref: "#/components/schemas/ProductView"
   /api/v1/products/purposes:
     get:
       tags:
@@ -652,14 +665,14 @@ paths:
       summary: Цели кредита для подбора
       operationId: purposes
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/PurposeView'
+                  $ref: "#/components/schemas/PurposeView"
   /api/v1/products/input-options:
     get:
       tags:
@@ -667,12 +680,12 @@ paths:
       summary: Границы запроса и варианты срока кредита
       operationId: options
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/CreditInputOptions'
+                $ref: "#/components/schemas/CreditInputOptions"
   /api/v1/events/stream:
     get:
       tags:
@@ -686,12 +699,12 @@ paths:
         schema:
           type: string
       responses:
-        '200':
+        "200":
           description: OK
           content:
             text/event-stream:
               schema:
-                $ref: '#/components/schemas/SseEmitter'
+                $ref: "#/components/schemas/SseEmitter"
   /api/v1/client/feed:
     get:
       tags:
@@ -699,12 +712,12 @@ paths:
       summary: Лента клиента (у каждой карточки — почему она показана)
       operationId: get_2
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/FeedResponse'
+                $ref: "#/components/schemas/FeedResponse"
   /api/v1/client/demo-documents:
     get:
       tags:
@@ -712,20 +725,20 @@ paths:
       summary: Документы из бухгалтерии клиента для проверки загрузки (только в демо-режиме)
       operationId: list_3
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/DemoDocument'
+                  $ref: "#/components/schemas/DemoDocument"
   /api/v1/client/demo-documents/{form}:
     get:
       tags:
       - client-documents
-      summary: 'Скачать документ из бухгалтерии клиента: format=pdf — файл, format=png
-        — скан (только в демо-режиме)'
+      summary: "Скачать документ из бухгалтерии клиента: format=pdf — файл, format=png\
+        \ — скан (только в демо-режиме)"
       operationId: download
       parameters:
       - name: form
@@ -740,7 +753,7 @@ paths:
           type: string
           default: pdf
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
@@ -754,12 +767,33 @@ paths:
       summary: Сведения о компании (при первом обращении — из ЕГРЮЛ/ЕГРИП)
       operationId: get_3
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/CompanyView'
+                $ref: "#/components/schemas/CompanyView"
+  /api/v1/client/applications/{id}/signing:
+    get:
+      tags:
+      - signing-status-controller
+      operationId: state
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
   /api/v1/client/applications/{id}/explanation:
     get:
       tags:
@@ -774,12 +808,12 @@ paths:
           type: string
           format: uuid
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/Explanation'
+                $ref: "#/components/schemas/Explanation"
   /api/v1/client/applications/{id}/documents/{documentId}/file:
     get:
       tags:
@@ -800,7 +834,7 @@ paths:
           type: string
           format: uuid
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
@@ -811,8 +845,8 @@ paths:
     get:
       tags:
       - bank
-      summary: Воронка, доля автоматических решений, время до решения, SLA, продукты,
-        источники и причины — за период
+      summary: "Воронка, доля автоматических решений, время до решения, SLA, проду\
+        кты, источники и причины — за период"
       operationId: dashboard
       parameters:
       - name: days
@@ -823,17 +857,17 @@ paths:
           format: int32
           default: 30
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/Dashboard'
+                $ref: "#/components/schemas/Dashboard"
   /api/v1/bank/applications:
     get:
       tags:
       - bank-applications
-      summary: 'Очередь заявок: группы, поиск по номеру, компании или ИНН, «мои»'
+      summary: "Очередь заявок: группы, поиск по номеру, компании или ИНН, «мои»"
       operationId: queue
       parameters:
       - name: group
@@ -857,19 +891,33 @@ paths:
         required: false
         schema:
           type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 100
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/QueueResponse'
+                $ref: "#/components/schemas/QueueResponse"
   /api/v1/bank/applications/{id}:
     get:
       tags:
       - bank-applications
-      summary: 'Досье: заявка, компания, ответы источников, скоринг с разбором факторов,
-        решения, история'
+      summary: "Досье: заявка, компания, ответы источников, скоринг с разбором фак\
+        торов, решения, история"
       operationId: dossier
       parameters:
       - name: id
@@ -879,18 +927,18 @@ paths:
           type: string
           format: uuid
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/Dossier'
+                $ref: "#/components/schemas/Dossier"
   /api/v1/bank/applications/{id}/summary:
     get:
       tags:
       - assistant
-      summary: 'Саммари досье для аналитика: главное, риски, сильные стороны, вопросы
-        клиенту'
+      summary: "Саммари досье для аналитика: главное, риски, сильные стороны, вопр\
+        осы клиенту"
       operationId: summary
       parameters:
       - name: id
@@ -900,12 +948,12 @@ paths:
           type: string
           format: uuid
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/DossierSummary'
+                $ref: "#/components/schemas/DossierSummary"
   /api/v1/bank/applications/{id}/documents/{documentId}/file:
     get:
       tags:
@@ -926,7 +974,7 @@ paths:
           type: string
           format: uuid
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
@@ -946,12 +994,12 @@ paths:
         schema:
           type: string
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/RegistrationCompany'
+                $ref: "#/components/schemas/RegistrationCompany"
   /api/v1/auth/me:
     get:
       tags:
@@ -959,12 +1007,12 @@ paths:
       summary: Текущий пользователь
       operationId: me
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/UserView'
+                $ref: "#/components/schemas/UserView"
   /api/v1/auth/demo-accounts:
     get:
       tags:
@@ -972,21 +1020,21 @@ paths:
       summary: Демо-персоны и сотрудники для панели быстрого входа (только в демо-режиме)
       operationId: demoAccounts
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/DemoAccount'
+                  $ref: "#/components/schemas/DemoAccount"
   /actuator/health/readiness:
     get:
       tags:
       - public-health
       operationId: health
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
@@ -1000,7 +1048,7 @@ paths:
       - public-health
       operationId: health_1
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
@@ -1014,7 +1062,7 @@ paths:
       - public-health
       operationId: health_2
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
@@ -1043,7 +1091,7 @@ paths:
           type: string
           format: uuid
       responses:
-        '204':
+        "204":
           description: No Content
 components:
   schemas:
@@ -1102,7 +1150,7 @@ components:
         schedule:
           type: array
           items:
-            $ref: '#/components/schemas/ScheduleRow'
+            $ref: "#/components/schemas/ScheduleRow"
     ScheduleRow:
       type: object
       properties:
@@ -1158,7 +1206,7 @@ components:
         purposes:
           type: array
           items:
-            $ref: '#/components/schemas/PurposeView'
+            $ref: "#/components/schemas/PurposeView"
         minAmount:
           type: number
         maxAmount:
@@ -1223,7 +1271,7 @@ components:
       type: object
       properties:
         product:
-          $ref: '#/components/schemas/ProductView'
+          $ref: "#/components/schemas/ProductView"
         recommended:
           type: boolean
         available:
@@ -1231,7 +1279,7 @@ components:
         unavailableReason:
           type:
           - string
-          - 'null'
+          - "null"
         fit:
           type: integer
           format: int32
@@ -1256,11 +1304,11 @@ components:
       type: object
       properties:
         purpose:
-          $ref: '#/components/schemas/PurposeView'
+          $ref: "#/components/schemas/PurposeView"
         items:
           type: array
           items:
-            $ref: '#/components/schemas/Recommendation'
+            $ref: "#/components/schemas/Recommendation"
     ActivityView:
       type: object
       properties:
@@ -1271,11 +1319,11 @@ components:
         section:
           type:
           - string
-          - 'null'
+          - "null"
         sectionName:
           type:
           - string
-          - 'null'
+          - "null"
     CompanyView:
       type: object
       properties:
@@ -1296,37 +1344,37 @@ components:
         brand:
           type:
           - string
-          - 'null'
+          - "null"
         fullName:
           type:
           - string
-          - 'null'
+          - "null"
         shortName:
           type:
           - string
-          - 'null'
+          - "null"
         ogrn:
           type:
           - string
-          - 'null'
+          - "null"
         kpp:
           type:
           - string
-          - 'null'
+          - "null"
         registeredAt:
           type:
           - string
-          - 'null'
+          - "null"
           format: date
         businessAgeMonths:
           type:
           - integer
-          - 'null'
+          - "null"
           format: int32
         status:
           type:
           - string
-          - 'null'
+          - "null"
           enum:
           - ACTIVE
           - LIQUIDATING
@@ -1336,41 +1384,41 @@ components:
         region:
           type:
           - string
-          - 'null'
+          - "null"
         locality:
           type:
           - string
-          - 'null'
+          - "null"
         headName:
           type:
           - string
-          - 'null'
+          - "null"
         headTitle:
           type:
           - string
-          - 'null'
+          - "null"
         founders:
           type: array
           items:
-            $ref: '#/components/schemas/Founder'
+            $ref: "#/components/schemas/Founder"
         authorizedCapital:
           type:
           - number
-          - 'null'
+          - "null"
         mainActivity:
           oneOf:
-          - $ref: '#/components/schemas/ActivityView'
-          - type: 'null'
+          - $ref: "#/components/schemas/ActivityView"
+          - type: "null"
         extraActivities:
           type: array
           items:
-            $ref: '#/components/schemas/ActivityView'
+            $ref: "#/components/schemas/ActivityView"
         taxAuthority:
           type:
           - string
-          - 'null'
+          - "null"
         source:
-          $ref: '#/components/schemas/RegistrySource'
+          $ref: "#/components/schemas/RegistrySource"
     Founder:
       type: object
       properties:
@@ -1379,15 +1427,15 @@ components:
         inn:
           type:
           - string
-          - 'null'
+          - "null"
         sharePercent:
           type:
           - number
-          - 'null'
+          - "null"
         nominalValue:
           type:
           - number
-          - 'null'
+          - "null"
     RegistrySource:
       type: object
       properties:
@@ -1398,7 +1446,7 @@ components:
         syncedAt:
           type:
           - string
-          - 'null'
+          - "null"
           format: date-time
         simulated:
           type: boolean
@@ -1407,7 +1455,7 @@ components:
         message:
           type:
           - string
-          - 'null'
+          - "null"
     ParseRequest:
       type: object
       properties:
@@ -1419,7 +1467,7 @@ components:
         purpose:
           type:
           - string
-          - 'null'
+          - "null"
           enum:
           - WORKING_CAPITAL
           - EQUIPMENT
@@ -1429,15 +1477,15 @@ components:
         purposeTitle:
           type:
           - string
-          - 'null'
+          - "null"
         amount:
           type:
           - number
-          - 'null'
+          - "null"
         termMonths:
           type:
           - integer
-          - 'null'
+          - "null"
           format: int32
         source:
           type: string
@@ -1450,20 +1498,20 @@ components:
         productCode:
           type:
           - string
-          - 'null'
+          - "null"
         amount:
           type:
           - number
-          - 'null'
+          - "null"
         termMonths:
           type:
           - integer
-          - 'null'
+          - "null"
           format: int32
         purpose:
           type:
           - string
-          - 'null'
+          - "null"
           enum:
           - WORKING_CAPITAL
           - EQUIPMENT
@@ -1473,47 +1521,47 @@ components:
         purposeDescription:
           type:
           - string
-          - 'null'
+          - "null"
     ApplicationCredit:
       type: object
       properties:
         review:
-          $ref: '#/components/schemas/ApplicationReview'
+          $ref: "#/components/schemas/ApplicationReview"
         offer:
           oneOf:
-          - $ref: '#/components/schemas/OfferView'
-          - type: 'null'
+          - $ref: "#/components/schemas/OfferView"
+          - type: "null"
         contract:
           oneOf:
-          - $ref: '#/components/schemas/ContractView'
-          - type: 'null'
+          - $ref: "#/components/schemas/ContractView"
+          - type: "null"
     ApplicationDetails:
       type: object
       properties:
         identity:
-          $ref: '#/components/schemas/ApplicationIdentity'
+          $ref: "#/components/schemas/ApplicationIdentity"
         form:
-          $ref: '#/components/schemas/ApplicationFormView'
+          $ref: "#/components/schemas/ApplicationFormView"
         lifecycle:
-          $ref: '#/components/schemas/ApplicationLifecycle'
+          $ref: "#/components/schemas/ApplicationLifecycle"
     ApplicationFormView:
       type: object
       properties:
         amount:
           type:
           - number
-          - 'null'
+          - "null"
         termMonths:
           type:
           - integer
-          - 'null'
+          - "null"
           format: int32
         purposeDescription:
           type:
           - string
-          - 'null'
+          - "null"
         form:
-          $ref: '#/components/schemas/JsonNode'
+          $ref: "#/components/schemas/JsonNode"
         bkiConsent:
           type: boolean
     ApplicationIdentity:
@@ -1548,11 +1596,11 @@ components:
       type: object
       properties:
         stage:
-          $ref: '#/components/schemas/ClientStage'
+          $ref: "#/components/schemas/ClientStage"
         progress:
           type: array
           items:
-            $ref: '#/components/schemas/ProgressStep'
+            $ref: "#/components/schemas/ProgressStep"
         canEdit:
           type: boolean
         canCancel:
@@ -1569,55 +1617,55 @@ components:
         submittedAt:
           type:
           - string
-          - 'null'
+          - "null"
           format: date-time
     ApplicationReview:
       type: object
       properties:
         decision:
           oneOf:
-          - $ref: '#/components/schemas/DecisionView'
-          - type: 'null'
+          - $ref: "#/components/schemas/DecisionView"
+          - type: "null"
         infoRequest:
           oneOf:
-          - $ref: '#/components/schemas/InfoRequestView'
-          - type: 'null'
+          - $ref: "#/components/schemas/InfoRequestView"
+          - type: "null"
     ApplicationTermsView:
       type: object
       properties:
         product:
           oneOf:
-          - $ref: '#/components/schemas/ProductBrief'
-          - type: 'null'
+          - $ref: "#/components/schemas/ProductBrief"
+          - type: "null"
         purpose:
           oneOf:
-          - $ref: '#/components/schemas/PurposeView'
-          - type: 'null'
+          - $ref: "#/components/schemas/PurposeView"
+          - type: "null"
         requiredDocuments:
           type: array
           items:
             type: string
         estimate:
           oneOf:
-          - $ref: '#/components/schemas/Estimate'
-          - type: 'null'
+          - $ref: "#/components/schemas/Estimate"
+          - type: "null"
     ApplicationView:
       type: object
       properties:
         details:
-          $ref: '#/components/schemas/ApplicationDetails'
+          $ref: "#/components/schemas/ApplicationDetails"
         terms:
-          $ref: '#/components/schemas/ApplicationTermsView'
+          $ref: "#/components/schemas/ApplicationTermsView"
         credit:
-          $ref: '#/components/schemas/ApplicationCredit'
+          $ref: "#/components/schemas/ApplicationCredit"
         documents:
           type: array
           items:
-            $ref: '#/components/schemas/DocumentView'
+            $ref: "#/components/schemas/DocumentView"
         timeline:
           type: array
           items:
-            $ref: '#/components/schemas/TimelineItem'
+            $ref: "#/components/schemas/TimelineItem"
     ClientStage:
       type: object
       properties:
@@ -1632,7 +1680,7 @@ components:
         nextStep:
           type:
           - string
-          - 'null'
+          - "null"
     ContractView:
       type: object
       properties:
@@ -1641,12 +1689,12 @@ components:
         signedAt:
           type:
           - string
-          - 'null'
+          - "null"
           format: date-time
         signatureId:
           type:
           - string
-          - 'null'
+          - "null"
         signatureMethod:
           type: string
         documentHash:
@@ -1654,20 +1702,20 @@ components:
         disbursedAt:
           type:
           - string
-          - 'null'
+          - "null"
           format: date-time
         loanAccount:
           type:
           - string
-          - 'null'
+          - "null"
         settlementAccount:
           type:
           - string
-          - 'null'
+          - "null"
         schedule:
           type: array
           items:
-            $ref: '#/components/schemas/ScheduleRow'
+            $ref: "#/components/schemas/ScheduleRow"
     DecisionView:
       type: object
       properties:
@@ -1694,7 +1742,7 @@ components:
         ok:
           type:
           - boolean
-          - 'null'
+          - "null"
         text:
           type: string
     DocumentView:
@@ -1716,6 +1764,8 @@ components:
         status:
           type: string
           enum:
+          - UPLOADED
+          - PROCESSING
           - RECOGNIZED
           - UNRECOGNIZED
           - FAILED
@@ -1724,53 +1774,53 @@ components:
         method:
           type:
           - string
-          - 'null'
+          - "null"
         kind:
           type:
           - string
-          - 'null'
+          - "null"
           enum:
           - INCOME_STATEMENT
           - USN_DECLARATION
         kindTitle:
           type:
           - string
-          - 'null'
+          - "null"
         inn:
           type:
           - string
-          - 'null'
+          - "null"
         year:
           type:
           - integer
-          - 'null'
+          - "null"
           format: int32
         revenue:
           type:
           - number
-          - 'null'
+          - "null"
         revenueLine:
           type:
           - string
-          - 'null'
+          - "null"
         netProfit:
           type:
           - number
-          - 'null'
+          - "null"
         annualizedRevenue:
           type:
           - number
-          - 'null'
+          - "null"
         usedAsEvidence:
           type: boolean
         checks:
           type: array
           items:
-            $ref: '#/components/schemas/DocumentCheck'
+            $ref: "#/components/schemas/DocumentCheck"
         recognitionMs:
           type:
           - integer
-          - 'null'
+          - "null"
           format: int32
         canDelete:
           type: boolean
@@ -1802,14 +1852,14 @@ components:
         answer:
           type:
           - string
-          - 'null'
+          - "null"
         fromSpecialist:
           type: boolean
         createdAt:
           type: string
           format: date-time
         response:
-          $ref: '#/components/schemas/InformationResponseState'
+          $ref: "#/components/schemas/InformationResponseState"
     InformationResponseState:
       type: object
       properties:
@@ -1831,25 +1881,13 @@ components:
           type: boolean
         empty:
           type: boolean
-        'null':
+        "null":
           type: boolean
         float:
           type: boolean
         string:
           type: boolean
-        integralNumber:
-          type: boolean
-        pojo:
-          type: boolean
-        bigDecimal:
-          type: boolean
-        valueNode:
-          type: boolean
-        container:
-          type: boolean
-        missingNode:
-          type: boolean
-        object:
+        boolean:
           type: boolean
         nodeType:
           type: string
@@ -1858,31 +1896,43 @@ components:
           - BINARY
           - BOOLEAN
           - MISSING
-          - 'NULL'
+          - "NULL"
           - NUMBER
           - OBJECT
           - POJO
           - STRING
-        floatingPointNumber:
+        missingNode:
+          type: boolean
+        valueNode:
           type: boolean
         short:
           type: boolean
-        int:
-          type: boolean
-        long:
-          type: boolean
         double:
+          type: boolean
+        bigDecimal:
           type: boolean
         bigInteger:
           type: boolean
         textual:
           type: boolean
           deprecated: true
-        boolean:
-          type: boolean
         binary:
           type: boolean
+        pojo:
+          type: boolean
+        int:
+          type: boolean
+        long:
+          type: boolean
+        container:
+          type: boolean
         number:
+          type: boolean
+        object:
+          type: boolean
+        integralNumber:
+          type: boolean
+        floatingPointNumber:
           type: boolean
         embeddedValue:
           type: boolean
@@ -1932,7 +1982,7 @@ components:
           items:
             type: string
         presentation:
-          $ref: '#/components/schemas/OfferPresentation'
+          $ref: "#/components/schemas/OfferPresentation"
     ProductBrief:
       type: object
       properties:
@@ -1974,7 +2024,7 @@ components:
         description:
           type:
           - string
-          - 'null'
+          - "null"
         at:
           type: string
           format: date-time
@@ -1998,7 +2048,7 @@ components:
         step:
           type:
           - string
-          - 'null'
+          - "null"
     EmployeeInfoRequest:
       type: object
       properties:
@@ -2021,7 +2071,7 @@ components:
         description:
           type:
           - string
-          - 'null'
+          - "null"
         at:
           type: string
           format: date-time
@@ -2068,9 +2118,9 @@ components:
         obligations:
           type: array
           items:
-            $ref: '#/components/schemas/BkiObligationData'
+            $ref: "#/components/schemas/BkiObligationData"
         summary:
-          $ref: '#/components/schemas/BkiSummaryData'
+          $ref: "#/components/schemas/BkiSummaryData"
         inquiries30d:
           type: integer
           format: int32
@@ -2114,13 +2164,13 @@ components:
         employeeName:
           type:
           - string
-          - 'null'
+          - "null"
         policyVersion:
           type: string
         recommendation:
           type:
           - string
-          - 'null'
+          - "null"
           enum:
           - APPROVED
           - COUNTER_OFFER
@@ -2130,15 +2180,15 @@ components:
         reasons:
           type: array
           items:
-            $ref: '#/components/schemas/Reason'
+            $ref: "#/components/schemas/Reason"
         clientMessage:
           type: string
         metrics:
-          $ref: '#/components/schemas/JsonNode'
+          $ref: "#/components/schemas/JsonNode"
         comment:
           type:
           - string
-          - 'null'
+          - "null"
         createdAt:
           type: string
           format: date-time
@@ -2146,15 +2196,15 @@ components:
       type: object
       properties:
         context:
-          $ref: '#/components/schemas/DossierContext'
+          $ref: "#/components/schemas/DossierContext"
         sourcesSection:
-          $ref: '#/components/schemas/DossierSources'
+          $ref: "#/components/schemas/DossierSources"
         credit:
-          $ref: '#/components/schemas/DossierCredit'
+          $ref: "#/components/schemas/DossierCredit"
         timeline:
           type: array
           items:
-            $ref: '#/components/schemas/BankTimelineItem'
+            $ref: "#/components/schemas/BankTimelineItem"
     DossierActions:
       type: object
       properties:
@@ -2167,7 +2217,7 @@ components:
         decisionLimit:
           type:
           - number
-          - 'null'
+          - "null"
     DossierApplication:
       type: object
       properties:
@@ -2199,74 +2249,74 @@ components:
         productCode:
           type:
           - string
-          - 'null'
+          - "null"
         productName:
           type:
           - string
-          - 'null'
+          - "null"
         productBaseRate:
           type:
           - number
-          - 'null'
+          - "null"
         productMinAmount:
           type:
           - number
-          - 'null'
+          - "null"
         productMaxAmount:
           type:
           - number
-          - 'null'
+          - "null"
         productMinTerm:
           type:
           - integer
-          - 'null'
+          - "null"
           format: int32
         productMaxTerm:
           type:
           - integer
-          - 'null'
+          - "null"
           format: int32
         autoDecisionLimit:
           type:
           - number
-          - 'null'
+          - "null"
         amount:
           type:
           - number
-          - 'null'
+          - "null"
         termMonths:
           type:
           - integer
-          - 'null'
+          - "null"
           format: int32
         purposeTitle:
           type:
           - string
-          - 'null'
+          - "null"
         purposeDescription:
           type:
           - string
-          - 'null'
+          - "null"
         form:
-          $ref: '#/components/schemas/JsonNode'
+          $ref: "#/components/schemas/JsonNode"
         bkiConsentAt:
           type:
           - string
-          - 'null'
+          - "null"
           format: date-time
         submittedAt:
           type:
           - string
-          - 'null'
+          - "null"
           format: date-time
         assignee:
           type:
           - string
-          - 'null'
+          - "null"
         assigneeId:
           type:
           - string
-          - 'null'
+          - "null"
           format: uuid
         version:
           type: integer
@@ -2275,39 +2325,39 @@ components:
       type: object
       properties:
         details:
-          $ref: '#/components/schemas/DossierApplication'
+          $ref: "#/components/schemas/DossierApplication"
         actions:
-          $ref: '#/components/schemas/DossierActions'
+          $ref: "#/components/schemas/DossierActions"
     DossierAssessmentView:
       type: object
       properties:
         decisions:
           type: array
           items:
-            $ref: '#/components/schemas/DecisionBankView'
+            $ref: "#/components/schemas/DecisionBankView"
         recommendedOffer:
           oneOf:
-          - $ref: '#/components/schemas/OfferTerms'
-          - type: 'null'
+          - $ref: "#/components/schemas/OfferTerms"
+          - type: "null"
         offer:
           oneOf:
-          - $ref: '#/components/schemas/DossierOffer'
-          - type: 'null'
+          - $ref: "#/components/schemas/DossierOffer"
+          - type: "null"
         infoRequest:
           oneOf:
-          - $ref: '#/components/schemas/InfoRequestBankView'
-          - type: 'null'
+          - $ref: "#/components/schemas/InfoRequestBankView"
+          - type: "null"
     DossierContext:
       type: object
       properties:
         application:
-          $ref: '#/components/schemas/DossierApplicationSection'
+          $ref: "#/components/schemas/DossierApplicationSection"
         company:
-          $ref: '#/components/schemas/CompanyView'
+          $ref: "#/components/schemas/CompanyView"
         documents:
           type: array
           items:
-            $ref: '#/components/schemas/DocumentView'
+            $ref: "#/components/schemas/DocumentView"
     DossierContract:
       type: object
       properties:
@@ -2316,40 +2366,40 @@ components:
         signedAt:
           type:
           - string
-          - 'null'
+          - "null"
           format: date-time
         signatureId:
           type:
           - string
-          - 'null'
+          - "null"
         documentHash:
           type: string
         disbursedAt:
           type:
           - string
-          - 'null'
+          - "null"
           format: date-time
         loanAccount:
           type:
           - string
-          - 'null'
+          - "null"
         schedule:
           type: array
           items:
-            $ref: '#/components/schemas/ScheduleRow'
+            $ref: "#/components/schemas/ScheduleRow"
     DossierCredit:
       type: object
       properties:
         assessment:
-          $ref: '#/components/schemas/DossierAssessmentView'
+          $ref: "#/components/schemas/DossierAssessmentView"
         scoring:
           oneOf:
-          - $ref: '#/components/schemas/ScoringView'
-          - type: 'null'
+          - $ref: "#/components/schemas/ScoringView"
+          - type: "null"
         contract:
           oneOf:
-          - $ref: '#/components/schemas/DossierContract'
-          - type: 'null'
+          - $ref: "#/components/schemas/DossierContract"
+          - type: "null"
     DossierOffer:
       type: object
       properties:
@@ -2374,24 +2424,24 @@ components:
       properties:
         taxpayer:
           oneOf:
-          - $ref: '#/components/schemas/TaxpayerData'
-          - type: 'null'
+          - $ref: "#/components/schemas/TaxpayerData"
+          - type: "null"
         statements:
           oneOf:
-          - $ref: '#/components/schemas/StatementsData'
-          - type: 'null'
+          - $ref: "#/components/schemas/StatementsData"
+          - type: "null"
         creditReport:
           oneOf:
-          - $ref: '#/components/schemas/BkiReportData'
-          - type: 'null'
+          - $ref: "#/components/schemas/BkiReportData"
+          - type: "null"
         turnover:
           oneOf:
-          - $ref: '#/components/schemas/TurnoverData'
-          - type: 'null'
+          - $ref: "#/components/schemas/TurnoverData"
+          - type: "null"
         states:
           type: array
           items:
-            $ref: '#/components/schemas/SourceView'
+            $ref: "#/components/schemas/SourceView"
     Factor:
       type: object
       properties:
@@ -2428,14 +2478,14 @@ components:
         answer:
           type:
           - string
-          - 'null'
+          - "null"
         createdAt:
           type: string
           format: date-time
         answeredAt:
           type:
           - string
-          - 'null'
+          - "null"
           format: date-time
     OfferTerms:
       type: object
@@ -2477,7 +2527,7 @@ components:
         factors:
           type: array
           items:
-            $ref: '#/components/schemas/Factor'
+            $ref: "#/components/schemas/Factor"
         createdAt:
           type: string
           format: date-time
@@ -2501,12 +2551,12 @@ components:
         latencyMs:
           type:
           - integer
-          - 'null'
+          - "null"
           format: int32
         error:
           type:
           - string
-          - 'null'
+          - "null"
         receivedAt:
           type: string
           format: date-time
@@ -2526,28 +2576,28 @@ components:
           type: object
           additionalProperties:
             type: number
-        interestPayable:
-          type:
-          - number
-          - 'null'
         totalAssets:
           type:
           - number
-          - 'null'
+          - "null"
         equity:
           type:
           - number
-          - 'null'
+          - "null"
         borrowings:
           type: number
-        netProfit:
-          type:
-          - number
-          - 'null'
         revenue:
           type:
           - number
-          - 'null'
+          - "null"
+        netProfit:
+          type:
+          - number
+          - "null"
+        interestPayable:
+          type:
+          - number
+          - "null"
     TaxpayerData:
       type: object
       properties:
@@ -2566,11 +2616,11 @@ components:
         income:
           type:
           - number
-          - 'null'
+          - "null"
         expenses:
           type:
           - number
-          - 'null'
+          - "null"
         taxesPaid:
           type: number
         arrears:
@@ -2587,7 +2637,7 @@ components:
         smbCategory:
           type:
           - string
-          - 'null'
+          - "null"
     TurnoverData:
       type: object
       properties:
@@ -2599,11 +2649,11 @@ components:
         averageMonthlyCredit:
           type:
           - number
-          - 'null'
+          - "null"
         averageMonthlyDebit:
           type:
           - number
-          - 'null'
+          - "null"
         isClient:
           type: boolean
     EmployeeDecisionRequest:
@@ -2620,22 +2670,22 @@ components:
         amount:
           type:
           - number
-          - 'null'
+          - "null"
         termMonths:
           type:
           - integer
-          - 'null'
+          - "null"
           format: int32
         rate:
           type:
           - number
-          - 'null'
+          - "null"
         clientMessage:
           type: string
         comment:
           type:
           - string
-          - 'null'
+          - "null"
     RegistrationRequest:
       type: object
       properties:
@@ -2648,7 +2698,7 @@ components:
         middleName:
           type:
           - string
-          - 'null'
+          - "null"
         position:
           type: string
         phone:
@@ -2672,7 +2722,7 @@ components:
           type: string
           format: date-time
         user:
-          $ref: '#/components/schemas/UserView'
+          $ref: "#/components/schemas/UserView"
     UserView:
       type: object
       properties:
@@ -2692,16 +2742,16 @@ components:
         position:
           type:
           - string
-          - 'null'
+          - "null"
         companyId:
           type:
           - string
-          - 'null'
+          - "null"
           format: uuid
         companyName:
           type:
           - string
-          - 'null'
+          - "null"
     LoginRequest:
       type: object
       properties:
@@ -2728,22 +2778,22 @@ components:
         productCode:
           type:
           - string
-          - 'null'
+          - "null"
         amount:
           type:
           - number
-          - 'null'
+          - "null"
         clearAmount:
           type: boolean
         termMonths:
           type:
           - integer
-          - 'null'
+          - "null"
           format: int32
         purpose:
           type:
           - string
-          - 'null'
+          - "null"
           enum:
           - WORKING_CAPITAL
           - EQUIPMENT
@@ -2753,15 +2803,15 @@ components:
         purposeDescription:
           type:
           - string
-          - 'null'
+          - "null"
         form:
           oneOf:
-          - $ref: '#/components/schemas/JsonNode'
-          - type: 'null'
+          - $ref: "#/components/schemas/JsonNode"
+          - type: "null"
         bkiConsent:
           type:
           - boolean
-          - 'null'
+          - "null"
     SystemInfo:
       type: object
       properties:
@@ -2772,7 +2822,7 @@ components:
         schemaVersion:
           type:
           - string
-          - 'null'
+          - "null"
         serverTime:
           type: string
           format: date-time
@@ -2820,11 +2870,11 @@ components:
         link:
           type:
           - string
-          - 'null'
+          - "null"
         linkTitle:
           type:
           - string
-          - 'null'
+          - "null"
         at:
           type: string
           format: date-time
@@ -2847,11 +2897,11 @@ components:
       type: object
       properties:
         profile:
-          $ref: '#/components/schemas/FeedProfile'
+          $ref: "#/components/schemas/FeedProfile"
         cards:
           type: array
           items:
-            $ref: '#/components/schemas/FeedCard'
+            $ref: "#/components/schemas/FeedCard"
     DemoDocument:
       type: object
       properties:
@@ -2895,19 +2945,19 @@ components:
         statusTitle:
           type: string
         stage:
-          $ref: '#/components/schemas/ClientStage'
+          $ref: "#/components/schemas/ClientStage"
         productName:
           type:
           - string
-          - 'null'
+          - "null"
         amount:
           type:
           - number
-          - 'null'
+          - "null"
         termMonths:
           type:
           - integer
-          - 'null'
+          - "null"
           format: int32
         createdAt:
           type: string
@@ -2928,7 +2978,7 @@ components:
         model:
           type:
           - string
-          - 'null'
+          - "null"
     Dashboard:
       type: object
       properties:
@@ -2959,20 +3009,20 @@ components:
         autoDecisionShare:
           type:
           - number
-          - 'null'
+          - "null"
         approvalShare:
           type:
           - number
-          - 'null'
+          - "null"
         medianAutoDecisionSeconds:
           type:
           - integer
-          - 'null'
+          - "null"
           format: int32
         medianManualDecisionMinutes:
           type:
           - integer
-          - 'null'
+          - "null"
           format: int32
         issuedCount:
           type: integer
@@ -2980,31 +3030,31 @@ components:
         issuedAmount:
           type: number
         now:
-          $ref: '#/components/schemas/DashboardNow'
+          $ref: "#/components/schemas/DashboardNow"
         funnel:
           type: array
           items:
-            $ref: '#/components/schemas/FunnelStep'
+            $ref: "#/components/schemas/FunnelStep"
         productFunnel:
           type: array
           items:
-            $ref: '#/components/schemas/FunnelStep'
+            $ref: "#/components/schemas/FunnelStep"
         declineReasons:
           type: array
           items:
-            $ref: '#/components/schemas/ReasonStat'
+            $ref: "#/components/schemas/ReasonStat"
         products:
           type: array
           items:
-            $ref: '#/components/schemas/ProductStat'
+            $ref: "#/components/schemas/ProductStat"
         sources:
           type: array
           items:
-            $ref: '#/components/schemas/SourceStat'
+            $ref: "#/components/schemas/SourceStat"
         reasons:
           type: array
           items:
-            $ref: '#/components/schemas/ReasonStat'
+            $ref: "#/components/schemas/ReasonStat"
     DashboardNow:
       type: object
       properties:
@@ -3034,7 +3084,7 @@ components:
         share:
           type:
           - number
-          - 'null'
+          - "null"
     ProductStat:
       type: object
       properties:
@@ -3051,7 +3101,7 @@ components:
         averageRate:
           type:
           - number
-          - 'null'
+          - "null"
     ReasonStat:
       type: object
       properties:
@@ -3087,11 +3137,11 @@ components:
         availability:
           type:
           - number
-          - 'null'
+          - "null"
         averageLatencyMs:
           type:
           - integer
-          - 'null'
+          - "null"
           format: int32
     QueueItem:
       type: object
@@ -3108,15 +3158,15 @@ components:
         productName:
           type:
           - string
-          - 'null'
+          - "null"
         amount:
           type:
           - number
-          - 'null'
+          - "null"
         termMonths:
           type:
           - integer
-          - 'null'
+          - "null"
           format: int32
         status:
           type: string
@@ -3148,16 +3198,16 @@ components:
         score:
           type:
           - integer
-          - 'null'
+          - "null"
           format: int32
         grade:
           type:
           - string
-          - 'null'
+          - "null"
         recommendation:
           type:
           - string
-          - 'null'
+          - "null"
           enum:
           - APPROVED
           - COUNTER_OFFER
@@ -3171,11 +3221,11 @@ components:
         assignee:
           type:
           - string
-          - 'null'
+          - "null"
         submittedAt:
           type:
           - string
-          - 'null'
+          - "null"
           format: date-time
         updatedAt:
           type: string
@@ -3183,14 +3233,14 @@ components:
         slaDueAt:
           type:
           - string
-          - 'null'
+          - "null"
           format: date-time
         slaOverdue:
           type: boolean
         slaRemainingMinutes:
           type:
           - integer
-          - 'null'
+          - "null"
           format: int64
     QueueResponse:
       type: object
@@ -3198,7 +3248,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/QueueItem'
+            $ref: "#/components/schemas/QueueItem"
         counts:
           type: object
           additionalProperties:
@@ -3207,6 +3257,14 @@ components:
         total:
           type: integer
           format: int32
+        page:
+          type: integer
+          format: int32
+        pageSize:
+          type: integer
+          format: int32
+        hasMore:
+          type: boolean
     DossierSummary:
       type: object
       properties:
@@ -3232,7 +3290,7 @@ components:
         model:
           type:
           - string
-          - 'null'
+          - "null"
         generatedAt:
           type: string
           format: date-time
@@ -3255,7 +3313,7 @@ components:
         kpp:
           type:
           - string
-          - 'null'
+          - "null"
         registeredAt:
           type: string
           format: date
@@ -3266,19 +3324,19 @@ components:
         address:
           type:
           - string
-          - 'null'
+          - "null"
         headName:
           type:
           - string
-          - 'null'
+          - "null"
         headTitle:
           type:
           - string
-          - 'null'
+          - "null"
         mainActivity:
           type:
           - string
-          - 'null'
+          - "null"
         alreadyRegistered:
           type: boolean
         positions:
@@ -3301,15 +3359,15 @@ components:
         position:
           type:
           - string
-          - 'null'
+          - "null"
         companyName:
           type:
           - string
-          - 'null'
+          - "null"
         scenario:
           type:
           - string
-          - 'null'
+          - "null"
   securitySchemes:
     bearer:
       type: http

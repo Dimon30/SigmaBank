@@ -14,6 +14,7 @@ data class ConveyorTask(
     val id: Long, val applicationId: UUID, val stage: Stage, val attempts: Int,
     val runAt: OffsetDateTime = OffsetDateTime.now(),
     val claimedAt: OffsetDateTime = OffsetDateTime.now(),
+    val leaseToken: UUID? = null,
 )
 
 @ConfigurationProperties("app.conveyor")
@@ -45,7 +46,7 @@ class TaskRepository(private val jdbc: JdbcClient, private val metrics: RuntimeM
 
     fun claim(worker: String, limit: Int): List<ConveyorTask> = jdbc.sql(
         """
-        update process_tasks set state = 'RUNNING', locked_by = :worker, locked_at = now(), attempts = attempts + 1, updated_at = now()
+        update process_tasks set state = 'RUNNING', locked_by = :worker, locked_at = now(), lease_token = :token, attempts = attempts + 1, updated_at = now()
         where id in (
             select id from process_tasks
             where state = 'PENDING' and run_at <= now()
@@ -53,12 +54,20 @@ class TaskRepository(private val jdbc: JdbcClient, private val metrics: RuntimeM
             limit :limit
             for update skip locked
         )
-        returning id, application_id, stage, attempts, run_at, locked_at
+        returning id, application_id, stage, attempts, run_at, locked_at, lease_token
         """,
-    ).param("worker", worker).param("limit", limit).query { rs, _ ->
+    ).param("worker", worker).param("limit", limit).param("token",UUID.randomUUID()).query { rs, _ ->
         ConveyorTask(rs.getLong("id"), rs.getObject("application_id", UUID::class.java), Stage.valueOf(rs.getString("stage")), rs.getInt("attempts"),
-            rs.getObject("run_at", OffsetDateTime::class.java), rs.getObject("locked_at", OffsetDateTime::class.java))
+            rs.getObject("run_at", OffsetDateTime::class.java), rs.getObject("locked_at", OffsetDateTime::class.java), rs.getObject("lease_token",UUID::class.java))
     }.list()
+
+    fun heartbeat(task: ConveyorTask): Boolean = jdbc.sql("update process_tasks set locked_at=now() where id=:id and lease_token=:token and state='RUNNING' and locked_at>now()-interval '2 minutes'")
+        .param("id",task.id).param("token",task.leaseToken).update()==1
+
+    fun acknowledge(task: ConveyorTask, state: String, error: String? = null, delay: Duration = Duration.ZERO): Boolean = jdbc.sql("""update process_tasks set state=:state,
+        locked_by=null,lease_token=null,last_error=:error,run_at=now()+make_interval(secs=>:delay),updated_at=now()
+        where id=:id and lease_token=:token and state='RUNNING' and locked_at>now()-interval '2 minutes'""")
+        .param("id",task.id).param("token",task.leaseToken).param("state",state).param("error",error?.take(1000)).param("delay",delay.toMillis()/1000.0).update()==1
 
     fun done(id: Long) {
         jdbc.sql("update process_tasks set state = 'DONE', locked_by = null, updated_at = now() where id = :id").param("id", id).update()

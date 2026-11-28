@@ -1,3 +1,4 @@
+import { Button } from '@alfalab/core-components-button';
 import { Checkbox } from '@alfalab/core-components-checkbox';
 import { Input } from '@alfalab/core-components-input';
 import { useEffect, useState, type KeyboardEvent } from 'react';
@@ -34,6 +35,7 @@ export function QueuePage() {
   const group = groupParam === 'ALL' ? null : GROUPS.find((g) => g.key === groupParam)?.key ?? 'REVIEW';
   const mine = params.get('mine') === 'true';
   const q = params.get('q') ?? '';
+  const page = Math.max(0, Number(params.get('page')) || 0);
   const [searchQuery, setSearchQuery] = useState(q);
   useEffect(() => {
     const timer = window.setTimeout(() => setSearchQuery(q), 180);
@@ -41,12 +43,13 @@ export function QueuePage() {
   }, [q]);
   const updateFilter = (key: string, value: string | null) => setParams((current) => {
     const next = new URLSearchParams(current);
+    if (key !== 'page') next.delete('page');
     if (value) next.set(key, value);
     else next.delete(key);
     return next;
   }, { replace: true });
   const setGroup = (value: QueueGroup | null) => updateFilter('group', value ?? 'ALL');
-  const queue = useQueue(group, mine, searchQuery);
+  const queue = useQueue(group, mine, searchQuery, page);
   const counts = queue.data?.counts as Record<string, number> | undefined;
   const busy = queue.isLoading || queue.isPlaceholderData || q !== searchQuery;
   const total = queue.data?.total;
@@ -89,6 +92,11 @@ export function QueuePage() {
         </div>
         <QueueResults queue={queue} busy={busy} selectedId={selectedId} dossierState={dossierState}
           onOpen={(id) => navigate(`/applications/${id}`, { state: dossierState })} />
+        {(page > 0 || queue.data?.hasMore) && <div className='sc-row'>
+          <Button view='secondary' disabled={page === 0 || busy} onClick={() => updateFilter('page', String(page - 1))}>Назад</Button>
+          <span>Страница {page + 1}</span>
+          <Button view='secondary' disabled={!queue.data?.hasMore || busy} onClick={() => updateFilter('page', String(page + 1))}>Далее</Button>
+        </div>}
       </div>
     </Page>
   );

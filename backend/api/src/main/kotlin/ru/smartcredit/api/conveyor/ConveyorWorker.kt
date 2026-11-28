@@ -24,24 +24,34 @@ class ConveyorWorker(
     private val failureHandler: ConveyorFailureHandler,
     private val props: ConveyorProperties,
     private val metrics: RuntimeMetrics,
+    private val runtime: ru.smartcredit.api.runtime.RuntimeRole,
+    private val lease: ru.smartcredit.api.runtime.ConveyorLease,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val workerId = "${runCatching { InetAddress.getLocalHost().hostName }.getOrDefault("api")}-${UUID.randomUUID().toString().take(8)}"
     private val executor = Executors.newVirtualThreadPerTaskExecutor()
     private val capacity = Semaphore(props.batchSize)
+    private val active = java.util.concurrent.ConcurrentHashMap<Long, ConveyorTask>()
+    @Volatile private var stopping=false
+    @Scheduled(fixedDelay=20_000)
+    fun heartbeat() { active.values.forEach { tasks.heartbeat(it) } }
+    @jakarta.annotation.PreDestroy
+    fun stop() { stopping=true; executor.close() }
 
     /** Забираем задачи по числу свободных слотов: медленный источник одной заявки не задерживает остальные. */
     @Scheduled(fixedDelayString = "\${app.conveyor.poll-interval-ms:500}")
     fun poll() {
-        if (!props.enabled) return
+        if (stopping || !props.enabled || !runtime.runs("credit")) return
         val free = capacity.availablePermits()
         if (free == 0) return
         tasks.claim(workerId, free).forEach { task ->
             capacity.acquire()
+            active[task.id]=task
             executor.submit {
                 try {
-                    process(task)
+                    lease.within(task.id,task.leaseToken) { process(task) }
                 } finally {
+                    active.remove(task.id)
                     capacity.release()
                 }
             }
@@ -50,6 +60,7 @@ class ConveyorWorker(
 
     @Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
     fun reap() {
+        if (!runtime.runs("credit")) return
         val returned = tasks.reapStale(Duration.ofMinutes(2))
         if (returned > 0) log.warn("Возвращено в очередь зависших задач: {}", returned)
     }
@@ -60,9 +71,9 @@ class ConveyorWorker(
         var result = "error"
         try {
             when (val outcome = stages.run(task)) {
-                StageOutcome.Done -> { tasks.done(task.id); result = "done" }
+                StageOutcome.Done -> { tasks.acknowledge(task,"DONE"); result = "done" }
                 is StageOutcome.RetryLater -> {
-                    tasks.retry(task.id, outcome.reason, outcome.delay)
+                    tasks.acknowledge(task,"PENDING",outcome.reason,outcome.delay)
                     result = "retry"
                     metrics.duration("conveyor.retry.delay", task.stage.name, outcome.delay)
                 }
@@ -70,12 +81,12 @@ class ConveyorWorker(
         } catch (e: Exception) {
             log.error("Этап {} заявки {} упал (попытка {})", task.stage, task.applicationId, task.attempts, e)
             if (task.attempts >= props.maxTaskAttempts) {
-                tasks.fail(task.id, e.message)
                 runCatching { failureHandler.escalate(task, e.message ?: e.javaClass.simpleName) }
                     .onFailure { log.error("Не удалось передать заявку {} специалисту", task.applicationId, it) }
+                tasks.acknowledge(task,"FAILED",e.message)
             } else {
                 val delay = props.retryBackoff.multipliedBy(task.attempts.toLong())
-                tasks.retry(task.id, e.message, delay)
+                tasks.acknowledge(task,"PENDING",e.message,delay.plusMillis(java.util.concurrent.ThreadLocalRandom.current().nextLong(1000)))
                 metrics.duration("conveyor.retry.delay", task.stage.name, delay)
                 result = "retry"
             }

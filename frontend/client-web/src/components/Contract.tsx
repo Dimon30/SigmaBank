@@ -4,12 +4,14 @@ import { Plate } from '@alfalab/core-components-plate';
 import { Typography } from '@alfalab/core-components-typography';
 import { useState } from 'react';
 import { Card, ErrorPlate, Fact, formatDate, formatDateTime, formatMoney, formatMonths, type ApplicationView } from '@smartcredit/shared';
-import { useSign } from '../api';
+import { useSign, useSigningStatus } from '../api';
 
 /** Подписание договора простой электронной подписью: ключ — пароль от кабинета, без SMS и визита в банк. */
 export function SignCard({ app }: { app: ApplicationView }) {
   const sign = useSign(app.id);
   const [password, setPassword] = useState('');
+  const signing = useSigningStatus(app.id, Boolean(app.offer?.presentation.canSign));
+  const pending = signing.data?.state === 'PENDING' || signing.data?.state === 'RUNNING';
   if (!app.offer?.presentation.canSign) return null;
   const o = app.offer;
   return (
@@ -27,9 +29,11 @@ export function SignCard({ app }: { app: ApplicationView }) {
         Договор подписывается простой электронной подписью (Федеральный закон № 63-ФЗ, ст. 9): ключом служит ваш пароль
         от кабинета. Банк сохранит хеш документа, поэтому его нельзя будет незаметно изменить.
       </Typography.Text>
+      {pending && <Plate view='common' title='Подписываем договор'>Запрос принят. Результат появится здесь автоматически.</Plate>}
+      {signing.data?.state === 'FAILED' && <Plate view='common' title='Не удалось подписать договор'>Попробуйте ещё раз. Подтверждённые условия сохранены.</Plate>}
       <div className='sc-sign-row'>
         <PasswordInput label='Пароль от кабинета' value={password} onChange={(_, { value }) => setPassword(value)} />
-        <Button view='accent' disabled={!password} loading={sign.isPending} onClick={() => sign.mutate(password)}>
+        <Button view='accent' disabled={!password || pending} loading={sign.isPending || pending} onClick={() => sign.mutate(password)}>
           Подписать договор
         </Button>
       </div>

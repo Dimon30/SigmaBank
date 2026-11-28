@@ -1,0 +1,131 @@
+# Run with docker compose -f docker-compose.yml -f compose.scalable.yml up -d --build
+x-runtime: &runtime
+  image: smart-credit/api:local
+  build:
+    context: ./backend
+    target: api
+  restart: unless-stopped
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+  environment: &env
+    DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-smartcredit}
+    DB_USER: ${DB_USER:-smartcredit}
+    DB_PASSWORD: ${DB_PASSWORD:-smartcredit}
+    JWT_SECRET: ${JWT_SECRET:-change-me-local-demo-secret-at-least-32-bytes}
+    MOCKS_BASE_URL: http://integration-mocks:8090
+    DOCUMENT_STORAGE: s3
+    S3_ENDPOINT: http://object-store:9000
+    S3_BUCKET: documents
+    S3_ACCESS_KEY: ${S3_ACCESS_KEY:-local-development}
+    S3_SECRET_KEY: ${S3_SECRET_KEY:-local-development-secret}
+    ASYNC_PROCESSING: 'true'
+    FLYWAY_ENABLED: 'false'
+    DB_POOL_SIZE: '6'
+    DEMO_MODE: ${DEMO_MODE:-true}
+    LLM_ENABLED: ${LLM_ENABLED:-false}
+    LLM_BASE_URL: http://llm:11434
+    LLM_MODEL: ${LLM_MODEL:-qwen3:4b-instruct-2507-q4_K_M}
+    CONVEYOR_STAGE_DELAY: ${CONVEYOR_STAGE_DELAY:-0s}
+  deploy:
+    resources:
+      limits:
+        cpus: '1'
+        memory: 768M
+
+services:
+  integration-mocks:
+    volumes: [mock-operations:/data/operations]
+  object-store:
+    image: smart-credit/object-store:local
+    build:
+      context: ./deploy/object-store
+    command: mini -dir=/data -s3.port=9000
+    restart: unless-stopped
+    environment:
+      S3_BUCKET: documents
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-local-development}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-local-development-secret}
+    volumes: [object-data:/data]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://localhost:9333/cluster/status]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *runtime
+    restart: 'no'
+    depends_on:
+      postgres: {condition: service_healthy}
+      object-store: {condition: service_healthy}
+      integration-mocks: {condition: service_healthy}
+    environment:
+      <<: *env
+      RUNTIME_ROLE: migration
+      FLYWAY_ENABLED: 'true'
+      DOCUMENTS_DIR: /data/documents
+    volumes: ['documents:/data/documents:ro']
+    healthcheck: {disable: true}
+
+  api:
+    <<: *runtime
+    ports: !reset []
+    volumes: !reset []
+    environment:
+      <<: *env
+      RUNTIME_ROLE: api
+
+  credit-worker:
+    <<: *runtime
+    environment:
+      <<: *env
+      RUNTIME_ROLE: credit
+
+  document-worker:
+    <<: *runtime
+    environment:
+      <<: *env
+      RUNTIME_ROLE: document
+    deploy:
+      resources:
+        limits: {cpus: '2', memory: 1536M}
+
+  event-gateway:
+    <<: *runtime
+    environment:
+      <<: *env
+      RUNTIME_ROLE: events
+
+  assistant-worker:
+    <<: *runtime
+    environment:
+      <<: *env
+      RUNTIME_ROLE: assistant
+
+  edge:
+    image: smart-credit/edge:local
+    build:
+      context: ./frontend
+      target: edge
+    ports: ['${API_PORT:-8080}:8080']
+    depends_on:
+      api: {condition: service_healthy}
+      event-gateway: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/actuator/health]
+      interval: 10s
+      retries: 10
+
+  client-web:
+    environment: {API_UPSTREAM: 'edge:8080'}
+    depends_on:
+      edge: {condition: service_healthy}
+  bank-web:
+    environment: {API_UPSTREAM: 'edge:8080'}
+    depends_on:
+      edge: {condition: service_healthy}
+
+volumes:
+  mock-operations:
+  object-data:
