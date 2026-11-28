@@ -233,7 +233,7 @@ class SalesReferralsTest : ApiTest() {
     fun `the referral appears in client history immediately and in the bank dossier only after submission`() {
         val agent = agent()
         val owner = client()
-        val analyst = client("analyst")
+        val analyst = client("head")
         val id = referrals.accept(owner, invite(agent).token).applicationId
         val view = queries.view(owner, id)
         val clientEvent = view.timeline.single { it.type == EventTypes.REFERRAL_ACCEPTED }

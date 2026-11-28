@@ -376,6 +376,7 @@ LLM_BASE_URL=http://host.docker.internal:11434 LLM_MODEL=<модель из olla
 | [docs/process.md](docs/process.md) | Модель кредитного процесса, роли, границы MVP |
 | [docs/state-machine.md](docs/state-machine.md) | Диаграмма состояний заявки и таблица переходов |
 | [docs/data-model.md](docs/data-model.md) | Модель данных |
+| [docs/document-storage-access.md](docs/document-storage-access.md) | Хранение документов, текущие проверки доступа и отличия целевой схемы 33 |
 | [docs/api.md](docs/api.md), [docs/api/openapi.yaml](docs/api/openapi.yaml), [docs/api/SigmaBank.postman_collection.json](docs/api/SigmaBank.postman_collection.json) | Описание API, OpenAPI-спецификация и коллекция запросов (Postman v2.1: открывается в Bruno без учётной записи) |
 | [docs/test-scenarios.md](docs/test-scenarios.md) | Тестовые сценарии и персоны |
 | [docs/sources.md](docs/sources.md) | Официальные источники форматов и правил |

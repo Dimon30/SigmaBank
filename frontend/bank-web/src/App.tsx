@@ -7,11 +7,11 @@ import { QueuePage } from './pages/QueuePage';
 
 const NAV = [
   { to: '/', title: 'Очередь заявок' },
-  { to: '/dashboard', title: 'Дашборд' },
 ];
 
 function Shell() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const nav = user?.role === 'HEAD' ? [...NAV, { to: '/dashboard', title: 'Дашборд' }] : NAV;
   const live = useEventStream(token);
   const { pathname } = useLocation();
   useLayoutEffect(() => {
@@ -21,14 +21,15 @@ function Shell() {
   }, [pathname]);
   return (
     <>
-      <AppHeader product='РАБОЧЕЕ МЕСТО' nav={NAV} live={live} />
+      <AppHeader product='РАБОЧЕЕ МЕСТО' nav={nav} live={live} />
       <div className='sigma-route' key={pathname}><Outlet /></div>
-      <footer className='sigma-footer'><Link to='/'>SigmaBank © 2026</Link><span>Рабочее место кредитного аналитика</span><Link to='/dashboard'>Дашборд ↗</Link></footer>
+      <footer className='sigma-footer'><Link to='/'>SigmaBank © 2026</Link><span>Рабочее место кредитного аналитика</span>{user?.role === 'HEAD' && <Link to='/dashboard'>Дашборд ↗</Link>}</footer>
     </>
   );
 }
 
 export function App() {
+  const { user } = useAuth();
   const { pathname } = useLocation();
   useEffect(() => {
     const title = pathname === '/login' ? 'Вход для сотрудников' : pathname === '/dashboard' ? 'Дашборд' : pathname.startsWith('/applications/') ? 'Досье заявки' : 'Очередь заявок';
@@ -59,7 +60,7 @@ export function App() {
         >
           <Route index element={<QueuePage />} />
           <Route path='applications/:id' element={<DossierPage />} />
-          <Route path='dashboard' element={<DashboardPage />} />
+          <Route path='dashboard' element={user?.role === 'HEAD' ? <DashboardPage /> : <Navigate to='/' replace />} />
         </Route>
         <Route path='*' element={<Navigate to='/' replace />} />
       </Routes>

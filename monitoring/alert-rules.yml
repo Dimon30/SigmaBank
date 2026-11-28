@@ -1,0 +1,102 @@
+groups:
+  - name: service-availability
+    rules:
+      - alert: ApiUnavailable
+        expr: probe_success{job="http-probes", component="api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: api
+        annotations:
+          summary: "API недоступен"
+          description: "Проверка readiness API завершается ошибкой или цель не обнаружена не менее 2 минут."
+
+      - alert: ClientSiteUnavailable
+        expr: probe_success{job="http-probes", component="client-site"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: client-site
+        annotations:
+          summary: "Клиентский сайт недоступен"
+          description: "HTTP-проверка клиентского сайта не проходит не менее 2 минут."
+
+      - alert: BankSiteUnavailable
+        expr: probe_success{job="http-probes", component="bank-site"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: bank-site
+        annotations:
+          summary: "Сайт рабочего места банка недоступен"
+          description: "HTTP-проверка рабочего места банка не проходит не менее 2 минут."
+
+      - alert: MonitoringTargetUnavailable
+        expr: up{job=~"prometheus|alertmanager|blackbox|api|workers"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: monitoring
+        annotations:
+          summary: "Не отвечает компонент мониторинга или API"
+          description: "Сбор метрик {{ $labels.job }} с {{ $labels.instance }} не проходит не менее 2 минут."
+
+  - name: application-saturation
+    rules:
+      - alert: ApiHighServerErrorRate
+        expr: |
+          (
+            sum by (environment) (rate(http_server_requests_seconds_count{job="api", status=~"5.."}[5m]))
+            /
+            sum by (environment) (rate(http_server_requests_seconds_count{job="api"}[5m]))
+          ) > 0.05
+          and sum by (environment) (rate(http_server_requests_seconds_count{job="api"}[5m])) > 0.1
+        for: 10m
+        labels:
+          severity: critical
+          component: api
+        annotations:
+          summary: "У API устойчиво высокая доля ошибок 5xx"
+          description: "Более 5% запросов завершаются 5xx в течение 10 минут при наличии трафика."
+
+      - alert: ApiHighP95Latency
+        expr: |
+          histogram_quantile(0.95, sum by (le, environment) (rate(http_server_requests_seconds_bucket{job="api"}[5m]))) > 2
+          and sum by (environment) (rate(http_server_requests_seconds_count{job="api"}[5m])) > 0.1
+        for: 10m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: "Высокая задержка API"
+          description: "p95 времени ответа API выше 2 секунд в течение 10 минут при наличии трафика."
+
+      - alert: ConveyorQueueStalled
+        expr: conveyor_queue_oldest_ready_seconds{job="api"} > 300
+        for: 5m
+        labels:
+          severity: warning
+          component: conveyor
+        annotations:
+          summary: "Задачи конвейера долго ждут обработки"
+          description: "Самая старая готовая задача ждёт более 5 минут. Проверьте API workers и очередь."
+
+      - alert: ConveyorQueueBacklog
+        expr: conveyor_queue_ready{job="api"} > 100
+        for: 10m
+        labels:
+          severity: warning
+          component: conveyor
+        annotations:
+          summary: "Растёт очередь задач конвейера"
+          description: "Более 100 готовых задач остаются в очереди не менее 10 минут."
+
+      - alert: BackgroundJobsFailed
+        expr: background_jobs{job="api", state="FAILED", kind=~"DOCUMENT|SIGN"} > 0
+        for: 10m
+        labels:
+          severity: warning
+          component: background-jobs
+        annotations:
+          summary: "Есть устойчиво упавшие фоновые задачи"
+          description: "Для типа {{ $labels.kind }} есть FAILED-задачи не менее 10 минут. LLM-задачи исключены как опциональные."

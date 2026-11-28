@@ -7,9 +7,9 @@ class DashboardTest : ApiTest() {
 
     @Test
     fun `дашборд — воронка, текущая очередь, источники и причины, клиенту недоступен`() {
-        val analyst = tokenFor("analyst")
+        val head = tokenFor("head")
         mvc.get("/api/v1/bank/dashboard") {
-            header("Authorization", "Bearer $analyst")
+            header("Authorization", "Bearer $head")
             param("days", "30")
         }.andExpect {
             status { isOk() }
@@ -22,6 +22,8 @@ class DashboardTest : ApiTest() {
             jsonPath("$.sources") { isArray() }
             jsonPath("$.reasons") { isArray() }
         }
+        mvc.get("/api/v1/bank/dashboard") { header("Authorization", "Bearer ${tokenFor("analyst")}") }
+            .andExpect { status { isNotFound() } }
         mvc.get("/api/v1/bank/dashboard") { header("Authorization", "Bearer ${tokenFor("demo-coffee")}") }
             .andExpect { status { isForbidden() } }
     }

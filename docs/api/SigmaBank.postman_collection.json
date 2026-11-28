@@ -964,26 +964,11 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{analystToken}}"
+                "value": "Bearer {{headToken}}"
               }
             ],
             "url": {
               "raw": "{{baseUrl}}/bank/applications?group=REVIEW"
-            }
-          }
-        },
-        {
-          "name": "Досье",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{analystToken}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/bank/applications/{{metalApplicationId}}"
             }
           }
         },
@@ -999,6 +984,21 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/bank/applications/{{metalApplicationId}}/assign"
+            }
+          }
+        },
+        {
+          "name": "Досье",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{analystToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bank/applications/{{metalApplicationId}}"
             }
           }
         },

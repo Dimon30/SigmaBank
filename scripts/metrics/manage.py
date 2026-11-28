@@ -50,18 +50,44 @@ def version():
 
 def settings():
     OUT.mkdir(exist_ok=True)
+    os.chmod(OUT, 0o700)
     file = OUT / 'monitoring.env'
     if not file.exists():
         with file.open('x') as stream:
             os.chmod(file, 0o600)
             for name in ('METRICS_DB_PASSWORD', 'METRICS_READER_PASSWORD', 'METRICS_INGEST_TOKEN', 'GRAFANA_PASSWORD'):
                 stream.write(f'{name}={secrets.token_hex(24)}\n')
-    return dict(line.split('=', 1) for line in file.read_text().splitlines() if line and not line.startswith('#'))
+    config = dict(line.split('=', 1) for line in file.read_text().splitlines() if line and not line.startswith('#'))
+    for name in ('METRICS_DB_PASSWORD', 'METRICS_READER_PASSWORD', 'METRICS_INGEST_TOKEN', 'GRAFANA_PASSWORD'):
+        if not config.get(name):
+            config[name] = secrets.token_hex(24)
+    file.write_text(''.join(f'{name}={value}\n' for name, value in config.items()))
+    os.chmod(file, 0o600)
+    secret_defaults = {
+        'telegram-bot-token': '',
+        'telegram-chat-id': '0\n',
+        'monitoring-heartbeat-curl.conf': '',
+    }
+    for name, initial in secret_defaults.items():
+        secret_file = OUT / name
+        if not secret_file.exists():
+            secret_file.write_text(initial)
+            os.chmod(secret_file, 0o644)
+    bot_token = (OUT / 'telegram-bot-token').read_text().strip()
+    chat_id = (OUT / 'telegram-chat-id').read_text().strip()
+    alertmanager_config = MONITORING / ('alertmanager.yml' if bot_token and chat_id.lstrip('-').isdigit() else 'alertmanager.disabled.yml')
+    (OUT / 'alertmanager.yml').write_text(alertmanager_config.read_text())
+    os.chmod(OUT / 'alertmanager.yml', 0o644)
+    return config
 
 
 def monitor(*args):
     settings()
-    command(['docker', 'compose', '--env-file', OUT / 'monitoring.env', '-f', MONITORING / 'compose.yml', *args])
+    env_files = []
+    if (ROOT / '.env').exists():
+        env_files.extend(['--env-file', ROOT / '.env'])
+    env_files.extend(['--env-file', OUT / 'monitoring.env'])
+    command(['docker', 'compose', *env_files, '-f', MONITORING / 'compose.yml', *args])
 
 
 def post(route, data, url=None, token=None):
@@ -285,7 +311,7 @@ def benchmark(upload=True, repetitions=3):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['up', 'down', 'credentials', 'package', 'import', 'benchmark', 'sync', 'version', 'deployment'])
+    parser.add_argument('action', choices=['up', 'down', 'credentials', 'package', 'import', 'benchmark', 'sync', 'version', 'deployment', 'telegram-setup'])
     parser.add_argument('files', nargs='*')
     parser.add_argument('--no-upload', action='store_true')
     parser.add_argument('--repetitions', type=int, default=3, help='Independent benchmark repetitions (3–10)')
@@ -296,11 +322,28 @@ def main():
             command(['docker', 'network', 'create', '--label', 'com.docker.compose.project=smart-credit',
                      '--label', 'com.docker.compose.network=default', 'smart-credit_default'])
         monitor('up', '-d', '--build', '--wait', '--wait-timeout', '180')
+        monitor('up', '-d', '--force-recreate', 'monitoring-watchdog')
         print('Grafana: http://localhost:3030 — credentials: make metrics-credentials')
+        if not (OUT / 'telegram-bot-token').read_text().strip() or not (OUT / 'telegram-chat-id').read_text().strip():
+            print('Telegram delivery is disabled. Run make metrics-telegram-setup after creating a bot and chat.')
     elif args.action == 'down':
         monitor('down')
     elif args.action == 'credentials':
         print('Login: developer\nPassword: ' + settings()['GRAFANA_PASSWORD'])
+    elif args.action == 'telegram-setup':
+        import getpass
+        settings()
+        token = getpass.getpass('Telegram bot token: ').strip()
+        chat_id = input('Telegram chat ID: ').strip()
+        if not token or not chat_id.lstrip('-').isdigit():
+            raise SystemExit('A non-empty bot token and an integer chat ID are required.')
+        for name, value in (('telegram-bot-token', token + '\n'), ('telegram-chat-id', chat_id + '\n')):
+            secret_file = OUT / name
+            secret_file.write_text(value)
+            os.chmod(secret_file, 0o644)
+        settings()
+        monitor('up', '-d', '--force-recreate', 'alertmanager')
+        print('Telegram receiver enabled. Trigger a short monitoring alert to verify the bot can post to this chat.')
     elif args.action == 'version':
         print(version())
     elif args.action == 'deployment':

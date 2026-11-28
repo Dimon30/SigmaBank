@@ -1,6 +1,7 @@
 """Проверки доставки без SSH, сборки образов и изменения рабочего стенда."""
 from support import ROOT
 import json
+import io
 import os
 from pathlib import Path
 import shutil
@@ -25,8 +26,23 @@ class ReleaseTests(unittest.TestCase):
         self.run_id = f'{os.getpid()}-1'
         self.archive = Path(f'/tmp/sigmabank-{self.run_id}.tar')
         self.addCleanup(self.archive.unlink, missing_ok=True)
+        self.secrets_dir = Path(f'/tmp/sigmabank-{self.run_id}')
+        self.secrets_dir.mkdir(exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.secrets_dir, ignore_errors=True)
+        with tarfile.open(self.secrets_dir / 'monitoring-secrets.tar', 'w') as secrets:
+            for name, value in {
+                'telegram-bot-token': '123456:test-token',
+                'telegram-chat-id': '-123456',
+                'monitoring-heartbeat-curl.conf': 'url = "https://example.test/heartbeat"\n',
+                'runtime.env': 'METRICS_ENVIRONMENT=production\nAPPLICATION_NETWORK=smart-credit_default\nPUBLIC_API_URL=http://api:8080/actuator/health/readiness\nPUBLIC_CLIENT_URL=http://client-web:8080/\nPUBLIC_BANK_URL=http://bank-web:8080/\n',
+            }.items():
+                data = value.encode()
+                entry = tarfile.TarInfo(name)
+                entry.size = len(data)
+                secrets.addfile(entry, io.BytesIO(data))
         with tarfile.open(self.archive, 'w') as archive:
             archive.add(ROOT / 'deploy/compose.production.yml', arcname='deploy/compose.production.yml')
+            archive.add(ROOT / 'monitoring/compose.yml', arcname='monitoring/compose.yml')
         self.bin = self.home / 'bin'
         self.bin.mkdir()
         self.log = self.home / 'commands.jsonl'
@@ -36,13 +52,15 @@ class ReleaseTests(unittest.TestCase):
 import json, os, sys
 with open(os.environ['COMMAND_LOG'], 'a') as log:
     log.write(json.dumps(sys.argv[1:]) + '\\n')
+if os.environ.get('FAIL_MONITORING') and 'sigma-metrics' in sys.argv and 'up' in sys.argv:
+    sys.exit(43)
 if os.environ.get('FAIL_COMMAND') in sys.argv[1:]:
     sys.exit(42)
 if sys.argv[-2:] == ['printenv', 'PUBLIC_IP']:
     sys.stdin.read()  # compose exec также может присоединить stdin SSH.
     print('192.0.2.40')
 # Compose --wait считает завершившийся одноразовый контейнер ошибкой.
-if 'up' in sys.argv and '--wait' in sys.argv and ('api' not in sys.argv or 'llm-init' in sys.argv):
+if 'smart-credit' in sys.argv and 'up' in sys.argv and '--wait' in sys.argv and ('api' not in sys.argv or 'llm-init' in sys.argv):
     sys.exit(17)
 # По умолчанию compose run забирает stdin, включая остаток SSH-скрипта bash -s.
 if 'run' in sys.argv and '--interactive=false' not in sys.argv:
@@ -71,6 +89,8 @@ printf '%s\\n' '{"schemaVersion":"1"}'
 
     def assert_compose_env_order(self):
         for command in self.commands():
+            if 'sigma-metrics' in command:
+                continue
             env_files = [Path(command[i + 1]) for i, arg in enumerate(command) if arg == '--env-file']
             self.assertEqual(env_files, [self.root / 'shared/public-ip.env', self.root / 'shared/.env'])
 
@@ -124,6 +144,26 @@ printf '%s\\n' '{"schemaVersion":"1"}'
         self.assertIn('--no-build', commands[2])
         self.assertFalse(self.archive.exists())
 
+    def test_monitoring_failure_does_not_promote_release(self):
+        result = self.release(FAIL_MONITORING='1')
+        self.assertEqual(result.returncode, 43)
+        self.assertEqual((self.root / 'current').resolve(), self.previous)
+        self.assertFalse(self.secrets_dir.exists())
+
+    def test_monitoring_is_started_and_secrets_are_cleaned(self):
+        result = self.release()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        commands = self.commands()
+        monitoring = [cmd for cmd in commands if 'sigma-metrics' in cmd]
+        self.assertTrue(any('up' in cmd and '--wait' in cmd for cmd in monitoring))
+        self.assertTrue(any('document-backup' in cmd for cmd in commands))
+        self.assertFalse(self.secrets_dir.exists())
+        monitoring_env = (self.root / 'shared/monitoring.env').read_text()
+        self.assertIn('PUBLIC_API_URL=https://192.0.2.40/api/v1/system/info', monitoring_env)
+        self.assertIn('PUBLIC_CLIENT_URL=https://192.0.2.40/', monitoring_env)
+        self.assertIn('PUBLIC_BANK_URL=https://192.0.2.40:8444/', monitoring_env)
+        self.assertEqual((self.root / 'shared/monitoring.env').stat().st_mode & 0o777, 0o600)
+
     def test_failed_build_does_not_update_containers_or_current(self):
         result = self.release(FAIL_COMMAND='build')
         self.assertEqual(result.returncode, 42)
@@ -156,6 +196,8 @@ printf '%s\\n' '{"schemaVersion":"1"}'
             self.assertEqual(Path(services[service]['build']['context']), release / directory)
         self.assertEqual({name for name, service in services.items() if service.get('ports')}, {'gateway'})
         self.assertEqual({int(p['published']) for p in services['gateway']['ports']}, {80, 443, 8444, 8445, 8446})
+        self.assertTrue(set(services['api']['networks']) & set(services['postgres']['networks']))
+        self.assertTrue(set(services['api']['networks']) & set(services['integration-mocks']['networks']))
         self.assertTrue(set(services['gateway']['networks']).isdisjoint(services['postgres']['networks']))
         self.assertTrue(set(services['certbot']['networks']).isdisjoint(services['postgres']['networks']))
 

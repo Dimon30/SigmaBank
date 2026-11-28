@@ -52,6 +52,7 @@ services:
       DB_USER: ${DB_USER:-smartcredit}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      REQUIRE_HTTPS: ${REQUIRE_HTTPS:-true}
       MOCKS_BASE_URL: http://integration-mocks:8090
       LLM_ENABLED: ${LLM_ENABLED:-true}
       LLM_PROVIDER: ${LLM_PROVIDER:-OLLAMA}
@@ -65,15 +66,40 @@ services:
       DEMO_MODE: ${DEMO_MODE:-true}
       LOG_FORMAT: ${SC_LOG_FORMAT:-logstash}
       DOCUMENTS_DIR: /data/documents
+      DOCUMENTS_TEMP_DIR: /data/documents/.tmp
+      DOCUMENT_MASTER_KEY_FILE: /data/keys/document-master-key
       APP_COMMIT: ${APP_COMMIT:-unknown}
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=55 -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
       - documents:/data/documents
+      - document-keys:/data/keys
     expose:
       - "8080"
     networks: [default, web]
+    logging: *default-logging
+
+  document-backup:
+    build:
+      context: ..
+      dockerfile: ops/document-backup/Dockerfile
+    image: smart-credit/document-backup:production
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${DB_NAME:-smartcredit}
+      PGUSER: ${DB_USER:-smartcredit}
+      PGPASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      TZ: ${TZ:-Europe/Moscow}
+      BACKUP_RETENTION_DAYS: ${DOCUMENT_BACKUP_RETENTION_DAYS:-30}
+    volumes:
+      - documents:/data/documents:ro
+      - document-backups:/backups
+      - document-backup-keys:/run/backup-keys
     logging: *default-logging
 
   client-web:
@@ -179,6 +205,9 @@ services:
 volumes:
   pgdata:
   documents:
+  document-keys:
+  document-backups:
+  document-backup-keys:
   ollama:
   letsencrypt:
   acme-webroot:

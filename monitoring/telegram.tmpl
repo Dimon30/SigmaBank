@@ -1,0 +1,30 @@
+{{ define "telegram.title" -}}
+{{- if eq .Status "firing" -}}🚨{{ else -}}✅{{ end -}}
+{{- if .CommonLabels.severity }} [{{ .CommonLabels.severity | toUpper }}]{{ end }}
+ {{ .CommonLabels.alertname }}
+{{- end }}
+
+{{ define "telegram.message" -}}
+<b>{{ template "telegram.title" . }}</b>
+Среда: <code>{{ .CommonLabels.environment | html }}</code>
+{{- if .CommonLabels.component }}
+Компонент: <code>{{ .CommonLabels.component | html }}</code>
+{{- else if .CommonLabels.job }}
+Компонент: <code>{{ .CommonLabels.job | html }}</code>
+{{- end }}
+{{ range .Alerts }}
+Причина: {{ .Annotations.summary | html }}
+{{- if .Annotations.description }}
+{{ .Annotations.description | html }}
+{{- end }}
+Начало: {{ .StartsAt.Format "2006-01-02 15:04:05 MST" }}
+{{- if .Annotations.runbook_url }}
+Диагностика: <a href="{{ .Annotations.runbook_url }}">открыть график или цели</a>
+{{- else if .GeneratorURL }}
+Диагностика: <a href="{{ .GeneratorURL | html }}">Prometheus</a>
+{{- end }}
+{{- if eq .Status "resolved" }}
+Восстановлено: {{ .EndsAt.Format "2006-01-02 15:04:05 MST" }}
+{{- end }}
+{{ end -}}
+{{- end }}

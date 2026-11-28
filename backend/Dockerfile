@@ -46,7 +46,7 @@ USER root
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-rus \
  && rm -rf /var/lib/apt/lists/* \
- && mkdir -p /data/documents && chown app:app /data/documents
+ && mkdir -p /data/documents/.tmp /data/keys && chown -R app:app /data/documents /data/keys
 COPY --from=build /workspace/api/build/libs/api.jar /app/app.jar
 USER app
 EXPOSE 8080

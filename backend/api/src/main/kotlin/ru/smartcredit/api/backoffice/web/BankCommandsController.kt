@@ -25,6 +25,11 @@ class BankCommandsController(private val bank: BankService) {
     @Operation(operationId = "assign", summary = "Взять заявку в работу")
     fun assign(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID) = bank.assign(CurrentUser.from(jwt), id)
 
+    @PostMapping("/{id}/assign/{assigneeId}")
+    @Operation(operationId = "assignToAnalyst", summary = "Назначить заявку аналитику из портфеля руководителя")
+    fun assignToAnalyst(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @PathVariable assigneeId: UUID) =
+        bank.assign(CurrentUser.from(jwt), id, assigneeId)
+
     @PostMapping("/{id}/decision")
     @Operation(operationId = "decide", summary = "Решение специалиста по заявке на ручном рассмотрении (одобрить, иные условия, отказ)")
     fun decide(

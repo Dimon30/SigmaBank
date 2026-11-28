@@ -44,7 +44,7 @@ class BankCommandTransactionTest : ApiTest() {
     @ParameterizedTest
     @EnumSource(Command::class)
     fun `ошибка чтения досье откатывает команду и допускает успешный повтор`(command: Command) {
-        val app = applicationInReview()
+        val app = applicationInReview(command)
         val employee = users.findByLogin("analyst")!!
         val user = CurrentUser(employee.id, employee.role, employee.companyId, employee.fullName)
         val key = UUID.randomUUID().toString()
@@ -98,7 +98,7 @@ class BankCommandTransactionTest : ApiTest() {
         Command.REQUEST_INFO -> service.requestInfo(user, id, EmployeeInfoRequest("Уточните годовую выручку", listOf("ОФР")))
     }
 
-    private fun applicationInReview(): Application {
+    private fun applicationInReview(command: Command): Application {
         val body = mvc.post("/api/v1/client/applications") {
             header("Authorization", "Bearer ${tokenFor("demo-metal")}")
             contentType = MediaType.APPLICATION_JSON
@@ -106,6 +106,8 @@ class BankCommandTransactionTest : ApiTest() {
         }.andExpect { status { isCreated() } }.andReturn().response.contentAsString
         val id = UUID.fromString(apiJson(body).get("id").asString())
         jdbc.sql("update applications set status = 'MANUAL_REVIEW', submitted_at = now() where id = :id").param("id", id).update()
+        if (command != Command.ASSIGN) jdbc.sql("update applications set assignee_id = :user where id = :id")
+            .param("user", users.findByLogin("analyst")!!.id).param("id", id).update()
         return applications.findById(id)!!
     }
 }

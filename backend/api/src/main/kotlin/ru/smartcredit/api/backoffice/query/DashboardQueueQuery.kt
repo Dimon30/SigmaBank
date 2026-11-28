@@ -8,7 +8,7 @@ import ru.smartcredit.api.backoffice.ReviewSla
 /** Очередь и SLA на текущий момент, независимо от периода когорты. */
 @Service
 internal class DashboardQueueQuery(private val jdbc: JdbcClient) {
-    fun current(): DashboardNow {
+    fun current(headId: java.util.UUID): DashboardNow {
         return jdbc.sql(
             """
             select
@@ -19,8 +19,9 @@ internal class DashboardQueueQuery(private val jdbc: JdbcClient) {
                     a.updated_at) < now() - interval '${ReviewSla.HOURS} hours') as overdue,
                 count(*) filter (where a.status in ('INFO_REQUESTED', 'APPROVED', 'COUNTER_OFFER', 'OFFER_ACCEPTED')) as waiting_client
             from applications a
+            where exists(select 1 from head_company_portfolio hp where hp.company_id=a.company_id and hp.head_id=:head and hp.revoked_at is null)
             """,
-        ).query { rs, _ ->
+        ).param("head", headId).query { rs, _ ->
             DashboardNow(rs.getInt("in_conveyor"), rs.getInt("waiting_specialist"), rs.getInt("overdue"), rs.getInt("waiting_client"))
         }.single()
     }

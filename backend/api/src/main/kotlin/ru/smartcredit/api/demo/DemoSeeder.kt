@@ -4,6 +4,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
 import org.springframework.security.crypto.password.PasswordEncoder
+import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import ru.smartcredit.api.auth.Role
 import ru.smartcredit.api.auth.User
@@ -27,6 +28,7 @@ class DemoSeeder(
     private val companies: CompanyRepository,
     private val companyService: CompanyService,
     private val passwords: PasswordEncoder,
+    private val jdbc: JdbcClient,
     private val sales: SalesDemo,
 ) : ApplicationRunner {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -62,6 +64,14 @@ class DemoSeeder(
             "Кредитный аналитик", null, "Очередь заявок, досье, решения по нестандартным заявкам, дашборд", 101))
         users.insert(User(UUID.randomUUID(), "head", hash, Role.HEAD, "Руководов Олег Павлович",
             "Руководитель кредитования МСБ", null, "Дашборд конвейера, решения сверх лимита аналитика (30 млн ₽)", 102))
+
+        // Демо-руководитель получает портфель компаний, а право на оригиналы хранится отдельно.
+        jdbc.sql("""insert into head_company_portfolio(company_id,head_id,granted_by)
+            select c.id,h.id,h.id from companies c cross join users h where h.login='head'
+            on conflict(company_id,head_id) do nothing""").update()
+        jdbc.sql("""insert into company_document_grants(company_id,user_id,granted_by)
+            select c.id,h.id,h.id from companies c cross join users h where h.login='head'
+            on conflict(company_id,user_id) do nothing""").update()
 
         personas.forEach { p ->
             companies.findByInn(p.inn)?.takeIf { it.registrySyncedAt == null }?.let {

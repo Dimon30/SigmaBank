@@ -158,10 +158,10 @@ class ConveyorFlowTest(@Autowired private val mapper: JsonMapper) {
         val decided = awaitStatus(token, id, "APPROVED", "COUNTER_OFFER", "MANUAL_REVIEW", "REJECTED")
         assertThat(decided.get("status").asString()).isIn("APPROVED", "COUNTER_OFFER")
         assertThat(decided.get("timeline").items().map { it.path("title").asString("") })
-            .contains("Вы ответили на запрос банка", "Вы приложили документ Декларация УСН.pdf")
+            .contains("Вы ответили на запрос банка", "Вы приложили документ")
 
-        val analyst = token("analyst")
-        val dossier = call(analyst, "GET", "/bank/applications/$id")
+        val head = token("head")
+        val dossier = call(head, "GET", "/bank/applications/$id")
         val metrics = dossier.get("decisions").items().last().get("metrics")
         assertThat(metrics.get("verifiedRevenueSource").asString()).isEqualTo("декларация по УСН за ${DocumentEvidencePolicy.latestYear()} г., стр. 113")
         assertThat(dossier.get("documents").items().single().get("usedAsEvidence").asBoolean()).isTrue()
@@ -175,7 +175,7 @@ class ConveyorFlowTest(@Autowired private val mapper: JsonMapper) {
         call(token, "POST", "/client/applications/$id/info-response", """{"answer":"Документы пришлю позже, выручка около 14 млн"}""")
         val app = awaitStatus(token, id, "MANUAL_REVIEW", "APPROVED", "COUNTER_OFFER", "REJECTED")
         assertThat(app.get("status").asString()).isEqualTo("MANUAL_REVIEW")
-        val dossier = call(token("analyst"), "GET", "/bank/applications/$id")
+        val dossier = call(token("head"), "GET", "/bank/applications/$id")
         assertThat(dossier.get("decisions").items().last().get("reasons").items().map { it.get("code").asString() })
             .contains("REVENUE_NOT_CONFIRMED")
     }
@@ -262,7 +262,7 @@ class ConveyorFlowTest(@Autowired private val mapper: JsonMapper) {
         awaitStatus(client, id, "MANUAL_REVIEW")
 
         val analyst = token("analyst")
-        val queue = call(analyst, "GET", "/bank/applications?group=REVIEW")
+        val queue = call(token("head"), "GET", "/bank/applications?group=REVIEW")
         val item = queue.get("items").items().first { it.get("id").asString() == id }
         assertThat(item.get("flags").items().map { it.asString() }).contains("Сумма выше авто-лимита")
 

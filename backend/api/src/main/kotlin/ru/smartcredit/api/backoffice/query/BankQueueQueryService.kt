@@ -6,6 +6,7 @@ import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.assessment.Outcome
 import ru.smartcredit.api.assessment.Reason
 import ru.smartcredit.api.auth.CurrentUser
+import ru.smartcredit.api.auth.Role
 import ru.smartcredit.api.backoffice.QueueGroup
 import ru.smartcredit.api.backoffice.QueueItem
 import ru.smartcredit.api.backoffice.QueueResponse
@@ -24,8 +25,13 @@ class BankQueueQueryService(private val jdbc: JdbcClient, private val json: Json
         if (page !in 0..100000 || size !in 1..500) {
             throw BadRequestException("INVALID_PAGE", "Некорректный номер страницы или размер выборки")
         }
-        val countsByStatus = jdbc.sql("select a.status, count(*) as n from applications a where $BANK_VISIBLE group by a.status")
-            .query { rs, _ -> ApplicationStatus.valueOf(rs.getString("status")) to rs.getInt("n") }.list().toMap()
+        val accessFilter = when (user.role) {
+            Role.UNDERWRITER -> "and a.assignee_id = :user"
+            Role.HEAD -> "and exists(select 1 from head_company_portfolio hp where hp.company_id = a.company_id and hp.head_id = :user and hp.revoked_at is null)"
+            Role.CLIENT, Role.SALES_AGENT -> "and 1 = 0"
+        }
+        val countsByStatus = jdbc.sql("select a.status, count(*) as n from applications a where $BANK_VISIBLE $accessFilter group by a.status")
+            .param("user", user.id).query { rs, _ -> ApplicationStatus.valueOf(rs.getString("status")) to rs.getInt("n") }.list().toMap()
         val counts = QueueGroup.entries.associateWith { g -> g.statuses.sumOf { countsByStatus[it] ?: 0 } }
         val groupFilter = if (group == null) "" else "and a.status in (:statuses)"
         val statement = jdbc.sql(
@@ -41,7 +47,7 @@ class BankQueueQueryService(private val jdbc: JdbcClient, private val json: Json
             left join users u on u.id = a.assignee_id
             left join lateral (select score, grade from scoring_results where application_id = a.id order by id desc limit 1) s on true
             left join lateral (select recommendation, reasons from decisions where application_id = a.id order by id desc limit 1) d on true
-            where $BANK_VISIBLE $groupFilter
+            where $BANK_VISIBLE $accessFilter $groupFilter
               and (:mine = false or a.assignee_id = :user)
               and (:query = '' or strpos(lower(a.number), :query) > 0
                    or strpos(lower(coalesce(c.brand, c.short_name, c.full_name, c.inn)), :query) > 0 or strpos(c.inn, :query) > 0)
