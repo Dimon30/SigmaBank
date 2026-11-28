@@ -1,0 +1,14 @@
+#!/usr/bin/env python3
+"""Use the project's existing OCR image when the host has no native Tesseract."""
+import os
+import sys
+from pathlib import Path
+
+arguments = sys.argv[1:]
+command = ['docker', 'run', '--rm', '--user', f'{os.getuid()}:{os.getgid()}']
+if arguments and not arguments[0].startswith('-'):
+    source = Path(arguments[0]).resolve(strict=True)
+    command += ['-v', f'{source.parent}:/ocr-input:ro']
+    arguments[0] = f'/ocr-input/{source.name}'
+command += ['--entrypoint', 'tesseract', os.environ.get('TEST_API_IMAGE', 'smart-credit/api:local'), *arguments]
+os.execvp(command[0], command)

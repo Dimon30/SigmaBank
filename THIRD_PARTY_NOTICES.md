@@ -98,7 +98,7 @@
 
 | Компонент | Версия | Лицензия | Как используется |
 |---|---|---|---|
-| Playwright (`@playwright/test`) | 1.63.0 | Apache-2.0 | Сквозной тест в браузере (`e2e/`). Браузеры Playwright не скачиваются: тест управляет уже установленным Google Chrome (`channel: 'chrome'`), сам Chrome в решение не входит |
+| Playwright (`@playwright/test`) | 1.63.0 | Apache-2.0 | Сквозной тест в браузере (`tests/e2e/`). Браузеры Playwright не скачиваются: тест управляет уже установленным Google Chrome (`channel: 'chrome'`), сам Chrome в решение не входит |
 
 ## Сайт документации
 

@@ -56,8 +56,8 @@ def objects_cte(assessment):
         CASE WHEN metric='cycles' THEN 'Группы связанных компонентов: ' ELSE 'Нарушенные зависимости: ' END||object_context
       WHEN source_file IS NOT NULL THEN source_file||CASE WHEN source_line IS NOT NULL THEN ':'||source_line::text ELSE '' END
       WHEN component='runtime' THEN 'Серия runtime-метрик; не отдельная функция'
-      WHEN component='load' THEN 'scripts/metrics/load.js — контрольный сценарий'
-      WHEN entity IN ('browser-journey','LCP','INP','CLS','browser') THEN 'e2e/tests/ — уровень браузерного сценария'
+      WHEN component='load' THEN 'tests/load/scenario.js — контрольный сценарий'
+      WHEN entity IN ('browser-journey','LCP','INP','CLS','browser') THEN 'tests/e2e/specs/ — уровень браузерного сценария'
       WHEN entity='api' THEN 'backend/api — покрытие всего модуля'
       WHEN entity='project' THEN 'Уровень графа зависимостей; состав ниже'
       ELSE 'Место в исходниках не сохранено в этом снимке' END AS source_location

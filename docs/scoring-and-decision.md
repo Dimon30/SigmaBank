@@ -59,7 +59,7 @@
 
 ## Демо-персоны и ожидаемые решения
 
-Проверяются скриптом `python3 scripts/demo_scenarios.py` (входит в `make check`):
+Проверяются скриптом `python3 tests/api/demo_scenarios.py` (входит в `make check`):
 
 | Персона | Запрос | Решение | Почему |
 |---|---|---|---|

@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.SourceSetContainer
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 
@@ -13,18 +15,25 @@ dependencies {
     metricsTools("org.ow2.asm:asm:9.8")
     metricsTools("org.jetbrains.kotlin:kotlin-compiler-embeddable:2.3.21")
 }
+val compileMetrics by tasks.registering(JavaCompile::class) {
+    source(rootDir.resolve("../scripts/metrics/BackendMetrics.java"), rootDir.resolve("../tests/tooling/BackendMetricsSelfTest.java"))
+    classpath = metricsTools
+    destinationDirectory.set(layout.buildDirectory.dir("metrics-tools"))
+    javaCompiler.set(javaToolchains.compilerFor { languageVersion.set(JavaLanguageVersion.of(21)) })
+}
 tasks.register<JavaExec>("codeMetrics") {
     dependsOn(":api:classes", ":fns-common:classes", ":integration-mocks:classes")
-    classpath = metricsTools
-    mainClass.set(rootDir.resolve("../scripts/metrics/BackendMetrics.java").absolutePath)
+    dependsOn(compileMetrics)
+    classpath = metricsTools + files(compileMetrics.flatMap { it.destinationDirectory })
+    mainClass.set("BackendMetrics")
     args(rootDir.absolutePath, rootDir.resolve("../.metrics/backend-code.json").absolutePath)
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) })
     outputs.upToDateWhen { false }
 }
 tasks.register<JavaExec>("metricsSelfTest") {
-    classpath = metricsTools
-    mainClass.set(rootDir.resolve("../scripts/metrics/BackendMetrics.java").absolutePath)
-    args("--self-test")
+    dependsOn(compileMetrics)
+    classpath = metricsTools + files(compileMetrics.flatMap { it.destinationDirectory })
+    mainClass.set("BackendMetricsSelfTest")
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) })
 }
 
@@ -44,7 +53,17 @@ subprojects {
     }
 
     plugins.withId("org.jetbrains.kotlin.jvm") {
+        apply(plugin = "jacoco")
+        extensions.configure<JacocoPluginExtension> { toolVersion = "0.8.14" }
+        tasks.named<Test>("test") { finalizedBy("jacocoTestReport") }
+        tasks.named<JacocoReport>("jacocoTestReport") {
+            reports { xml.required.set(true); html.required.set(true) }
+        }
+        extensions.configure<SourceSetContainer> {
+            named("test") { resources.setSrcDirs(listOf(rootDir.resolve("../tests/backend/${project.name}/resources"))) }
+        }
         extensions.configure<KotlinJvmProjectExtension> {
+            sourceSets.named("test") { kotlin.setSrcDirs(listOf(rootDir.resolve("../tests/backend/${project.name}/kotlin"))) }
             jvmToolchain(21)
             compilerOptions {
                 jvmTarget.set(JvmTarget.JVM_21)
@@ -53,7 +72,14 @@ subprojects {
         }
     }
 
+    tasks.withType<KotlinCompile>().configureEach {
+        if (name == "compileTestKotlin") {
+            // A new cache identity prevents reuse of incremental outputs from the former module-local roots.
+            inputs.property("testSourceLayout", "tests/backend-v1")
+        }
+    }
     tasks.withType<Test>().configureEach {
+        inputs.property("testOcrMode", System.getenv("TEST_OCR_MODE") ?: "host")
         useJUnitPlatform()
         testLogging {
             events("failed")
@@ -72,3 +98,9 @@ subprojects {
         }
     }
 }
+
+val verifyTestInventory by tasks.registering(Exec::class) {
+    dependsOn(":api:test", ":fns-common:test", ":integration-mocks:test")
+    commandLine("python3", rootDir.resolve("../tests/report.py").absolutePath)
+}
+tasks.named("test") { finalizedBy(verifyTestInventory) }
