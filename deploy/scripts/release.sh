@@ -9,13 +9,31 @@ archive="/tmp/sigmabank-${run}.tar"
 release="$root/releases/${commit}-${run}"
 env_file="$root/shared/.env"
 [[ -f "$env_file" && -f "$archive" ]] || { echo 'Missing shared/.env or release archive' >&2; exit 1; }
-mkdir -p "$root/releases" "$release"
+mkdir -p "$root/releases"
+# Блокировка действует и для ручных запусков, и после обрыва SSH-клиента.
+exec 9>"$root/deploy.lock"
+flock -w 3600 9 || { echo 'Timed out waiting for another deployment' >&2; exit 1; }
+mkdir -p "$release"
 tar -xf "$archive" -C "$release"
 rm -f "$archive"
-compose=(docker compose --project-name smart-credit --project-directory "$release" --env-file "$env_file" -f "$release/deploy/compose.production.yml")
+# Контексты ../backend и ../frontend считаются от каталога compose-файла (deploy/).
+compose=(docker compose --project-name smart-credit --env-file "$env_file" -f "$release/deploy/compose.production.yml")
+diagnostics() {
+  status=$?
+  trap - EXIT
+  if (( status != 0 )); then
+    printf 'Release %s failed (exit %s)\n' "$commit" "$status" >&2
+    "${compose[@]}" ps --all >&2 || true
+    "${compose[@]}" logs --no-color --tail=100 >&2 || true
+  fi
+  exit "$status"
+}
+trap diagnostics EXIT
 export APP_COMMIT="$commit"
 "${compose[@]}" config --quiet
-"${compose[@]}" up -d --build --wait --wait-timeout 300
+# Не трогаем работающие контейнеры, пока сборка всех образов не завершилась.
+"${compose[@]}" build
+"${compose[@]}" up -d --no-build --wait --wait-timeout 300
 curl -fsS --max-time 10 http://127.0.0.1/healthz >/dev/null
 curl -fsS --max-time 10 http://127.0.0.1:8081/healthz >/dev/null
 curl -fsS --max-time 10 http://127.0.0.1:3001/healthz >/dev/null

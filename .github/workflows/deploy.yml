@@ -1,0 +1,75 @@
+name: Deploy dev
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Не прерываем обновление контейнеров новым push. Следующий запуск дождётся текущего.
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Доставка dev на сервер
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Проверить актуальность коммита
+        id: revision
+        shell: bash
+        run: |
+          latest=$(git ls-remote --exit-code origin refs/heads/dev | cut -f1)
+          if [[ "$latest" == "$GITHUB_SHA" ]]; then
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Коммит устарел; новый push доставит актуальный dev.'
+            echo 'current=false' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Настроить проверенное SSH-подключение
+        if: steps.revision.outputs.current == 'true'
+        shell: bash
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          for name in DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Не задан secret $name для доставки на сервер."
+              exit 1
+            fi
+          done
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
+      - name: Передать и развернуть коммит
+        if: steps.revision.outputs.current == 'true'
+        shell: bash
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+        run: |
+          for name in DEPLOY_HOST DEPLOY_USER; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Не задан secret $name для доставки на сервер."
+              exit 1
+            fi
+          done
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$DEPLOY_USER" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ && "$DEPLOY_PORT" =~ ^[0-9]+$ ]]
+          run_id="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          ssh_options=(-i "$HOME/.ssh/deploy_key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+          git archive --format=tar "$GITHUB_SHA" > "$RUNNER_TEMP/release.tar"
+          scp "${ssh_options[@]}" -P "$DEPLOY_PORT" "$RUNNER_TEMP/release.tar" "$DEPLOY_USER@$DEPLOY_HOST:/tmp/sigmabank-${run_id}.tar"
+          ssh "${ssh_options[@]}" -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" bash -s -- "$GITHUB_SHA" "$run_id" < deploy/scripts/release.sh
+      - name: Удалить временный SSH-ключ
+        if: always()
+        run: rm -f "$HOME/.ssh/deploy_key"

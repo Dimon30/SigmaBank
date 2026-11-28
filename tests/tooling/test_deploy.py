@@ -1,0 +1,103 @@
+"""Проверки доставки без SSH, сборки образов и изменения рабочего стенда."""
+from support import ROOT
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import unittest
+
+
+class ReleaseTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name).resolve()
+        self.root = self.home / 'sigmabank'
+        (self.root / 'shared').mkdir(parents=True)
+        (self.root / 'shared/.env').write_text('DB_PASSWORD=test\nJWT_SECRET=test-secret-at-least-32-bytes-long\n')
+        self.previous = self.root / 'previous'
+        self.previous.mkdir()
+        (self.root / 'current').symlink_to(self.previous)
+        self.commit = 'a' * 40
+        self.run_id = f'{os.getpid()}-1'
+        self.archive = Path(f'/tmp/sigmabank-{self.run_id}.tar')
+        self.addCleanup(self.archive.unlink, missing_ok=True)
+        with tarfile.open(self.archive, 'w') as archive:
+            archive.add(ROOT / 'deploy/compose.production.yml', arcname='deploy/compose.production.yml')
+        self.bin = self.home / 'bin'
+        self.bin.mkdir()
+        self.log = self.home / 'commands.jsonl'
+        self.env = {**os.environ, 'HOME': str(self.home), 'PATH': f'{self.bin}:{os.environ["PATH"]}',
+                    'COMMAND_LOG': str(self.log)}
+        self.executable('docker', '''#!/usr/bin/env python3
+import json, os, sys
+with open(os.environ['COMMAND_LOG'], 'a') as log:
+    log.write(json.dumps(sys.argv[1:]) + '\\n')
+if os.environ.get('FAIL_COMMAND') in sys.argv[1:]:
+    sys.exit(42)
+''')
+        self.executable('curl', '''#!/bin/sh
+if [ "${FAIL_HEALTH:-}" = "1" ]; then exit 22; fi
+printf '%s\\n' '{"schemaVersion":"1"}'
+''')
+        # На macOS нет util-linux. Реальная блокировка проверяется отдельно на Linux.
+        if not shutil.which('flock'):
+            self.executable('flock', '#!/bin/sh\nexit 0\n')
+
+    def executable(self, name, content):
+        path = self.bin / name
+        path.write_text(content)
+        path.chmod(0o755)
+
+    def release(self, **env):
+        return subprocess.run(['bash', str(ROOT / 'deploy/scripts/release.sh'), self.commit, self.run_id],
+                              env={**self.env, **env}, text=True, capture_output=True)
+
+    def commands(self):
+        return [json.loads(line) for line in self.log.read_text().splitlines()]
+
+    def test_healthy_release_is_promoted_after_build_and_start(self):
+        result = self.release()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        release = self.root / f'releases/{self.commit}-{self.run_id}'
+        self.assertEqual((self.root / 'current').resolve(), release)
+        commands = self.commands()
+        self.assertEqual(commands[1][-1], 'build')
+        self.assertIn('--no-build', commands[2])
+        self.assertFalse(self.archive.exists())
+
+    def test_failed_build_does_not_update_containers_or_current(self):
+        result = self.release(FAIL_COMMAND='build')
+        self.assertEqual(result.returncode, 42)
+        self.assertEqual((self.root / 'current').resolve(), self.previous)
+        self.assertFalse(any('up' in cmd for cmd in self.commands()))
+        self.assertIn('logs', self.commands()[-1])
+
+    def test_failed_health_check_does_not_promote_release(self):
+        result = self.release(FAIL_HEALTH='1')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((self.root / 'current').resolve(), self.previous)
+        self.assertIn('ps', self.commands()[-2])
+        self.assertIn('logs', self.commands()[-1])
+
+    @unittest.skipUnless(shutil.which('docker'), 'Docker Compose CLI is not installed')
+    def test_release_command_resolves_real_build_contexts_inside_release(self):
+        result = self.release()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        command = self.commands()[0]
+        # Выполняем настоящий config с теми же аргументами, которые передал release.sh.
+        result = subprocess.run(['docker', *command[:-1], '--format', 'json'],
+                                text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        services = json.loads(result.stdout)['services']
+        release = (self.root / 'current').resolve()
+        for service, directory in [('api', 'backend'), ('integration-mocks', 'backend'),
+                                   ('client-web', 'frontend'), ('bank-web', 'frontend')]:
+            self.assertEqual(Path(services[service]['build']['context']), release / directory)
+
+
+if __name__ == '__main__':
+    unittest.main()
