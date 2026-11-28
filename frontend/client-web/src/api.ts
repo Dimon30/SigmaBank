@@ -130,10 +130,10 @@ export function useSubmit(id: string) {
   const { api } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (idempotencyKey: string) =>
+    mutationFn: ({ idempotencyKey, version }: { idempotencyKey: string; version: number }) =>
       unwrap(
         api.POST('/api/v1/client/applications/{id}/submit', {
-          params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey } },
+          params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey, 'If-Match': String(version) } },
         }),
       ) as Promise<ApplicationView>,
     onSuccess: (app) => {

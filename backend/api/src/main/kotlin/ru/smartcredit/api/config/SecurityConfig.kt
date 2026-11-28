@@ -43,7 +43,9 @@ class SecurityConfig(private val errors: ApiSecurityErrors) {
                 it.requestMatchers(HttpMethod.POST, "/api/v1/products/recommendations", "/api/v1/products/*/calculation").permitAll()
                 it.requestMatchers("/api/v1/client/**").hasRole("CLIENT")
                 it.requestMatchers("/api/v1/bank/**").hasAnyRole("UNDERWRITER", "HEAD")
-                it.requestMatchers("/api/v1/auth/me", "/api/v1/events/**").authenticated()
+                it.requestMatchers("/api/v1/sales/**").hasRole("SALES_AGENT")
+                it.requestMatchers("/api/v1/events/**").hasAnyRole("CLIENT", "UNDERWRITER", "HEAD")
+                it.requestMatchers("/api/v1/auth/me").authenticated()
                 it.anyRequest().denyAll()
             }
             .oauth2ResourceServer {

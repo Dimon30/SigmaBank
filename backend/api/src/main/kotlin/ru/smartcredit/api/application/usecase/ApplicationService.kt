@@ -32,8 +32,8 @@ class ApplicationService internal constructor(
     }
 
     @Transactional
-    fun submit(user: CurrentUser, id: UUID, idempotencyKey: String): ApplicationView {
-        submissions.submit(user, id, idempotencyKey)
+    fun submit(user: CurrentUser, id: UUID, idempotencyKey: String, expectedVersion: Long? = null): ApplicationView {
+        submissions.submit(user, id, idempotencyKey, expectedVersion)
         return queries.view(user, id)
     }
 

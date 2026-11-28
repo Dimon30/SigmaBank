@@ -62,6 +62,11 @@ app:
     connect-timeout: 2s
     read-timeout: ${INTEGRATION_READ_TIMEOUT:5s}
   llm:
+    provider: ${LLM_PROVIDER:OLLAMA}
+    router-ai:
+      model: ${ROUTERAI_MODEL:openai/gpt-4o-mini}
+      api-key: ${ROUTERAI_API_KEY:}
+      daily-limit-rub: ${ROUTERAI_DAILY_LIMIT_RUB:600}
     enabled: ${LLM_ENABLED:true}
     base-url: ${LLM_BASE_URL:http://localhost:11434}
     model: ${LLM_MODEL:qwen3:4b-instruct-2507-q4_K_M}

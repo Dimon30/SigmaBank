@@ -10,6 +10,7 @@ import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import ru.smartcredit.api.ApiTest
 import ru.smartcredit.api.application.Application
+import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.application.ApplicationRepository
 import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.assessment.SourceResultRepository
@@ -29,6 +30,7 @@ import java.util.UUID
 
 /** Проверяет доступ и актуальность чтения независимо от наличия Tesseract на хосте. */
 class DocumentQueryTest : ApiTest() {
+    @Autowired private lateinit var events: EventRepository
     @Autowired private lateinit var applications: ApplicationRepository
     @Autowired private lateinit var companies: CompanyRepository
     @Autowired private lateinit var documents: DocumentRepository
@@ -48,7 +50,7 @@ class DocumentQueryTest : ApiTest() {
         val another = draft(owner)
         val doc = document(app)
         val bytes = storage.get(doc.storageKey)
-        jdbc.sql("update applications set status = 'MANUAL_REVIEW' where id = :id").param("id", app.id).update()
+        jdbc.sql("update applications set status = 'MANUAL_REVIEW', submitted_at = now() where id = :id").param("id", app.id).update()
 
         assertThat(list(owner, app.id).single().get("id").asString()).isEqualTo(doc.id.toString())
         for (route in listOf("client", "bank")) {
@@ -77,13 +79,26 @@ class DocumentQueryTest : ApiTest() {
         val owner = tokenFor("demo-market")
         val app = draft(owner)
         val doc = document(app)
-        for (login in listOf("analyst", "head")) {
-            val token = tokenFor(login)
-            for (path in listOf("/api/v1/bank/applications/${app.id}",
-                "/api/v1/bank/applications/${app.id}/documents/${doc.id}/file")) {
-                mvc.get(path) { header("Authorization", "Bearer $token") }.andExpect { status { isNotFound() } }
+        fun assertHidden() {
+            for (login in listOf("analyst", "head")) {
+                val token = tokenFor(login)
+                for (path in listOf("/api/v1/bank/applications/${app.id}",
+                    "/api/v1/bank/applications/${app.id}/documents/${doc.id}/file")) {
+                    mvc.get(path) { header("Authorization", "Bearer $token") }.andExpect { status { isNotFound() } }
+                }
+                val queue = mvc.get("/api/v1/bank/applications?q=${app.number}") { header("Authorization", "Bearer $token") }
+                    .andExpect { status { isOk() } }.andReturn().response.contentAsString
+                assertThat(queue).doesNotContain(app.id.toString())
             }
+            val history = events.listByApplication(app.id)
+            assertThat(history).isNotEmpty
+            assertThat(history.none { events.visibleToBank(it.id) }).isTrue()
+            assertThat(events.listSince(history.first().id - 1, null, 500).none { it.applicationId == app.id }).isTrue()
         }
+        assertHidden()
+        mvc.post("/api/v1/client/applications/${app.id}/cancel") { header("Authorization", "Bearer $owner") }
+            .andExpect { status { isOk() } }
+        assertHidden()
         mvc.get("/api/v1/client/applications/${app.id}/documents/${doc.id}/file") {
             header("Authorization", "Bearer $owner")
         }.andExpect { status { isOk() } }
@@ -114,7 +129,7 @@ class DocumentQueryTest : ApiTest() {
             contentType = MediaType.APPLICATION_JSON
             content = """{"form":{"finance":{"annualRevenue":70000000}}}"""
         }.andExpect { status { isOk() } }
-        jdbc.sql("update applications set status = 'MANUAL_REVIEW' where id = :id").param("id", app.id).update()
+        jdbc.sql("update applications set status = 'MANUAL_REVIEW', submitted_at = now() where id = :id").param("id", app.id).update()
 
         val updated = list(owner, app.id).single()
         assertThat(updated.get("canDelete").asBoolean()).isFalse()
@@ -138,7 +153,7 @@ class DocumentQueryTest : ApiTest() {
         document(app, "at-request.pdf", since)
         document(app, "after-request.pdf", since.plusNanos(1000))
         document(another, "another-application.pdf", since)
-        jdbc.sql("update applications set status = 'INFO_REQUESTED' where id = :id").param("id", app.id).update()
+        jdbc.sql("update applications set status = 'INFO_REQUESTED', submitted_at = now() where id = :id").param("id", app.id).update()
 
         val pending = apiJson(mvc.get("/api/v1/client/applications/${app.id}") {
             header("Authorization", "Bearer $owner")

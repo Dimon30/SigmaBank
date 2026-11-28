@@ -36,7 +36,7 @@ data class StreamEvent(
 /**
  * Сквозная видимость (ADR-0005): событие пишется в журнал в той же транзакции, что и переход статуса;
  * после коммита PostgreSQL доставляет NOTIFY всем экземплярам api, и каждый рассылает событие своим
- * подписчикам по SSE. Клиент получает события своей компании, сотрудники банка — все.
+ * подписчикам по SSE. Клиент получает события своей компании, сотрудники банка — изменения с момента подачи.
  */
 @Component
 class EventStream(private val events: EventRepository, private val json: Jsonb) {
@@ -65,7 +65,10 @@ class EventStream(private val events: EventRepository, private val json: Jsonb) 
 
     fun dispatch(eventId: Long) {
         val event = events.findById(eventId) ?: return
-        subscribers.forEach { (id, s) -> if (s.employee || s.companyId == event.companyId) send(id, s, event) }
+        val bankVisible by lazy { events.visibleToBank(event.id) }
+        subscribers.forEach { (id, s) ->
+            if (s.companyId == event.companyId || (s.employee && bankVisible)) send(id, s, event)
+        }
     }
 
     @Scheduled(fixedDelay = 15_000)

@@ -20,6 +20,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/applications/{id}/handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Передать подготовленную версию клиенту */
+        post: operations["handoffSalesDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/applications/{id}/assistant/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Подготовить изменения для проверки агентом */
+        post: operations["propose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/products/{code}/calculation": {
         parameters: {
             query?: never;
@@ -151,6 +185,42 @@ export interface paths {
         put?: never;
         /** Подписать договор простой электронной подписью: ключ — пароль от кабинета (63-ФЗ, ст. 9) */
         post: operations["sign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/applications/{id}/sales-agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Проверить доступ агента продаж к заявке */
+        get: operations["getSalesGrant"];
+        put?: never;
+        /** Предоставить доступ к черновику по логину агента */
+        post: operations["grantSalesAccess"];
+        /** Отозвать доступ к заявке */
+        delete: operations["revokeSalesAccess"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/applications/{id}/sales-agent/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Вернуть проверяемый черновик агенту с комментарием */
+        post: operations["returnSalesDraft"];
         delete?: never;
         options?: never;
         head?: never;
@@ -377,6 +447,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/applications/{id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Изменить сумму, срок или описание цели в черновике */
+        patch: operations["updateSalesDraft"];
+        trace?: never;
+    };
     "/api/v1/client/applications/{id}": {
         parameters: {
             query?: never;
@@ -404,6 +491,40 @@ export interface paths {
         };
         /** Версия сервиса и схемы БД */
         get: operations["info"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/portfolio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Просмотреть доступные заявки */
+        get: operations["salesPortfolio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/applications/{id}/assistant/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Показать этап заявки и следующее действие */
+        get: operations["status"];
         put?: never;
         post?: never;
         delete?: never;
@@ -489,6 +610,23 @@ export interface paths {
         };
         /** Подписка на события. Last-Event-ID — дочитать пропущенное после обрыва */
         get: operations["stream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/sales-agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Агенты по продажам, которым клиент может поручить подготовку заявки */
+        get: operations["salesAgentDirectory"];
         put?: never;
         post?: never;
         delete?: never;
@@ -811,6 +949,50 @@ export interface components {
             /** Format: double */
             value: number;
         };
+        HandoffRequest: {
+            /** Format: int64 */
+            version: number;
+        };
+        SalesCard: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            companyName: string;
+            /** @enum {string} */
+            status: "DRAFT" | "SUBMITTED" | "CHECKING" | "ENRICHMENT" | "SCORING" | "MANUAL_REVIEW" | "INFO_REQUESTED" | "APPROVED" | "COUNTER_OFFER" | "REJECTED" | "OFFER_ACCEPTED" | "SIGNED" | "ISSUED" | "DECLINED" | "CANCELLED";
+            statusTitle: string;
+            /** @enum {string} */
+            phase: "EDITING" | "REVIEW";
+            /** Format: int64 */
+            version: number;
+            amount: number | null;
+            /** Format: int32 */
+            termMonths: number | null;
+            purposeDescription: string | null;
+            comment: string | null;
+            /** Format: date-time */
+            expiresAt: string;
+            nextStep: string;
+            canEdit: boolean;
+        };
+        ParseRequest: {
+            text: string;
+        };
+        SalesAssistantChange: {
+            /** @enum {string} */
+            field: "amount" | "termMonths" | "purposeDescription";
+            before: string | null;
+            after: string;
+            source: string;
+        };
+        SalesAssistantProposal: {
+            /** Format: int64 */
+            version: number;
+            changes: components["schemas"]["SalesAssistantChange"][];
+            question: string | null;
+            /** @enum {string} */
+            source: "AI" | "TEMPLATE";
+        };
         CalculationRequest: {
             amount: number;
             /** Format: int32 */
@@ -949,9 +1131,6 @@ export interface components {
             simulated: boolean;
             available: boolean;
             message: string | null;
-        };
-        ParseRequest: {
-            text: string;
         };
         ParsedTask: {
             /** @enum {string|null} */
@@ -1195,6 +1374,28 @@ export interface components {
         };
         SignRequest: {
             password: string;
+        };
+        GrantAgentRequest: {
+            login: string;
+        };
+        ClientGrant: {
+            agentName: string;
+            agentLogin: string;
+            /** @enum {string} */
+            phase: "EDITING" | "REVIEW";
+            comment: string | null;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        ClientSalesAccess: {
+            grant: components["schemas"]["ClientGrant"] | null;
+            /** Format: int64 */
+            version: number;
+        };
+        ReturnDraftRequest: {
+            /** Format: int64 */
+            version: number;
+            comment: string;
         };
         InfoResponseRequest: {
             answer: string;
@@ -1501,7 +1702,7 @@ export interface components {
             id: string;
             login: string;
             /** @enum {string} */
-            role: "CLIENT" | "UNDERWRITER" | "HEAD";
+            role: "CLIENT" | "UNDERWRITER" | "HEAD" | "SALES_AGENT";
             fullName: string;
             position: string | null;
             /** Format: uuid */
@@ -1514,6 +1715,14 @@ export interface components {
         };
         DemoLoginRequest: {
             login: string;
+        };
+        SalesDraftPatch: {
+            /** Format: int64 */
+            version: number;
+            amount: number | null;
+            /** Format: int32 */
+            termMonths: number | null;
+            purposeDescription: string | null;
         };
         UpdateDraftRequest: {
             productCode: string | null;
@@ -1534,6 +1743,12 @@ export interface components {
             /** Format: date-time */
             serverTime: string;
         };
+        SalesAssistantStatus: {
+            /** Format: int64 */
+            version: number;
+            status: string;
+            nextStep: string;
+        };
         CreditInputOptions: {
             minAmount: number;
             maxAmount: number;
@@ -1546,6 +1761,10 @@ export interface components {
         SseEmitter: {
             /** Format: int64 */
             timeout: number;
+        };
+        SalesAgentDirectoryEntry: {
+            login: string;
+            name: string;
         };
         FeedCard: {
             key: string;
@@ -1752,7 +1971,7 @@ export interface components {
         DemoAccount: {
             login: string;
             /** @enum {string} */
-            role: "CLIENT" | "UNDERWRITER" | "HEAD";
+            role: "CLIENT" | "UNDERWRITER" | "HEAD" | "SALES_AGENT";
             fullName: string;
             position: string | null;
             companyName: string | null;
@@ -1786,6 +2005,58 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    handoffSalesDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoffRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesCard"];
+                };
+            };
+        };
+    };
+    propose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesAssistantProposal"];
+                };
             };
         };
     };
@@ -1952,6 +2223,7 @@ export interface operations {
             query?: never;
             header: {
                 "Idempotency-Key": string;
+                "If-Match"?: string;
             };
             path: {
                 id: string;
@@ -1995,6 +2267,102 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApplicationView"];
+                };
+            };
+        };
+    };
+    getSalesGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClientSalesAccess"];
+                };
+            };
+        };
+    };
+    grantSalesAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantAgentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClientSalesAccess"];
+                };
+            };
+        };
+    };
+    revokeSalesAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClientSalesAccess"];
+                };
+            };
+        };
+    };
+    returnSalesDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClientSalesAccess"];
                 };
             };
         };
@@ -2338,6 +2706,32 @@ export interface operations {
             };
         };
     };
+    updateSalesDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesDraftPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesCard"];
+                };
+            };
+        };
+    };
     get: {
         parameters: {
             query?: never;
@@ -2405,6 +2799,48 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SystemInfo"];
+                };
+            };
+        };
+    };
+    salesPortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesCard"][];
+                };
+            };
+        };
+    };
+    status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesAssistantStatus"];
                 };
             };
         };
@@ -2509,6 +2945,26 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["SseEmitter"];
+                };
+            };
+        };
+    };
+    salesAgentDirectory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesAgentDirectoryEntry"][];
                 };
             };
         };

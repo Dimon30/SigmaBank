@@ -17,11 +17,12 @@ class BankTimelineQueryService(private val events: EventRepository, private val 
 
     private fun bankTimelineItem(e: ApplicationEvent): BankTimelineItem {
         val payload = json.tree(e.payload)
-        val title = fixedTitles[e.type] ?: dynamicTitle(e, payload)
+        val title = fixedTitles[e.type] ?: EventTypes.salesTitles[e.type] ?: dynamicTitle(e, payload)
         val description = description(e, payload)
         val actor = when (e.actorType) {
             ActorType.CLIENT -> "Клиент"
             ActorType.EMPLOYEE -> e.actorName ?: "Сотрудник"
+            ActorType.SALES_AGENT -> e.actorName ?: "Агент продаж"
             ActorType.SYSTEM -> "Конвейер"
         }
         return BankTimelineItem(e.id, e.type, title, description, e.createdAt, actor)

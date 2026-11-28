@@ -1,14 +1,16 @@
 import { Typography } from '@alfalab/core-components-typography';
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { CabinetHeader } from './components/CabinetHeader';
-import { LoginScreen, RequireAuth, ThemeButton, useAuth, useEventStream } from '@smartcredit/shared';
+import { Loading, LoginScreen, RequireAuth, ThemeButton, useAuth, useEventStream } from '@smartcredit/shared';
 import { ApplicationPage } from './pages/ApplicationPage';
 import { ApplicationsPage } from './pages/ApplicationsPage';
 import { CompanyPage } from './pages/CompanyPage';
 import { CreditPage } from './pages/CreditPage';
 import { HomePage } from './pages/HomePage';
 import { RegisterPage } from './pages/RegisterPage';
+
+const SalesWorkspace = lazy(() => import('./sales/SalesWorkspace').then((module) => ({ default: module.SalesWorkspace })));
 
 function Shell() {
   const { token } = useAuth();
@@ -39,12 +41,15 @@ const PAGE_TITLES: Record<string, string> = {
 };
 
 function pageTitle(pathname: string): string {
+  if (pathname.startsWith('/sales')) return 'Кабинет агента по продажам';
   if (pathname.startsWith('/applications/')) return 'Заявка';
   return PAGE_TITLES[pathname] ?? 'Кредитный кабинет';
 }
 
 export function App() {
   const { pathname } = useLocation();
+  const { user } = useAuth();
+  const salesPage = user?.role === 'SALES_AGENT' ? <Suspense fallback={<Loading />}><SalesWorkspace /></Suspense> : <Navigate to={user ? '/' : '/sales/login'} replace />;
   useEffect(() => {
     const title = pageTitle(pathname);
     document.title = title + ' — SigmaBank';
@@ -64,17 +69,25 @@ export function App() {
             demoTitle='Выберите компанию для проверки'
             register={
               <Typography.Text view='primary-small' color='secondary' tag='p'>
-                Нет учётной записи? <Link to='/register'>Подключить компанию</Link>
+                Нет учётной записи? <Link to='/register'>Подключить компанию</Link><br />
+                <Link to='/sales/login'>Вход для агента по продажам</Link>
               </Typography.Text>
             }
           />
         }
       />
-      <Route path='/register' element={<RegisterPage />} />
+      <Route path='/sales/login' element={<LoginScreen
+        title='Вход для агента по продажам' product='Кабинет агента' roles={['SALES_AGENT']}
+        subtitle='Откройте портфель клиентов и подготовьте заявки, к которым вам выдали доступ.'
+        demoTitle='Демонстрационный вход' register={<Link to='/login'>Вход для клиента</Link>}
+      />} />
+      <Route path='/sales' element={salesPage} />
+      <Route path='/sales/:id' element={salesPage} />
+      <Route path='/register' element={user?.role === 'SALES_AGENT' ? <Navigate to='/sales' replace /> : <RegisterPage />} />
       <Route
         element={
           <RequireAuth>
-            <Shell />
+            {user?.role === 'SALES_AGENT' ? <Navigate to='/sales' replace /> : <Shell />}
           </RequireAuth>
         }
       >

@@ -9,6 +9,6 @@ import java.util.UUID
 
 @Component
 class DossierReadAccess(private val applications: ApplicationRepository) {
-    fun load(id: UUID): Application = applications.findById(id)?.takeIf { it.status != ApplicationStatus.DRAFT }
+    fun load(id: UUID): Application = applications.findById(id)?.takeIf { it.status != ApplicationStatus.DRAFT && it.submittedAt != null }
         ?: throw NotFoundException("Заявка не найдена")
 }

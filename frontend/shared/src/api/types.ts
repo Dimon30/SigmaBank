@@ -36,6 +36,7 @@ export type UserView = S['UserView'];
 export type TokenResponse = S['TokenResponse'];
 export type DemoAccount = S['DemoAccount'];
 export type Role = S['UserView']['role'];
+export type SalesDraftPatch = S['SalesDraftPatch'];
 
 export interface FieldProblem {
   field: string;

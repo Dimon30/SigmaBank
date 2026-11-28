@@ -5,6 +5,7 @@ import ru.smartcredit.api.application.ApplicationSubmissionValidator
 import ru.smartcredit.api.common.Idempotency
 import ru.smartcredit.api.common.UnprocessableException
 import org.springframework.stereotype.Component
+import ru.smartcredit.api.application.DraftSubmissionReview
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.ApplicationTransitions
@@ -16,14 +17,16 @@ import java.util.UUID
 @Component
 internal class ApplicationSubmissionCommands(
     private val access: SubmissionAccess,
+    private val review: DraftSubmissionReview,
     private val validator: ApplicationSubmissionValidator,
     private val transitions: ApplicationTransitions,
     private val processQueue: ApplicationProcessQueue,
     private val idempotency: Idempotency,
 ) {
-    fun submit(user: CurrentUser, id: UUID, idempotencyKey: String) {
+    fun submit(user: CurrentUser, id: UUID, idempotencyKey: String, expectedVersion: Long?) {
         if (!idempotency.claim(user.id, idempotencyKey, "submit:$id")) return
         val app = access.load(user, id, ApplicationStatus.SUBMITTED)
+        review.check(user, app, expectedVersion)
         val problems = validator.validate(app)
         if (problems.isNotEmpty()) {
             throw UnprocessableException("INCOMPLETE_APPLICATION", "Заполните обязательные поля заявки", problems)

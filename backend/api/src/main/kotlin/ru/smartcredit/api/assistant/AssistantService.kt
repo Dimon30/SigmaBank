@@ -6,12 +6,29 @@ import ru.smartcredit.api.config.AppProperties
 import ru.smartcredit.api.product.Purpose
 
 @Service
-class AssistantService(private val llm: LlmClient, private val parser: TaskReplyParser, private val props: AppProperties) {
-    fun parse(text: String): ParsedTask {
+class AssistantService(
+    private val llm: LlmClient,
+    private val parser: TaskReplyParser,
+    private val props: AppProperties,
+    private val routerAi: RouterAiClient,
+) {
+    /** Свободный текст клиента обрабатывается локально. */
+    fun parse(text: String): ParsedTask = parseWith(text, llm::chat)
+
+    /** Вызывается только после отбора чисел, единиц и категории из задачи агента. */
+    internal fun parseSales(evidence: String): ParsedTask {
+        if (props.llm.provider == AppProperties.LlmProvider.OLLAMA) return parse(evidence)
+        return parseWith(evidence, routerAi::chat)
+    }
+
+    private fun parseWith(
+        text: String,
+        generate: (String, String, Map<String, Any?>, Int, java.time.Duration) -> String?,
+    ): ParsedTask {
         val clean = text.trim().take(MAX_TEXT)
         if (clean.length < 3) throw BadRequestException("EMPTY_TEXT", "Опишите задачу хотя бы парой слов")
-        val ai = llm.chat(PARSE_SYSTEM, Redact.text(clean), PARSE_SCHEMA, 120, props.llm.parseTimeout)?.let { parser.read(it) }
-        return ai ?: TaskParser.parse(clean)
+        val reply = generate(PARSE_SYSTEM, Redact.text(clean), PARSE_SCHEMA, 120, props.llm.parseTimeout)
+        return reply?.let(parser::read) ?: TaskParser.parse(clean)
     }
 
     companion object {

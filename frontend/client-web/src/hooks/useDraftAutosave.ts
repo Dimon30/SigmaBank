@@ -175,5 +175,5 @@ export function useDraftAutosave(app: ApplicationView, onFieldsChanged: (fields:
     };
   }, []);
 
-  return { draft, saveState, saveError, conflict, retry, change, setForm, flush, discardPending };
+  return { draft, saveState, saveError, conflict, retry, change, setForm, flush, discardPending, currentVersion: () => version.current };
 }

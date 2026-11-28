@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
 import { createApiClient, unwrap, type ApiClient } from '../api/client';
@@ -52,7 +53,7 @@ export function AuthProvider({
 }) {
   const [session, setSession] = useState<TokenResponse | null>(() => {
     const saved = readSession<TokenResponse>(storageKey);
-    return saved && new Date(saved.expiresAt) > new Date() ? saved : null;
+    return saved?.user && roles.includes(saved.user.role) && new Date(saved.expiresAt) > new Date() ? saved : null;
   });
   const tokenRef = useRef<string | null>(session?.accessToken ?? null);
 
@@ -62,7 +63,13 @@ export function AuthProvider({
     setSession(null);
   }, [storageKey]);
 
-  const api = useMemo(() => createApiClient(() => tokenRef.current, logout), [logout]);
+  const token = session?.accessToken ?? null;
+  const cache = useMemo(() => new QueryClient({
+    defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 5_000 } },
+  }), [token]);
+  const api = useMemo(() => createApiClient(() => token === tokenRef.current ? token : null, () => {
+    if (token === tokenRef.current) logout();
+  }), [token, logout]);
 
   const accept = useCallback(
     (response: TokenResponse) => {
@@ -92,21 +99,30 @@ export function AuthProvider({
 
   // Сессия из хранилища могла устареть (например, после сброса демо-данных) — проверяем её на сервере
   useEffect(() => {
-    if (!tokenRef.current) return;
+    if (!token) return;
+    let active = true;
     api
       .GET('/api/v1/auth/me')
       .then(({ data, response }) => {
-        if (!response.ok || !data) logout();
-        else setSession((s) => (s ? { ...s, user: data } : s));
+        if (!active || token !== tokenRef.current) return;
+        if (response.status === 401 || response.status === 403) { logout(); return; }
+        if (!response.ok || !data) return;
+        if (!roles.includes(data.role)) { logout(); return; }
+        setSession((s) => (s ? { ...s, user: data } : s));
       })
       .catch(() => undefined);
-  }, [api, logout]);
+    return () => { active = false; };
+  }, [api, logout, roles, token]);
 
   const value = useMemo(
     () => ({ api, user: session?.user ?? null, token: session?.accessToken ?? null, login, demoLogin, startSession: accept, logout }),
     [api, session, login, demoLogin, accept, logout],
   );
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <QueryClientProvider key={token} client={cache}>
+      <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+    </QueryClientProvider>
+  );
 }
 
 export function useAuth(): AuthApi {

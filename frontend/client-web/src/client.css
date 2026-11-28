@@ -574,3 +574,8 @@
     grid-template-columns: 1fr;
   }
 }
+
+.sales-choice { display: grid; gap: 6px; max-width: 30rem; }
+.sales-choice select { font: inherit; color: inherit; background: var(--sc-surface); border: 1px solid currentColor; border-radius: 8px; padding: 10px; }
+
+.sales-grant + .sc-wizard { margin-top: 20px; }

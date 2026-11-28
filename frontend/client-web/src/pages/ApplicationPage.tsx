@@ -32,6 +32,8 @@ import { DraftCollateralStep } from '../components/application/DraftCollateralSt
 import { selectableTerms } from '../components/credit/termOptions';
 import { DraftSaveError } from '../components/application/DraftSaveError';
 import { DraftReviewStep } from '../components/application/DraftReviewStep';
+import { ClientSalesGrant } from '../sales/ClientSalesGrant';
+import { useClientGrant } from '../sales/api';
 
 export function ApplicationPage() {
   const { id = '' } = useParams();
@@ -93,13 +95,14 @@ function DraftWizard({ app }: { app: ApplicationView }) {
   const purposes = usePurposes();
   const company = useCompany();
   const submit = useSubmit(app.id);
+  const access = useClientGrant(app.id);
   const cancel = useCancel(app.id);
 
   const [step, setStep] = useState(0);
   useEffect(() => { trackProductEvent(token, 'DRAFT_OPENED', app.id); }, [token, app.id]);
   useEffect(() => { trackProductEvent(token, 'FORM_STEP_VIEWED', app.id, ['terms', 'finance', 'collateral', 'review'][step]); }, [token, app.id, step]);
   const [problems, setProblems] = useState<FieldProblem[]>([]);
-  const { draft, saveState, saveError, conflict, retry, change, setForm, flush, discardPending } = useDraftAutosave(app, (touched) => {
+  const { draft, saveState, saveError, conflict, retry, change, setForm, flush, discardPending, currentVersion } = useDraftAutosave(app, (touched) => {
     setProblems((ps) => ps.filter((p) => !touched.some((f) => p.field === f || p.field.startsWith(`${f}.`))));
   });
 
@@ -120,7 +123,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
   const send = async () => {
     if (!await flush()) return;
     try {
-      await submit.mutateAsync(crypto.randomUUID());
+      await submit.mutateAsync({ idempotencyKey: crypto.randomUUID(), version: currentVersion() });
     } catch (e) {
       if (e instanceof ApiError && e.code === 'INCOMPLETE_APPLICATION' && Array.isArray(e.details)) {
         trackProductEvent(token, 'FORM_VALIDATION_FAILED', app.id);
@@ -142,6 +145,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
       subtitle={draftSubtitle(saveState)}
       actions={<StatusBadge status={app.status} title={app.stage.title} />}
     >
+      <ClientSalesGrant app={app} saveFirst={async () => await flush() ? currentVersion() : null} />
       <div className='sc-wizard'>
         <ol className='sc-wizard__steps'>
           {STEPS.map((title, i) => (
@@ -233,6 +237,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
             step={step}
             saving={saveState === 'saving'}
             submitting={submit.isPending}
+            waitingForAgent={access.data?.grant?.phase === 'EDITING'}
             cancelling={cancel.isPending}
             onPrevious={() => setStep(step - 1)}
             onNext={async () => { if (await flush()) setStep(step + 1); }}
@@ -258,6 +263,7 @@ function StatusView({ app }: { app: ApplicationView }) {
     <Page title={`Заявка ${app.number}`} subtitle={app.product?.name} actions={<StatusBadge status={app.status} title={app.stage.title} />}>
       <div className='sc-stack'>
         <ApplicationStage app={app} />
+        <ClientSalesGrant app={app} />
         <InfoRequestCard app={app} />
         {app.status !== 'INFO_REQUESTED' && app.documents.length > 0 && (
           <Card title='Документы'>
@@ -304,10 +310,11 @@ function StatusView({ app }: { app: ApplicationView }) {
   );
 }
 
-function DraftNavigation({ step, saving, submitting, cancelling, onPrevious, onNext, onSubmit, onDelete }: {
+function DraftNavigation({ step, saving, submitting, waitingForAgent, cancelling, onPrevious, onNext, onSubmit, onDelete }: {
   step: number;
   saving: boolean;
   submitting: boolean;
+  waitingForAgent: boolean;
   cancelling: boolean;
   onPrevious: () => void;
   onNext: () => Promise<void>;
@@ -326,7 +333,7 @@ function DraftNavigation({ step, saving, submitting, cancelling, onPrevious, onN
           Далее
         </Button>
       ) : (
-        <Button view='accent' loading={submitting || saving} onClick={onSubmit}>
+        <Button view='accent' loading={submitting || saving} disabled={waitingForAgent} onClick={onSubmit}>
           Отправить заявку
         </Button>
       )}

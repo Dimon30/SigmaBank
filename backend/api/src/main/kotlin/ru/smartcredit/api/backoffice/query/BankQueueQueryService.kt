@@ -45,7 +45,7 @@ class BankQueueQueryService(private val jdbc: JdbcClient, private val json: Json
             left join users u on u.id = a.assignee_id
             left join lateral (select score, grade from scoring_results where application_id = a.id order by id desc limit 1) s on true
             left join lateral (select recommendation, reasons from decisions where application_id = a.id order by id desc limit 1) d on true
-            where a.status <> 'DRAFT'
+            where a.status <> 'DRAFT' and a.submitted_at is not null
             order by a.updated_at desc
             limit 500
             """,

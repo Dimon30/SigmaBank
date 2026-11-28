@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Умный кредитный кабинет — API
-  description: 'Сервер кредитного конвейера для малого и микробизнеса: кабинет клиента,
-    обработка заявки банком, скоринг и кредитное решение. Авторизация: POST /api/v1/auth/login
-    → Bearer-токен.'
+  description: "Сервер кредитного конвейера для малого и микробизнеса: кабинет кли\
+    ента, обработка заявки банком, скоринг и кредитное решение. Авторизация: POST\
+    \ /api/v1/auth/login → Bearer-токен."
   version: 0.1.0
 servers:
 - url: http://127.0.0.1:8080
@@ -12,26 +12,28 @@ security:
 - bearer: []
 tags:
 - name: bank-applications
-  description: 'Рабочее место: очередь заявок, досье клиента, решения специалиста'
+  description: "Рабочее место: очередь заявок, досье клиента, решения специалиста"
+- name: sales-assistant
+  description: Помощь агенту продаж в выбранной заявке
 - name: assistant
-  description: ИИ-помощник с шаблонными ответами, если модель недоступна
+  description: "ИИ-помощник с шаблонными ответами, если модель недоступна"
 - name: events
-  description: 'Поток событий (SSE): изменения заявок в реальном времени'
+  description: "Поток событий (SSE): изменения заявок в реальном времени"
 - name: client-documents
-  description: 'Документы клиента: загрузка, распознавание, сверка'
+  description: "Документы клиента: загрузка, распознавание, сверка"
 - name: products
-  description: 'Кредитные продукты: каталог, подбор под задачу, калькулятор'
+  description: "Кредитные продукты: каталог, подбор под задачу, калькулятор"
 - name: system
   description: Служебная информация о сервисе
 - name: client-company
-  description: 'Компания клиента: сведения из ЕГРЮЛ/ЕГРИП'
+  description: "Компания клиента: сведения из ЕГРЮЛ/ЕГРИП"
 - name: client-feed
-  description: 'Персональная лента: следующие шаги, предложения, новости и советы
-    под клиента'
+  description: "Персональная лента: следующие шаги, предложения, новости и советы\
+    \ под клиента"
 - name: bank
   description: Рабочее место сотрудника банка
 - name: client-applications
-  description: 'Заявки клиента: черновик, автосохранение, отправка, статус'
+  description: "Заявки клиента: черновик, автосохранение, отправка, статус"
 - name: auth
   description: Вход и профиль пользователя
 paths:
@@ -49,6 +51,58 @@ paths:
       responses:
         '204':
           description: No Content
+  /api/v1/sales/applications/{id}/handoff:
+    post:
+      tags:
+      - sales-agents
+      summary: Передать подготовленную версию клиенту
+      operationId: handoffSalesDraft
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HandoffRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SalesCard"
+  /api/v1/sales/applications/{id}/assistant/proposal:
+    post:
+      tags:
+      - sales-assistant
+      summary: Подготовить изменения для проверки агентом
+      operationId: propose
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ParseRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SalesAssistantProposal"
   /api/v1/products/{code}/calculation:
     post:
       tags:
@@ -193,13 +247,18 @@ paths:
         required: true
         schema:
           type: string
+      - name: If-Match
+        in: header
+        required: false
+        schema:
+          type: string
       responses:
-        '200':
+        "200":
           description: OK
           content:
             '*/*':
               schema:
-                $ref: '#/components/schemas/ApplicationView'
+                $ref: "#/components/schemas/ApplicationView"
   /api/v1/client/applications/{id}/sign:
     post:
       tags:
@@ -232,6 +291,96 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/ApplicationView'
+  /api/v1/client/applications/{id}/sales-agent:
+    get:
+      tags:
+      - sales-grants
+      summary: Проверить доступ агента продаж к заявке
+      operationId: getSalesGrant
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ClientSalesAccess"
+    post:
+      tags:
+      - sales-grants
+      summary: Предоставить доступ к черновику по логину агента
+      operationId: grantSalesAccess
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GrantAgentRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ClientSalesAccess"
+    delete:
+      tags:
+      - sales-grants
+      summary: Отозвать доступ к заявке
+      operationId: revokeSalesAccess
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ClientSalesAccess"
+  /api/v1/client/applications/{id}/sales-agent/return:
+    post:
+      tags:
+      - sales-grants
+      summary: Вернуть проверяемый черновик агенту с комментарием
+      operationId: returnSalesDraft
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReturnDraftRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ClientSalesAccess"
   /api/v1/client/applications/{id}/offer/decline:
     post:
       tags:
@@ -547,6 +696,32 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/TokenResponse'
+  /api/v1/sales/applications/{id}/draft:
+    patch:
+      tags:
+      - sales-agents
+      summary: "Изменить сумму, срок или описание цели в черновике"
+      operationId: updateSalesDraft
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesDraftPatch"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SalesCard"
   /api/v1/client/applications/{id}:
     get:
       tags:
@@ -611,6 +786,41 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/SystemInfo'
+  /api/v1/sales/portfolio:
+    get:
+      tags:
+      - sales-agents
+      summary: Просмотреть доступные заявки
+      operationId: salesPortfolio
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SalesCard"
+  /api/v1/sales/applications/{id}/assistant/status:
+    get:
+      tags:
+      - sales-assistant
+      summary: Показать этап заявки и следующее действие
+      operationId: status
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SalesAssistantStatus"
   /api/v1/products:
     get:
       tags:
@@ -692,6 +902,22 @@ paths:
             text/event-stream:
               schema:
                 $ref: '#/components/schemas/SseEmitter'
+  /api/v1/client/sales-agents:
+    get:
+      tags:
+      - sales-agent-directory
+      summary: "Агенты по продажам, которым клиент может поручить подготовку заявк\
+        и"
+      operationId: salesAgentDirectory
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SalesAgentDirectoryEntry"
   /api/v1/client/feed:
     get:
       tags:
@@ -1059,6 +1285,115 @@ components:
         value:
           type: number
           format: double
+    HandoffRequest:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int64
+    SalesCard:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        companyName:
+          type: string
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - SUBMITTED
+          - CHECKING
+          - ENRICHMENT
+          - SCORING
+          - MANUAL_REVIEW
+          - INFO_REQUESTED
+          - APPROVED
+          - COUNTER_OFFER
+          - REJECTED
+          - OFFER_ACCEPTED
+          - SIGNED
+          - ISSUED
+          - DECLINED
+          - CANCELLED
+        statusTitle:
+          type: string
+        phase:
+          type: string
+          enum:
+          - EDITING
+          - REVIEW
+        version:
+          type: integer
+          format: int64
+        amount:
+          type:
+          - number
+          - "null"
+        termMonths:
+          type:
+          - integer
+          - "null"
+          format: int32
+        purposeDescription:
+          type:
+          - string
+          - "null"
+        comment:
+          type:
+          - string
+          - "null"
+        expiresAt:
+          type: string
+          format: date-time
+        nextStep:
+          type: string
+        canEdit:
+          type: boolean
+    ParseRequest:
+      type: object
+      properties:
+        text:
+          type: string
+    SalesAssistantChange:
+      type: object
+      properties:
+        field:
+          type: string
+          enum:
+          - amount
+          - termMonths
+          - purposeDescription
+        before:
+          type:
+          - string
+          - "null"
+        after:
+          type: string
+        source:
+          type: string
+    SalesAssistantProposal:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int64
+        changes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesAssistantChange"
+        question:
+          type:
+          - string
+          - "null"
+        source:
+          type: string
+          enum:
+          - AI
+          - TEMPLATE
     CalculationRequest:
       type: object
       properties:
@@ -1408,11 +1743,6 @@ components:
           type:
           - string
           - 'null'
-    ParseRequest:
-      type: object
-      properties:
-        text:
-          type: string
     ParsedTask:
       type: object
       properties:
@@ -1984,6 +2314,48 @@ components:
       type: object
       properties:
         password:
+          type: string
+    GrantAgentRequest:
+      type: object
+      properties:
+        login:
+          type: string
+    ClientGrant:
+      type: object
+      properties:
+        agentName:
+          type: string
+        agentLogin:
+          type: string
+        phase:
+          type: string
+          enum:
+          - EDITING
+          - REVIEW
+        comment:
+          type:
+          - string
+          - "null"
+        expiresAt:
+          type: string
+          format: date-time
+    ClientSalesAccess:
+      type: object
+      properties:
+        grant:
+          oneOf:
+          - $ref: "#/components/schemas/ClientGrant"
+          - type: "null"
+        version:
+          type: integer
+          format: int64
+    ReturnDraftRequest:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int64
+        comment:
           type: string
     InfoResponseRequest:
       type: object
@@ -2687,21 +3059,22 @@ components:
           - CLIENT
           - UNDERWRITER
           - HEAD
+          - SALES_AGENT
         fullName:
           type: string
         position:
           type:
           - string
-          - 'null'
+          - "null"
         companyId:
           type:
           - string
-          - 'null'
+          - "null"
           format: uuid
         companyName:
           type:
           - string
-          - 'null'
+          - "null"
     LoginRequest:
       type: object
       properties:
@@ -2722,6 +3095,25 @@ components:
           minLength: 1
       required:
       - login
+    SalesDraftPatch:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int64
+        amount:
+          type:
+          - number
+          - "null"
+        termMonths:
+          type:
+          - integer
+          - "null"
+          format: int32
+        purposeDescription:
+          type:
+          - string
+          - "null"
     UpdateDraftRequest:
       type: object
       properties:
@@ -2776,6 +3168,16 @@ components:
         serverTime:
           type: string
           format: date-time
+    SalesAssistantStatus:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int64
+        status:
+          type: string
+        nextStep:
+          type: string
     CreditInputOptions:
       type: object
       properties:
@@ -2800,6 +3202,13 @@ components:
         timeout:
           type: integer
           format: int64
+    SalesAgentDirectoryEntry:
+      type: object
+      properties:
+        login:
+          type: string
+        name:
+          type: string
     FeedCard:
       type: object
       properties:
@@ -3296,20 +3705,21 @@ components:
           - CLIENT
           - UNDERWRITER
           - HEAD
+          - SALES_AGENT
         fullName:
           type: string
         position:
           type:
           - string
-          - 'null'
+          - "null"
         companyName:
           type:
           - string
-          - 'null'
+          - "null"
         scenario:
           type:
           - string
-          - 'null'
+          - "null"
   securitySchemes:
     bearer:
       type: http
