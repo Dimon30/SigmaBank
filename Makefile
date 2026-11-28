@@ -5,7 +5,7 @@ PNPM ?= npx -y pnpm@10.34.7
 TEST_CONFIG ?= tests/config.json
 TEST_ENV_ARGS := $(if $(TEST_ENV),--environment $(TEST_ENV),)
 
-.PHONY: test-unit test-api test-load test-up test-history metrics-isolated help up up-ai down reset logs ps stats test test-backend test-frontend lock-backend check e2e collection docs docs-build metrics-up metrics-down metrics-code metrics-benchmark metrics-credentials metrics-import metrics-sync
+.PHONY: test-unit test-api test-load test-up test-history metrics-isolated help up up-ai down reset logs ps stats test test-backend test-frontend lock-backend check e2e collection docs docs-build metrics-up metrics-down metrics-code metrics-benchmark metrics-credentials metrics-import metrics-sync metrics-telegram-setup
 
 help: ## Список команд
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -84,6 +84,9 @@ metrics-down: ## Остановить мониторинг, сохранив в�
 
 metrics-credentials: ## Показать локальный логин и пароль Grafana
 	python3 scripts/metrics/manage.py credentials
+
+metrics-telegram-setup: ## Настроить Telegram-получателя оповещений
+	python3 scripts/metrics/manage.py telegram-setup
 
 metrics-code: ## Измерить код, тестовое покрытие и размеры сборок; сохранить в историю
 	cd backend && LOG_FORMAT=logstash ./gradlew test codeMetrics --console=plain

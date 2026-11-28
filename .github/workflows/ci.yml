@@ -252,6 +252,61 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/deploy_key"
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
           chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
+      - name: Подготовить секреты мониторинга для передачи на сервер
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          MONITORING_HEARTBEAT_URL: ${{ secrets.MONITORING_HEARTBEAT_URL }}
+          PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
+          PUBLIC_CLIENT_URL: ${{ vars.PUBLIC_CLIENT_URL }}
+          PUBLIC_BANK_URL: ${{ vars.PUBLIC_BANK_URL }}
+          PROMETHEUS_EXTERNAL_URL: ${{ vars.PROMETHEUS_EXTERNAL_URL }}
+          ALERTMANAGER_EXTERNAL_URL: ${{ vars.ALERTMANAGER_EXTERNAL_URL }}
+        run: |
+          test -n "$TELEGRAM_BOT_TOKEN" && test -n "$TELEGRAM_CHAT_ID"
+          python3 - <<'PY'
+          import os
+          from urllib.parse import urlsplit
+
+          values = {
+              "MONITORING_HEARTBEAT_URL": os.environ["MONITORING_HEARTBEAT_URL"],
+              "PUBLIC_API_URL": os.environ.get("PUBLIC_API_URL") or "http://api:8080/actuator/health/readiness",
+              "PUBLIC_CLIENT_URL": os.environ.get("PUBLIC_CLIENT_URL") or "http://client-web:8080/",
+              "PUBLIC_BANK_URL": os.environ.get("PUBLIC_BANK_URL") or "http://bank-web:8080/",
+              "PROMETHEUS_EXTERNAL_URL": os.environ.get("PROMETHEUS_EXTERNAL_URL") or "http://localhost:9090",
+              "ALERTMANAGER_EXTERNAL_URL": os.environ.get("ALERTMANAGER_EXTERNAL_URL") or "http://localhost:9093",
+          }
+          for name, value in values.items():
+              parsed = urlsplit(value)
+              if parsed.scheme not in {"https", "http"} or not parsed.netloc or parsed.username or parsed.password:
+                  raise SystemExit(f"{name} must be an HTTP(S) URL without embedded credentials")
+              if any(char.isspace() for char in value) or any(char in value for char in '\r\n"'):
+                  raise SystemExit(f"{name} contains characters not supported in the monitoring config")
+          if urlsplit(values["MONITORING_HEARTBEAT_URL"]).scheme != "https":
+              raise SystemExit("MONITORING_HEARTBEAT_URL must use HTTPS")
+          PY
+          secrets_dir="$RUNNER_TEMP/monitoring-secrets"
+          install -d -m 700 "$secrets_dir"
+          printf '%s\n' "$TELEGRAM_BOT_TOKEN" > "$secrets_dir/telegram-bot-token"
+          printf '%s\n' "$TELEGRAM_CHAT_ID" > "$secrets_dir/telegram-chat-id"
+          printf 'url = "%s"\n' "$MONITORING_HEARTBEAT_URL" > "$secrets_dir/monitoring-heartbeat-curl.conf"
+          PUBLIC_API_URL="${PUBLIC_API_URL:-http://api:8080/actuator/health/readiness}"
+          PUBLIC_CLIENT_URL="${PUBLIC_CLIENT_URL:-http://client-web:8080/}"
+          PUBLIC_BANK_URL="${PUBLIC_BANK_URL:-http://bank-web:8080/}"
+          PROMETHEUS_EXTERNAL_URL="${PROMETHEUS_EXTERNAL_URL:-http://localhost:9090}"
+          ALERTMANAGER_EXTERNAL_URL="${ALERTMANAGER_EXTERNAL_URL:-http://localhost:9093}"
+          cat > "$secrets_dir/runtime.env" <<EOF
+          METRICS_ENVIRONMENT=production
+          APPLICATION_NETWORK=smart-credit_default
+          PUBLIC_API_URL=$PUBLIC_API_URL
+          PUBLIC_CLIENT_URL=$PUBLIC_CLIENT_URL
+          PUBLIC_BANK_URL=$PUBLIC_BANK_URL
+          PROMETHEUS_EXTERNAL_URL=$PROMETHEUS_EXTERNAL_URL
+          ALERTMANAGER_EXTERNAL_URL=$ALERTMANAGER_EXTERNAL_URL
+          EOF
+          chmod 600 "$secrets_dir"/*
+          tar -C "$secrets_dir" -cf "$RUNNER_TEMP/monitoring-secrets.tar" .
+          chmod 600 "$RUNNER_TEMP/monitoring-secrets.tar"
       - name: Передать и запустить проверенный коммит
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
@@ -260,6 +315,12 @@ jobs:
         run: |
           [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9.-]+$ && "$DEPLOY_USER" =~ ^[a-zA-Z0-9_.-]+$ && "$DEPLOY_PORT" =~ ^[0-9]+$ ]]
           run_id="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          cleanup_remote_secrets() {
+            ssh -i "$HOME/.ssh/deploy_key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" "rm -rf /tmp/sigmabank-$run_id" || true
+          }
+          trap cleanup_remote_secrets EXIT
           git archive --format=tar "$GITHUB_SHA" > "$RUNNER_TEMP/release.tar"
+          ssh -i "$HOME/.ssh/deploy_key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" "umask 077; mkdir -p /tmp/sigmabank-$run_id"
           scp -i "$HOME/.ssh/deploy_key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -P "$DEPLOY_PORT" "$RUNNER_TEMP/release.tar" "$DEPLOY_USER@$DEPLOY_HOST:/tmp/sigmabank-${run_id}.tar"
+          scp -i "$HOME/.ssh/deploy_key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -P "$DEPLOY_PORT" "$RUNNER_TEMP/monitoring-secrets.tar" "$DEPLOY_USER@$DEPLOY_HOST:/tmp/sigmabank-${run_id}/monitoring-secrets.tar"
           ssh -i "$HOME/.ssh/deploy_key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" bash -s -- "$GITHUB_SHA" "$run_id" < deploy/scripts/release.sh
