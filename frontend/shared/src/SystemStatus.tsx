@@ -12,7 +12,7 @@ function systemInfo(value: unknown): SystemInfo {
   return { service: value['service'], version: value['version'], schemaVersion: value['schemaVersion'], serverTime: value['serverTime'] };
 }
 
-/** Версия сервера и схемы БД в подвале страницы входа: по ней видно, что связка «браузер → nginx → api → БД» работает. */
+/** Сообщает о подключении и сбоях на странице входа. */
 export function SystemStatus() {
   const [info, setInfo] = useState<SystemInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,16 +24,20 @@ export function SystemStatus() {
       .catch((e: Error) => setError(e.message));
   }, []);
 
-  if (!API_AVAILABLE) return <Typography.Text view='primary-small' color='secondary'>Сервер кабинета не подключён. Вход и работа с заявками временно недоступны.</Typography.Text>;
-  if (error) {
-    return <Typography.Text view='primary-small' color='negative'>Сервер недоступен: {error}</Typography.Text>;
+  if (info && !error) return null;
+
+  let message = 'Подключаемся к серверу…';
+  if (!API_AVAILABLE) {
+    message = 'Сервер кабинета не подключён. Вход и работа с заявками временно недоступны.';
+  } else if (error) {
+    message = `Сервер недоступен: ${error}`;
   }
-  if (!info) {
-    return <Typography.Text view='primary-small' color='secondary'>Подключаемся к серверу…</Typography.Text>;
-  }
+
   return (
-    <Typography.Text view='primary-small' color='secondary'>
-      Сервер {info.service} v{info.version} · схема БД v{info.schemaVersion}
-    </Typography.Text>
+    <footer className='sc-login__footer'>
+      <Typography.Text view='primary-small' color={error ? 'negative' : 'secondary'}>
+        {message}
+      </Typography.Text>
+    </footer>
   );
 }

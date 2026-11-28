@@ -132,9 +132,7 @@ export function LoginScreen({
           </section>
         )}
       </div>
-      <footer className='sc-login__footer'>
-        <SystemStatus />
-      </footer>
+      <SystemStatus />
     </div>
   );
 }
