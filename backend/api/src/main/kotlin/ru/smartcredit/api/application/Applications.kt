@@ -174,6 +174,10 @@ class EventRepository(private val jdbc: JdbcClient, private val json: Jsonb, pri
         to: ApplicationStatus? = null,
         payload: Map<String, Any?> = emptyMap(),
     ): Long = tx.execute {
+        // Reserve this application's row before the global commit-order lock, including for
+        // callers that append an event before changing the application's state.
+        jdbc.sql("select id from applications where id = :id for no key update")
+            .param("id", app.id).query(UUID::class.java).single()
         jdbc.sql("select pg_advisory_xact_lock(87120931)").query { _, _ -> Unit }.list()
         jdbc.sql(
         """

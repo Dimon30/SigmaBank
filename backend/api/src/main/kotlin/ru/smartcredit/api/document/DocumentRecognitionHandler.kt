@@ -16,6 +16,11 @@ class DocumentRecognitionHandler(private val jobs: BackgroundJobs, private val d
     private val vault: DocumentVault) : BackgroundHandler {
     override val kind="DOCUMENT"
     override val role="document"
+    override fun lockParentForFailure(job: BackgroundJob) {
+        val id = UUID.fromString(json.tree(job.payload).path("id").asString())
+        documents.findById(id)?.let { applications.lockById(it.applicationId) }
+    }
+
     override fun exhausted(job: BackgroundJob) {
         val id=UUID.fromString(json.tree(job.payload).path("id").asString())
         documents.markRecognitionFailed(id, "Обработка временно недоступна — загрузите документ повторно")
@@ -30,7 +35,8 @@ class DocumentRecognitionHandler(private val jobs: BackgroundJobs, private val d
         val bytes=vault.openFile(storage.get(doc.storageKey), requireNotNull(doc.wrappedFileKey) { "Document encryption key is missing" })
         val type=FileType.entries.first { it.contentType==doc.contentType }
         val result=recognition.recognize(bytes,type)
-        jobs.complete(job) {
+        // Uploads and deletion also lock the application before changing its documents.
+        jobs.complete(job, lockParent = { applications.lockById(doc.applicationId) }) {
             val changed=documents.updateRecognition(doc, result)
             if (changed==1) applications.findById(doc.applicationId)?.let { app ->
                 events.append(app,"DOCUMENT_RECOGNIZED",ActorType.SYSTEM,null,null,payload=mapOf("documentId" to id))
