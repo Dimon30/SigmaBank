@@ -31,7 +31,7 @@ docs-site/.repo-static/
 **/test-results/
 **/playwright-report/
 .metrics/
-e2e/node_modules/
+tests/e2e/node_modules/
 __pycache__/
 
 # Прочее

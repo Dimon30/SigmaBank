@@ -1,0 +1,8 @@
+# Local test builds expose source maps for V8 coverage; normal deployment keeps its defaults.
+services:
+  client-web:
+    build:
+      args: {METRICS_SOURCEMAP: 'true', METRICS_REPORT_ALL: 'true'}
+  bank-web:
+    build:
+      args: {METRICS_SOURCEMAP: 'true', METRICS_REPORT_ALL: 'true'}

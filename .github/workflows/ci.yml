@@ -31,7 +31,7 @@ jobs:
         run: python3 ../scripts/metrics/timed.py backend-tests -- ./gradlew test --console=plain
       - name: Границы модулей и граф зависимостей
         run: |
-          python3 ../scripts/test_check_architecture.py
+          python3 ../tests/tooling/test_check_architecture.py
           ./gradlew metricsSelfTest checkArchitecture --console=plain
           cp api/build/reports/jacoco/test/jacocoTestReport.xml ../.metrics/backend-coverage.xml
       - uses: actions/upload-artifact@v4
@@ -67,9 +67,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: python3 ../scripts/metrics/timed.py frontend-typecheck -- pnpm typecheck
       - run: python3 ../scripts/metrics/timed.py frontend-build -- pnpm build
+      - name: Unit-тесты фронтенда и прототипа
+        run: node --test ../tests/frontend/*.test.mjs ../tests/prototype/*.test.mjs
       - name: Метрики TypeScript и размеров сборок
-        continue-on-error: true
-        run: node --test scripts/code-metrics.test.mjs && node scripts/code-metrics.mjs
+        run: node scripts/code-metrics.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -79,6 +80,17 @@ jobs:
           retention-days: 90
       - name: Только бесплатные лицензии (ADR-0008)
         run: pnpm licenses list --prod --json | node scripts/check-licenses.mjs
+
+  tooling:
+    name: Инструменты — конфигурация, контракты и расчёт метрик
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r tests/requirements.txt
+      - run: python -m unittest discover -s tests/tooling -p 'test_*.py'
 
   docs:
     name: Документация — сайт и лицензии
@@ -101,36 +113,58 @@ jobs:
   stack:
     name: Стенд — сборка образов и smoke
     runs-on: ubuntu-latest
-    needs: [backend, frontend]
+    needs: [backend, frontend, tooling]
     steps:
       - uses: actions/checkout@v4
       - name: Сборка и запуск
         run: docker compose up -d --build --wait --wait-timeout 300
       - name: Smoke-проверка
-        run: ./scripts/smoke.sh
+        run: ./tests/api/smoke.sh
       - name: Демо-сценарии через API (шесть исходов и скан документа)
-        run: python3 scripts/demo_scenarios.py
-      - name: Коллекция запросов
-        run: python3 scripts/check_collection.py
+        run: python3 tests/api/demo_scenarios.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Зависимости проверки OpenAPI
+        run: python3 -m pip install -r tests/requirements.txt
+      - name: Коллекция запросов и JSON-контракты
+        run: python3 tests/api/check_collection.py
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
       - name: Сквозной тест в браузере (Google Chrome раннера, браузеры Playwright не скачиваются)
-        working-directory: e2e
+        working-directory: tests/e2e
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
         run: |
           corepack enable
           pnpm install --frozen-lockfile
           pnpm exec playwright test
+      - name: Настраиваемая нагрузка на стенд CI
+        run: python3 tests/load/run.py --environment local --no-upload
+      - name: Интеграционные тесты истории
+        run: |
+          python3 scripts/metrics/manage.py up
+          python3 tests/run.py history --environment local
       - name: Отчёт e2e при сбое
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: e2e-report
           path: |
-            e2e/playwright-report/
-            e2e/test-results/
+            .metrics/tests/
+            .metrics/load/
+          if-no-files-found: ignore
+      - name: Отчёты API и нагрузки
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-test-reports
+          path: |
+            .metrics/tests/
+            .metrics/load/
+            .metrics/load-run.json
+          include-hidden-files: true
           if-no-files-found: ignore
       - name: Логи при сбое
         if: failure()
@@ -163,7 +197,7 @@ jobs:
       - name: Снимок метрик коммита
         run: python3 scripts/metrics/manage.py package --no-upload
       - name: Зависимости браузерных измерений
-        working-directory: e2e
+        working-directory: tests/e2e
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
         run: |
