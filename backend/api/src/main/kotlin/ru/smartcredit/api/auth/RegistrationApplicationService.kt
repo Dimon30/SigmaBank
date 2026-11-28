@@ -48,7 +48,7 @@ private data class StoredRegistrationApplicant(
 )
 
 @Service
-class RegistrationApplicationService(
+class RegistrationApplicationService internal constructor(
     private val preparation: RegistrationPreparation,
     private val repository: RegistrationApplicationRepository,
     private val imageProcessor: PassportImageProcessor,

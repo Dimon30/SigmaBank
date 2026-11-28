@@ -24,8 +24,8 @@ class DossierActionPolicyTest {
         val actions = policy.actions(app, analyst)
         val inReview = status == ApplicationStatus.MANUAL_REVIEW
         assertThat(actions.canAssign).isEqualTo(inReview)
-        assertThat(actions.canDecide).isEqualTo(inReview)
-        assertThat(actions.canRequestInfo).isEqualTo(inReview)
+        assertThat(actions.canDecide).isFalse()
+        assertThat(actions.canRequestInfo).isFalse()
         assertThat(actions.decisionLimit).isEqualByComparingTo(BigDecimal("30000000"))
     }
 
@@ -42,7 +42,9 @@ class DossierActionPolicyTest {
     fun `у руководителя нет лимита аналитика а доступность действий та же`() {
         val app = application(ApplicationStatus.MANUAL_REVIEW, null)
         val head = analyst.copy(role = Role.HEAD)
-        assertThat(policy.actions(app, head)).isEqualTo(policy.actions(app, analyst).copy(decisionLimit = null))
+        assertThat(policy.actions(app, head)).isEqualTo(
+            DossierActions(canAssign = true, canDecide = true, canRequestInfo = true, decisionLimit = null),
+        )
     }
 
     private fun application(status: ApplicationStatus, assignee: UUID?): Application = mockk {

@@ -42,7 +42,7 @@ class PassportImageProcessor {
         image.flush()
 
         val normalizedBytes = listOf(0.84f, 0.74f, 0.64f).asSequence()
-            .map(::jpeg)
+            .map { quality -> jpeg(normalized, quality) }
             .firstOrNull { it.size <= MAX_STORED_BYTES }
             ?: throw BadRequestException("PASSPORT_PHOTO_TOO_LARGE", "Не удалось сжать фото до допустимого размера")
         normalized.flush()

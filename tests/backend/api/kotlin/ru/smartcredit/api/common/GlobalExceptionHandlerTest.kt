@@ -38,7 +38,7 @@ class GlobalExceptionHandlerTest {
         "business,409,ALREADY_DONE,Операция уже выполнена",
         "validation,400,VALIDATION_ERROR,Проверьте заполнение полей",
         "size,413,FILE_TOO_LARGE,Файл больше 10 МБ",
-        "multipart,400,NO_FILE,Приложите файл в поле file",
+        "multipart,400,NO_FILE,Проверьте multipart-запрос и приложите обязательные файлы",
         "resource,404,NOT_FOUND,Ресурс не найден",
         "unexpected,500,INTERNAL_ERROR,Что-то пошло не так. Мы уже разбираемся",
     )

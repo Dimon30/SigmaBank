@@ -62,11 +62,11 @@ class GlobalExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException::class)
     fun tooLarge(e: MaxUploadSizeExceededException) =
-        response(HttpStatus.CONTENT_TOO_LARGE, "FILE_TOO_LARGE", "Фото одной страницы не должно превышать 5 МБ", null)
+        response(HttpStatus.CONTENT_TOO_LARGE, "FILE_TOO_LARGE", "Файл больше 10 МБ", null)
 
     @ExceptionHandler(MissingServletRequestPartException::class, MultipartException::class)
     fun badMultipart(e: Exception) =
-        response(HttpStatus.BAD_REQUEST, "INVALID_MULTIPART", "Проверьте multipart-запрос и приложите обязательные файлы", null)
+        response(HttpStatus.BAD_REQUEST, "NO_FILE", "Проверьте multipart-запрос и приложите обязательные файлы", null)
 
     @ExceptionHandler(NoResourceFoundException::class)
     fun noResource(e: NoResourceFoundException) =

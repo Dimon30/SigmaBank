@@ -179,8 +179,10 @@ class BankQueryTest : ApiTest() {
     fun `действия досье зависят от статуса назначения и роли сотрудника`() {
         val id = create(ApplicationStatus.MANUAL_REVIEW, "actions")
         val token = tokenFor("analyst")
-        mvc.get("/api/v1/bank/applications/$id") { header("Authorization", "Bearer $token") }
-            .andExpect { status { isNotFound() } }
+        val unassigned = dossier(token, id).get("actions")
+        assertThat(unassigned.get("canAssign").asBoolean()).isTrue()
+        assertThat(unassigned.get("canDecide").asBoolean()).isFalse()
+        assertThat(unassigned.get("canRequestInfo").asBoolean()).isFalse()
         val actions = dossier(tokenFor("head"), id).get("actions")
         assertThat(actions.get("canAssign").asBoolean()).isTrue()
         assertThat(actions.get("canDecide").asBoolean()).isTrue()
