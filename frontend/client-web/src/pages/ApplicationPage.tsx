@@ -1,6 +1,6 @@
 import { Button } from '@alfalab/core-components-button';
 import { Plate } from '@alfalab/core-components-plate';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { trackProductEvent } from '../analytics';
 import {
@@ -37,10 +37,17 @@ import { useClientGrant } from '../sales/api';
 
 export function ApplicationPage() {
   const { id = '' } = useParams();
-  const { data: app, isLoading, error } = useApplication(id);
+  const { data: app, isLoading, error, refetch } = useApplication(id);
   if (isLoading) return <Page title='Заявка'><Loading /></Page>;
-  if (error || !app) return <Page title='Заявка'><ErrorPlate error={error} /></Page>;
-  return app.status === 'DRAFT' ? <DraftWizard key={app.id} app={app} /> : <StatusView app={app} />;
+  const inaccessible = error instanceof ApiError && [401, 403, 404].includes(error.status);
+  if (inaccessible || !app) return <Page title='Заявка'><ErrorPlate error={error} /></Page>;
+  return <>
+    {error && <div className='sc-stack'>
+      <ErrorPlate error={error} title='Не удалось обновить заявку' />
+      <div><Button view='secondary' size={40} onClick={() => void refetch()}>Обновить заявку</Button></div>
+    </div>}
+    {app.status === 'DRAFT' ? <DraftWizard key={app.id} app={app} /> : <StatusView app={app} />}
+  </>;
 }
 
 // ------------------------------------------------------------------ мастер черновика
@@ -119,6 +126,17 @@ function DraftWizard({ app }: { app: ApplicationView }) {
   const autofill = (doc: DocumentView) => {
     if (doc.usedAsEvidence && draft.form.finance?.annualRevenue == null) applyDocument(doc);
   };
+
+  const seenDocuments = useRef(new Set(app.documents.filter(d => d.status === 'RECOGNIZED').map(d => d.id)));
+  useEffect(() => {
+    const fresh = app.documents.filter(d => d.status === 'RECOGNIZED' && !seenDocuments.current.has(d.id));
+    fresh.forEach(d => seenDocuments.current.add(d.id));
+    const doc = fresh.find(d => d.usedAsEvidence);
+    if (doc && draft.form.finance?.annualRevenue == null) {
+      const revenue = doc.annualizedRevenue ?? doc.revenue;
+      if (revenue != null) setForm({ finance: { annualRevenue: revenue, ...(doc.netProfit != null ? { netProfit: doc.netProfit } : {}) } });
+    }
+  }, [app.documents, draft.form.finance?.annualRevenue, setForm]);
 
   const send = async () => {
     if (!await flush()) return;

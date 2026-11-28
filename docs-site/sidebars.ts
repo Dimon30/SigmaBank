@@ -16,6 +16,9 @@ const sidebars: SidebarsConfig = {
       collapsed: false,
       items: [
         'architecture',
+        'target-architecture',
+        'scalable-deployment',
+        'scalable-validation',
         'data-model',
         'api',
         'sources',

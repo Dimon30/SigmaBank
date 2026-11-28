@@ -13,11 +13,13 @@ class ApplicationTransitions(
     private val applications: ApplicationRepository,
     private val events: EventRepository,
     private val metrics: RuntimeMetrics,
+    private val lease: ru.smartcredit.api.runtime.ConveyorLease? = null,
 ) {
     fun transition(
         app: Application, to: ApplicationStatus, actor: ActorType, user: CurrentUser?, eventType: String,
         payload: Map<String, Any?> = emptyMap(),
     ) {
+        lease?.fence()
         Transitions.check(app.status, to, actor)
         if (!applications.updateStatus(app.id, app.version, to)) {
             throw ConflictException("VERSION_CONFLICT", "Заявку уже изменили — обновите страницу")

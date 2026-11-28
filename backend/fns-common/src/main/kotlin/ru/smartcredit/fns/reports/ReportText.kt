@@ -71,7 +71,11 @@ object ReportText {
 
     private fun year(lower: String, kind: ReportKind?): Int? {
         val patterns = when (kind) {
-            ReportKind.USN_DECLARATION -> listOf("отчетный год\\D{0,12}(20\\d\\d)")
+            ReportKind.USN_DECLARATION -> listOf(
+                "отчетный год\\D{0,12}(20\\d\\d)",
+                // OCR может исказить подпись поля, но код налогового периода 34 и год остаются читаемыми.
+                "(?:^|\\s)34[^\\d\\r\\n]{0,40}(20\\d\\d)(?!\\d)",
+            )
             else -> listOf("за\\s+(20\\d\\d)\\s*г", "за\\s+(20\\d\\d)")
         }
         return patterns.firstNotNullOfOrNull { Regex(it).find(lower)?.groupValues?.get(1)?.toInt() }

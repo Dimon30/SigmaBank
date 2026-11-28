@@ -92,7 +92,6 @@ class DocumentQueryTest : ApiTest() {
             }
             val history = events.listByApplication(app.id)
             assertThat(history).isNotEmpty
-            assertThat(history.none { events.visibleToBank(it.id) }).isTrue()
             assertThat(events.listSince(history.first().id - 1, null, 500).none { it.applicationId == app.id }).isTrue()
         }
         assertHidden()

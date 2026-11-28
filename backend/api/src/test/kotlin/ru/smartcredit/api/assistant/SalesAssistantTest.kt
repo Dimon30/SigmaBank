@@ -14,6 +14,7 @@ import ru.smartcredit.api.common.ConflictException
 import ru.smartcredit.api.common.Jsonb
 import ru.smartcredit.api.common.NotFoundException
 import ru.smartcredit.api.config.AppProperties
+import ru.smartcredit.api.runtime.RuntimeRole
 import ru.smartcredit.api.observability.RuntimeMetrics
 import ru.smartcredit.api.product.Purpose
 import ru.smartcredit.api.salesagent.SalesCard
@@ -146,7 +147,7 @@ class SalesAssistantTest {
             val props = AppProperties(llm = AppProperties.Llm(baseUrl = "http://127.0.0.1:" + server.address.port,
                 parseTimeout = Duration.ofMillis(200)))
             val json = Jsonb(JsonMapper.builder().build())
-            val llm = LlmClient(props, json, mockk<RuntimeMetrics>(relaxed = true))
+            val llm = LlmClient(props, json, mockk<RuntimeMetrics>(relaxed = true), RuntimeRole(), mockk())
             val helper = SalesAssistantService(portfolio, AssistantService(llm, TaskReplyParser(json), props, mockk()))
             val response = helper.proposal(user, id, task)
             assertThat(enteredChat.count).isZero()

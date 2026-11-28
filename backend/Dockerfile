@@ -30,6 +30,9 @@ WORKDIR /app
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8"
 
 FROM runtime-base AS integration-mocks
+USER root
+RUN mkdir -p /data/operations && chown app:app /data/operations
+ENV MOCKS_OPERATIONS_DIR=/data/operations
 COPY --from=build /workspace/integration-mocks/build/libs/integration-mocks.jar /app/app.jar
 USER app
 EXPOSE 8090

@@ -393,3 +393,7 @@ CI (GitHub Actions) на каждый push: тесты сервера (с Tesser
 <br>
 <sub>Kotlin · Spring Boot · React · PostgreSQL · Docker · хакатон «Альфа-Будущее», 2026</sub>
 </div>
+
+## Раздельное развёртывание
+
+`make up-scalable` запускает API, кредитные и документные воркеры, SSE gateway и помощника отдельно, с общим S3-хранилищем. [Архитектура](docs/target-architecture.md) · [Запуск, масштабирование и проверка](docs/scalable-deployment.md).

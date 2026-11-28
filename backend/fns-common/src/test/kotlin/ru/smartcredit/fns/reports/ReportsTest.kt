@@ -73,6 +73,17 @@ class ReportsTest {
     }
 
     @Test
+    fun `год декларации берётся после кода налогового периода при искажённой OCR подписи`() {
+        val ocr = """
+            @Mopma no KH, 1152017
+            HanorosBbli nepvog (kog) 34 =OTYeTHbIN rog 2025
+            3a HanoroBbin nepuog 113 9 600 000
+            lata 20.04.2026
+        """.trimIndent()
+        assertThat(ReportText.parse(ocr).year).isEqualTo(2025)
+    }
+
+    @Test
     fun `чужой документ — вид не определён, сумм нет`() {
         val parsed = ReportText.parse("Счёт на оплату № 15 от 01.02.2026\nИтого: 120 000")
         assertThat(parsed.kind).isNull()

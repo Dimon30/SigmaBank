@@ -15,7 +15,7 @@ import org.springframework.security.web.SecurityFilterChain
  * Клиент работает только с разделом client API, сотрудники банка — с разделом bank.
  */
 @Configuration
-class SecurityConfig(private val errors: ApiSecurityErrors) {
+class SecurityConfig(private val errors: ApiSecurityErrors, private val runtime: ru.smartcredit.api.runtime.RuntimeRole) {
 
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
@@ -29,6 +29,14 @@ class SecurityConfig(private val errors: ApiSecurityErrors) {
             .csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests {
+                if (runtime.role == "events") {
+                    it.requestMatchers("/api/v1/events/**").hasAnyRole("CLIENT", "UNDERWRITER", "HEAD")
+                    it.requestMatchers("/actuator/health/**").permitAll()
+                    it.anyRequest().denyAll()
+                } else if (runtime.role !in setOf("all", "api")) {
+                    it.requestMatchers("/actuator/health/**").permitAll()
+                    it.anyRequest().denyAll()
+                } else {
                 // Асинхронные и error-диспетчеризации (SSE, ошибки) уже прошли проверку на исходном запросе
                 it.dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                 it.requestMatchers(
@@ -47,6 +55,7 @@ class SecurityConfig(private val errors: ApiSecurityErrors) {
                 it.requestMatchers("/api/v1/events/**").hasAnyRole("CLIENT", "UNDERWRITER", "HEAD")
                 it.requestMatchers("/api/v1/auth/me").authenticated()
                 it.anyRequest().denyAll()
+                }
             }
             .oauth2ResourceServer {
                 it.jwt { jwt -> jwt.jwtAuthenticationConverter(converter) }

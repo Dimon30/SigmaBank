@@ -18,7 +18,8 @@ import ru.smartcredit.api.observability.RuntimeMetrics
  * переходит на шаблон. Недоступность запоминается на 30 секунд, чтобы без LLM не ждать таймаутов.
  */
 @Component
-class LlmClient(private val props: AppProperties, private val json: Jsonb, private val metrics: RuntimeMetrics) {
+class LlmClient(private val props: AppProperties, private val json: Jsonb, private val metrics: RuntimeMetrics, private val runtime: ru.smartcredit.api.runtime.RuntimeRole,
+    private val jobs: ru.smartcredit.api.runtime.BackgroundJobs) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val http = HttpClient.newBuilder().connectTimeout(props.llm.connectTimeout).build()
 
@@ -44,6 +45,13 @@ class LlmClient(private val props: AppProperties, private val json: Jsonb, priva
      * [maxTokens] — ограничение длины, чтобы на CPU ответ укладывался в таймаут.
      */
     fun chat(system: String, user: String, schema: Map<String, Any?>?, maxTokens: Int, timeout: Duration): String? {
+        if (runtime.asynchronous && !runtime.runs("assistant")) {
+            if (!props.llm.enabled) return null
+            val payload=json.write(mapOf("system" to system,"user" to user,"schema" to schema,"maxTokens" to maxTokens,"timeoutMs" to timeout.toMillis()))
+            val hash=java.security.MessageDigest.getInstance("SHA-256").digest(payload.toByteArray()).joinToString("") { "%02x".format(it) }
+            val id=jobs.enqueue("LLM","llm:${props.llm.model}:$hash:${System.currentTimeMillis()/300000}",payload)
+            return jobs.result(id)?.takeIf { it.isNotEmpty() }
+        }
         val started = System.nanoTime()
         var result = "error"
         try {

@@ -288,7 +288,7 @@ export interface paths {
         /** Документы заявки со сверкой */
         get: operations["list_1"];
         put?: never;
-        /** Загрузить документ (PDF, PNG, JPEG до 10 МБ): распознаётся сразу, показатели сверяются с заявкой */
+        /** Загрузить документ (PDF, PNG, JPEG до 10 МБ): асинхронная обработка, показатели сверяются с заявкой */
         post: operations["upload"];
         delete?: never;
         options?: never;
@@ -695,6 +695,22 @@ export interface paths {
         };
         /** Сведения о компании (при первом обращении — из ЕГРЮЛ/ЕГРИП) */
         get: operations["get_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/applications/{id}/signing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["state"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1250,7 +1266,7 @@ export interface components {
             /** Format: date-time */
             uploadedAt: string;
             /** @enum {string} */
-            status: "RECOGNIZED" | "UNRECOGNIZED" | "FAILED";
+            status: "UPLOADED" | "PROCESSING" | "RECOGNIZED" | "UNRECOGNIZED" | "FAILED";
             statusTitle: string;
             method: string | null;
             /** @enum {string|null} */
@@ -1302,26 +1318,26 @@ export interface components {
             null: boolean;
             float: boolean;
             string: boolean;
-            integralNumber: boolean;
-            pojo: boolean;
-            bigDecimal: boolean;
-            valueNode: boolean;
-            container: boolean;
-            missingNode: boolean;
-            object: boolean;
+            boolean: boolean;
             /** @enum {string} */
             nodeType: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            floatingPointNumber: boolean;
+            missingNode: boolean;
+            valueNode: boolean;
             short: boolean;
-            int: boolean;
-            long: boolean;
             double: boolean;
+            bigDecimal: boolean;
             bigInteger: boolean;
             /** @deprecated */
             textual: boolean;
-            boolean: boolean;
             binary: boolean;
+            pojo: boolean;
+            int: boolean;
+            long: boolean;
+            container: boolean;
             number: boolean;
+            object: boolean;
+            integralNumber: boolean;
+            floatingPointNumber: boolean;
             embeddedValue: boolean;
         };
         OfferPresentation: {
@@ -1635,12 +1651,12 @@ export interface components {
             financialResults: {
                 [key: string]: number;
             };
-            interestPayable: number | null;
             totalAssets: number | null;
             equity: number | null;
             borrowings: number;
-            netProfit: number | null;
             revenue: number | null;
+            netProfit: number | null;
+            interestPayable: number | null;
         };
         TaxpayerData: {
             inn: string;
@@ -1937,6 +1953,11 @@ export interface components {
             };
             /** Format: int32 */
             total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            hasMore: boolean;
         };
         DossierSummary: {
             summary: string;
@@ -2269,6 +2290,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApplicationView"];
                 };
             };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApplicationView"];
+                };
+            };
         };
     };
     getSalesGrant: {
@@ -2481,6 +2511,15 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentView"];
+                };
+            };
+            /** @description Accepted */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3053,6 +3092,30 @@ export interface operations {
             };
         };
     };
+    state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+    };
     explain: {
         parameters: {
             query?: never;
@@ -3126,6 +3189,8 @@ export interface operations {
                 group?: "REVIEW" | "PIPELINE" | "CLIENT" | "CLOSED";
                 mine?: boolean;
                 q?: string;
+                page?: number;
+                size?: number;
             };
             header?: never;
             path?: never;

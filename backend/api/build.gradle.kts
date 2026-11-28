@@ -25,6 +25,8 @@ dependencies {
     implementation(libs.resilience4j.circuitbreaker)
     implementation(libs.pdfbox)
     implementation(libs.postgresql)
+    implementation("software.amazon.awssdk:s3:2.57.5")
+    implementation("software.amazon.awssdk:url-connection-client:2.57.5")
 
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.boot.starter.webmvc.test)

@@ -147,7 +147,7 @@ data class ApplicationEvent(
 
 /** Журнал событий заявки: только добавление (запрет изменений — триггер в БД). */
 @Repository
-class EventRepository(private val jdbc: JdbcClient, private val json: Jsonb) {
+class EventRepository(private val jdbc: JdbcClient, private val json: Jsonb, private val tx: org.springframework.transaction.support.TransactionTemplate) {
     private val mapper = RowMapper { rs, _ ->
         ApplicationEvent(
             id = rs.getLong("id"),
@@ -173,7 +173,9 @@ class EventRepository(private val jdbc: JdbcClient, private val json: Jsonb) {
         from: ApplicationStatus? = null,
         to: ApplicationStatus? = null,
         payload: Map<String, Any?> = emptyMap(),
-    ): Long = jdbc.sql(
+    ): Long = tx.execute {
+        jdbc.sql("select pg_advisory_xact_lock(87120931)").query { _, _ -> Unit }.list()
+        jdbc.sql(
         """
         insert into application_events (application_id, company_id, type, from_status, to_status, actor_type, actor_id,
                                         actor_name, payload)
@@ -190,6 +192,10 @@ class EventRepository(private val jdbc: JdbcClient, private val json: Jsonb) {
             jdbc.sql("select pg_notify('application_events', :id)").param("id", id.toString()).query { _, _ -> Unit }.list()
         }
 
+    }!!
+
+    fun latestId(): Long = jdbc.sql("select coalesce(max(id),0) from application_events").query(Long::class.java).single()
+
     fun findById(id: Long): ApplicationEvent? =
         jdbc.sql("select * from application_events where id = :id").param("id", id).query(mapper).optional().orElse(null)
 
@@ -200,10 +206,6 @@ class EventRepository(private val jdbc: JdbcClient, private val json: Jsonb) {
                 where submitted.application_id = e.application_id
                   and submitted.to_status = 'SUBMITTED' and submitted.id <= e.id)
     """
-
-    fun visibleToBank(eventId: Long): Boolean =
-        jdbc.sql("select $visibleInBankStream from application_events e where e.id = :id")
-            .param("id", eventId).query(Boolean::class.java).single()
 
     fun listSince(lastId: Long, companyId: UUID?, limit: Int): List<ApplicationEvent> {
         val visibility = if (companyId == null) visibleInBankStream else "e.company_id = :company"

@@ -8,7 +8,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 @Service
-class DossierSummaryService internal constructor(private val llm: LlmClient, private val context: DossierSummaryContext, private val parser: DossierReplyParser, private val json: Jsonb, private val props: AppProperties) {
+class DossierSummaryService internal constructor(private val llm: LlmClient, private val context: DossierSummaryContext, private val parser: DossierReplyParser, private val json: Jsonb, private val props: AppProperties, private val runtime: ru.smartcredit.api.runtime.RuntimeRole) {
     private val summaries = ConcurrentHashMap<String, DossierSummary>()
     fun summary(user: CurrentUser, applicationId: UUID): DossierSummary {
         val input = context.read(user, applicationId)
@@ -17,7 +17,7 @@ class DossierSummaryService internal constructor(private val llm: LlmClient, pri
         val ai = llm.chat(SUMMARY_SYSTEM, json.write(input.facts), SUMMARY_SCHEMA, 450, props.llm.answerTimeout)?.let { parser.read(it, llm.model) }
         val result = ai ?: input.template
         if (summaries.size > 500) summaries.clear()
-        summaries[key] = result
+        if (!runtime.asynchronous || ai != null) summaries[key] = result
         return result
     }
 

@@ -18,8 +18,13 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import ru.smartcredit.api.application.ApplicationEvent
 import ru.smartcredit.api.application.EventRepository
 import ru.smartcredit.api.auth.CurrentUser
+import ru.smartcredit.api.auth.Role
+import ru.smartcredit.api.common.ApiException
+import org.springframework.http.HttpStatus
 import ru.smartcredit.api.common.Jsonb
+import java.time.Instant
 import java.time.Duration
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.sql.DataSource
@@ -42,38 +47,78 @@ data class StreamEvent(
 class EventStream(private val events: EventRepository, private val json: Jsonb) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    private class Subscriber(val emitter: SseEmitter, val companyId: UUID?, val employee: Boolean)
+    private class Subscriber(
+        val emitter: SseEmitter,
+        val companyId: UUID?,
+        @Volatile var cursor: Long,
+        val expiresAt: Instant,
+    )
 
     private val subscribers = ConcurrentHashMap<UUID, Subscriber>()
+    private val dirty = AtomicBoolean(false)
 
-    fun subscribe(user: CurrentUser, lastEventId: Long?): SseEmitter {
-        val companyId = if (user.isEmployee) null else user.requireCompany()
+    fun subscribe(user: CurrentUser, lastEventId: Long?, expiresAt: Instant = Instant.now().plusSeconds(1800)): SseEmitter {
+        val companyId = when {
+            user.isEmployee -> null
+            user.role == Role.CLIENT -> user.requireCompany()
+            else -> throw ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Поток событий недоступен для этой роли")
+        }
         val emitter = SseEmitter(Duration.ofMinutes(30).toMillis())
         val id = UUID.randomUUID()
-        val subscriber = Subscriber(emitter, companyId, user.isEmployee)
+        val subscriber = Subscriber(emitter, companyId, lastEventId ?: events.latestId(), expiresAt)
         subscribers[id] = subscriber
         emitter.onCompletion { subscribers.remove(id) }
         emitter.onTimeout { subscribers.remove(id) }
         emitter.onError { subscribers.remove(id) }
-        // Пропущенное за время обрыва — из журнала (Last-Event-ID)
-        if (lastEventId != null) {
-            events.listSince(lastEventId, companyId, 500).forEach { send(id, subscriber, it) }
-        }
-        runCatching { emitter.send(SseEmitter.event().name("ready").data("{}", MediaType.APPLICATION_JSON)) }
+        catchUp(id, subscriber)
+        if (subscribers.containsKey(id)) runCatching { emitter.send(SseEmitter.event().name("ready").data("{}", MediaType.APPLICATION_JSON)) }
         return emitter
     }
 
-    fun dispatch(eventId: Long) {
-        val event = events.findById(eventId) ?: return
-        val bankVisible by lazy { events.visibleToBank(event.id) }
-        subscribers.forEach { (id, s) ->
-            if (s.companyId == event.companyId || (s.employee && bankVisible)) send(id, s, event)
+    fun dispatch(@Suppress("UNUSED_PARAMETER") eventId: Long) {
+        dirty.set(true)
+    }
+
+    @Scheduled(fixedDelay = 500)
+    fun flushSignals() {
+        if (dirty.getAndSet(false)) reconcile()
+    }
+
+    @Scheduled(fixedDelay = 2_000)
+    fun reconcile() {
+        subscribers.entries.groupBy { it.value.companyId }.forEach { (companyId, group) ->
+            val cursor = group.minOf { it.value.cursor }
+            // listSince фильтрует в SQL до limit: для банка — от события подачи, для клиента — по компании.
+            val batch = events.listSince(cursor, companyId, BATCH_SIZE)
+            group.forEach { (id, subscriber) -> deliver(id, subscriber, batch) }
         }
+    }
+
+    private fun catchUp(id: UUID, subscriber: Subscriber) {
+        val batch = events.listSince(subscriber.cursor, subscriber.companyId, BATCH_SIZE)
+        deliver(id, subscriber, batch)
+    }
+
+    private fun deliver(id: UUID, subscriber: Subscriber, batch: List<ApplicationEvent>) = synchronized(subscriber) {
+        if (!active(id, subscriber)) return@synchronized
+        for (event in batch) {
+            if (event.id <= subscriber.cursor) continue
+            if (!active(id, subscriber) || !send(id, subscriber, event)) break
+            subscriber.cursor = event.id
+        }
+    }
+
+    private fun active(id: UUID, subscriber: Subscriber): Boolean {
+        if (Instant.now().isBefore(subscriber.expiresAt)) return subscribers.containsKey(id)
+        subscribers.remove(id)
+        subscriber.emitter.complete()
+        return false
     }
 
     @Scheduled(fixedDelay = 15_000)
     fun heartbeat() {
         subscribers.forEach { (id, s) ->
+            if (!active(id, s)) return@forEach
             try {
                 s.emitter.send(SseEmitter.event().comment("ping"))
             } catch (e: Exception) {
@@ -82,22 +127,26 @@ class EventStream(private val events: EventRepository, private val json: Jsonb) 
         }
     }
 
+    private companion object { const val BATCH_SIZE = 500 }
+
     val subscriberCount: Int get() = subscribers.size
 
-    private fun send(id: UUID, s: Subscriber, e: ApplicationEvent) {
+    private fun send(id: UUID, s: Subscriber, e: ApplicationEvent): Boolean {
         try {
             val payload = StreamEvent(e.id, e.applicationId, e.type, e.toStatus?.name, e.createdAt.toString())
             s.emitter.send(SseEmitter.event().id(e.id.toString()).name("application-event").data(json.write(payload), MediaType.APPLICATION_JSON))
+            return true
         } catch (ex: Exception) {
             log.debug("Подписчик {} отключился: {}", id, ex.message)
             subscribers.remove(id)
+            return false
         }
     }
 }
 
 /** Слушает канал application_events на выделенном соединении и передаёт id событий в рассылку. */
 @Component
-class PgEventListener(private val dataSource: DataSource, private val stream: EventStream) : SmartLifecycle {
+class PgEventListener(private val dataSource: DataSource, private val stream: EventStream, private val runtime: ru.smartcredit.api.runtime.RuntimeRole) : SmartLifecycle {
     private val log = LoggerFactory.getLogger(javaClass)
 
     @Volatile
@@ -105,6 +154,7 @@ class PgEventListener(private val dataSource: DataSource, private val stream: Ev
     private var thread: Thread? = null
 
     override fun start() {
+        if (!runtime.runs("events")) return
         running = true
         thread = Thread.ofVirtual().name("pg-event-listener").start(::loop)
     }
@@ -146,5 +196,5 @@ class EventsController(private val stream: EventStream) {
     fun stream(
         @AuthenticationPrincipal jwt: Jwt,
         @RequestHeader(name = "Last-Event-ID", required = false) lastEventId: String?,
-    ): SseEmitter = stream.subscribe(CurrentUser.from(jwt), lastEventId?.toLongOrNull())
+    ): SseEmitter = stream.subscribe(CurrentUser.from(jwt), lastEventId?.toLongOrNull(), jwt.expiresAt ?: Instant.now())
 }

@@ -49,6 +49,7 @@ class DocumentEvidencePolicy {
         declared: BigDecimal?, girbo: BigDecimal?,
     ): List<DocumentCheck> = buildList {
         when (d.status) {
+            DocumentStatus.UPLOADED, DocumentStatus.PROCESSING -> { add(DocumentCheck(null, "Распознавание ещё выполняется")); return@buildList }
             DocumentStatus.FAILED -> {
                 add(DocumentCheck(false, "Файл не удалось прочитать: ${d.error ?: "неизвестная ошибка"}"))
                 return@buildList

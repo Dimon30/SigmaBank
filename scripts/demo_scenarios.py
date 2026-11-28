@@ -102,6 +102,11 @@ def run_documents(api):
     scan = raw(api, "GET", "/client/demo-documents/USN_DECLARATION?format=png", token)
     started = time.time()
     doc = upload(api, f"/client/applications/{app_id}/documents", token, "declaration-scan.png", scan, "image/png")
+    deadline = time.time() + 120
+    while doc["status"] in {"UPLOADED", "PROCESSING"} and time.time() < deadline:
+        time.sleep(1)
+        docs = request(api, "GET", f"/client/applications/{app_id}/documents", token)
+        doc = next(d for d in docs if d["id"] == doc["id"])
     if doc["status"] != "RECOGNIZED" or not doc["usedAsEvidence"]:
         return False, f"demo-market+док: скан не подтвердил выручку ({doc['status']}, {doc.get('checks')})"
     request(api, "POST", f"/client/applications/{app_id}/info-response", token, {"answer": ""})

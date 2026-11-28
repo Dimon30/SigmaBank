@@ -89,19 +89,27 @@ data class DisbursementData(
 class ContractClients(private val http: IntegrationHttp) {
 
     fun sign(documentHash: String, documentName: String, signerInn: String, signerName: String): SignatureData = call("ESIGN") {
+        val operation=UUID.nameUUIDFromBytes((documentHash+signerInn).toByteArray()).toString()
+        lookup("/esign/v1/operations/$operation",SignatureData::class.java)?.let { return@call it }
         http.client.post().uri("/esign/v1/signatures")
             .body(mapOf("documentHash" to documentHash, "documentName" to documentName, "signerInn" to signerInn,
-                "signerName" to signerName, "method" to "PEP"))
+                "signerName" to signerName, "method" to "PEP", "operationId" to operation))
             .retrieve().onStatus(HttpStatusCode::isError) { _, r -> throw SourceUnavailableException("ESIGN", "Подписание: HTTP ${r.statusCode.value()}") }
             .body(SignatureData::class.java)!!
     }
 
     fun disburse(contractNumber: String, inn: String, amount: BigDecimal, termMonths: Int): DisbursementData = call("ABS") {
+        val operation=UUID.nameUUIDFromBytes(contractNumber.toByteArray()).toString()
+        lookup("/abs/v1/operations/$operation",DisbursementData::class.java)?.let { return@call it }
         http.client.post().uri("/abs/v1/disbursements")
-            .body(mapOf("contractNumber" to contractNumber, "inn" to inn, "amount" to amount, "termMonths" to termMonths))
+            .body(mapOf("contractNumber" to contractNumber, "inn" to inn, "amount" to amount, "termMonths" to termMonths, "operationId" to operation))
             .retrieve().onStatus(HttpStatusCode::isError) { _, r -> throw SourceUnavailableException("ABS", "АБС: HTTP ${r.statusCode.value()}") }
             .body(DisbursementData::class.java)!!
     }
+
+    private fun <T : Any> lookup(path: String, type: Class<T>): T? = try {
+        http.client.get().uri(path).retrieve().body(type)
+    } catch (e: org.springframework.web.client.HttpClientErrorException.NotFound) { null }
 
     private fun <T> call(source: String, block: () -> T): T = try {
         block()

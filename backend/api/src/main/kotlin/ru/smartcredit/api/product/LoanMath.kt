@@ -38,6 +38,7 @@ object LoanMath {
 
     /** Максимальная сумма, которую можно обслуживать платежом [payment] на срок [months]. */
     fun maxAmountForPayment(payment: BigDecimal, annualPercent: BigDecimal, months: Int): BigDecimal {
+        require(months > 0) { "Срок должен быть положительным" }
         val r = monthlyRate(annualPercent)
         if (r.signum() == 0) return payment.multiply(BigDecimal(months)).setScale(0, RoundingMode.DOWN)
         val discount = BigDecimal.ONE.subtract(BigDecimal.ONE.divide(BigDecimal.ONE.add(r).pow(months, MC), MC))

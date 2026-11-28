@@ -2,6 +2,10 @@ package ru.smartcredit.mocks.sources
 
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.server.ResponseStatusException
+import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
@@ -19,6 +23,7 @@ data class SignatureRequest(
     val signerName: String,
     /** Вид подписи: ПЭП — простая электронная подпись (63-ФЗ, ст. 9). */
     val method: String = "PEP",
+    val operationId: String? = null,
 )
 
 data class SignatureResponse(
@@ -33,6 +38,7 @@ data class DisbursementRequest(
     val inn: String,
     val amount: BigDecimal,
     val termMonths: Int,
+    val operationId: String? = null,
 )
 
 data class DisbursementResponse(
@@ -45,7 +51,12 @@ data class DisbursementResponse(
 
 @RestController
 @Tag(name = "contracts", description = "Подписание документов и выдача кредита (смоделированы без реальных операций)")
-class ContractsController(private val simulation: Simulation) {
+class ContractsController(private val simulation: Simulation, private val journal: OperationJournal) {
+
+    @GetMapping("/esign/v1/operations/{id}")
+    fun signature(@PathVariable id: String): SignatureResponse = journal.get("sign",id,SignatureResponse::class.java) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+    @GetMapping("/abs/v1/operations/{id}")
+    fun disbursement(@PathVariable id: String): DisbursementResponse = journal.get("disburse",id,DisbursementResponse::class.java) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
     @PostMapping("/esign/v1/signatures")
     @Operation(summary = "Простая электронная подпись документа: фиксирует хеш документа и подписанта")
@@ -53,6 +64,10 @@ class ContractsController(private val simulation: Simulation) {
         if (!request.documentHash.matches(Regex("[0-9a-f]{64}"))) {
             throw SourceBadRequestException("BAD_HASH", "Ожидается SHA-256 документа в hex")
         }
+        val operation=request.operationId ?: UUID.nameUUIDFromBytes((request.documentHash+request.signerInn).toByteArray()).toString()
+        return journal.once("sign",operation,SignatureResponse::class.java) { signOnce(request) }
+    }
+    private fun signOnce(request: SignatureRequest): SignatureResponse {
         simulation.before(Source.ESIGN, request.signerInn)
         return SignatureResponse(
             signatureId = "PEP-" + UUID.nameUUIDFromBytes((request.documentHash + request.signerInn).toByteArray()).toString().take(18).uppercase(),
@@ -66,6 +81,10 @@ class ContractsController(private val simulation: Simulation) {
     @Operation(summary = "АБС: открыть ссудный счёт и зачислить кредит на расчётный счёт клиента")
     fun disburse(@RequestBody request: DisbursementRequest): DisbursementResponse {
         if (request.amount <= BigDecimal.ZERO) throw SourceBadRequestException("BAD_AMOUNT", "Сумма должна быть больше нуля")
+        val operation=request.operationId ?: UUID.nameUUIDFromBytes(request.contractNumber.toByteArray()).toString()
+        return journal.once("disburse",operation,DisbursementResponse::class.java) { disburseOnce(request) }
+    }
+    private fun disburseOnce(request: DisbursementRequest): DisbursementResponse {
         simulation.before(Source.ABS, request.inn)
         val seed = UUID.nameUUIDFromBytes(request.contractNumber.toByteArray()).mostSignificantBits.toULong().toString().padStart(20, '0')
         // Синтетические 20-значные номера по структуре плана счетов Банка России (№ 809-П):

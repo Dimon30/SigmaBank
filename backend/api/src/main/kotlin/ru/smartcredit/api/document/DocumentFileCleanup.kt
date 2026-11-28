@@ -11,18 +11,19 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 /** Файловый ввод-вывод выполняется после commit и повторяется по сохранённой задаче. */
 @Component
-class DocumentFileCleanup(private val tasks: DocumentFileTasks, private val storage: DocumentStorage, transactions: PlatformTransactionManager) {
+class DocumentFileCleanup(private val tasks: DocumentFileTasks, private val storage: DocumentStorage, transactions: PlatformTransactionManager, private val runtime: ru.smartcredit.api.runtime.RuntimeRole) {
     private val outside = TransactionTemplate(transactions).apply { propagationBehavior = TransactionDefinition.PROPAGATION_NOT_SUPPORTED }
     private val log = LoggerFactory.getLogger(javaClass)
 
     fun discardUpload(key: String) {
         safely {
             tasks.discardUpload(key)
-            remove(key)
+            if (!runtime.asynchronous) remove(key)
         }
     }
 
     fun afterCommit(key: String) {
+        if (runtime.asynchronous) return
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
                 override fun afterCommit() { safely { remove(key) } }
@@ -31,7 +32,7 @@ class DocumentFileCleanup(private val tasks: DocumentFileTasks, private val stor
     }
 
     @Scheduled(fixedDelay = 30_000)
-    fun drain() { safely { tasks.due().forEach(::remove) } }
+    fun drain() { if (!runtime.runs("document")) return; safely { tasks.due().forEach(::remove) } }
 
     private fun remove(key: String) { outside.executeWithoutResult { removeFile(key) } }
 

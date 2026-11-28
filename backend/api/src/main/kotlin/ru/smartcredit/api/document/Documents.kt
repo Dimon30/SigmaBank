@@ -14,7 +14,7 @@ import java.sql.ResultSet
 import java.time.OffsetDateTime
 import java.util.UUID
 
-enum class DocumentStatus { RECOGNIZED, UNRECOGNIZED, FAILED }
+enum class DocumentStatus { UPLOADED, PROCESSING, RECOGNIZED, UNRECOGNIZED, FAILED }
 
 enum class RecognitionMethod(val title: String) {
     PDF_TEXT("текстовый слой PDF"),
@@ -115,6 +115,7 @@ interface DocumentStorage {
 }
 
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name=["app.documents.storage"], havingValue="filesystem", matchIfMissing=true)
 class FileSystemDocumentStorage(props: AppProperties) : DocumentStorage {
     private val root: Path = Path.of(props.documents.dir).toAbsolutePath().normalize()
 

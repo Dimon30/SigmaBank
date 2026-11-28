@@ -50,7 +50,7 @@ data class QueueItem(
     val slaRemainingMinutes: Long? = null,
 )
 
-data class QueueResponse(val items: List<QueueItem>, val counts: Map<QueueGroup, Int>, val total: Int = counts.values.sum())
+data class QueueResponse(val items: List<QueueItem>, val counts: Map<QueueGroup, Int>, val total: Int = counts.values.sum(), val page: Int = 0, val pageSize: Int = 100, val hasMore: Boolean = false)
 
 data class SourceView(
     val source: SourceCode,
