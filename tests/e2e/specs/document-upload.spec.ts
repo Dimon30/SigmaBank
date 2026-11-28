@@ -95,12 +95,16 @@ test('ошибки файла и бухгалтерии сменяют друг 
   let accountingAttempt = 0;
   await page.route(url => url.pathname === `/api/v1/client/demo-documents/${document.form}`, async route => {
     accountingAttempt++;
-    if (accountingAttempt === 1) return route.fulfill({ status: 502, body: 'Unavailable' });
+    if (accountingAttempt === 1) return route.abort('failed');
+    if (accountingAttempt === 2) return route.fulfill({ status: 502, body: 'Unavailable' });
     return route.continue();
   });
   await page.getByRole('button', { name: document.title, exact: true }).click();
   await expect(page.getByText('Бухгалтерия не отдала документ', { exact: true })).toBeVisible();
   await expect(page.getByText(/Сервис загрузки временно недоступен/)).toBeHidden();
+  await page.getByRole('button', { name: document.title, exact: true }).click();
+  await expect(page.getByText('Бухгалтерия не отдала документ', { exact: true })).toBeVisible();
+  await expect(input(page)).toBeEnabled();
   await page.getByRole('button', { name: document.title, exact: true }).click();
   await expect(input(page)).toBeEnabled();
   await expect(errorTitle(page)).toBeHidden();

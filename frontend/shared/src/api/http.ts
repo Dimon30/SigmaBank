@@ -82,9 +82,9 @@ export async function downloadFile(path: string, token: string | null, fallbackN
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export async function fetchBlob(path: string, token: string | null, serviceError?: string): Promise<Blob> {
+export async function fetchBlob(path: string, token: string | null): Promise<Blob> {
   const response = await fetchResponse(`${API_BASE}${path}`, { headers: authHeaders(token) });
-  if (!response.ok) throw await errorOf(response, response.status >= 500 ? serviceError : undefined);
+  if (!response.ok) throw await errorOf(response);
   return response.blob();
 }
 
