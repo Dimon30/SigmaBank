@@ -9,18 +9,19 @@ import ru.smartcredit.api.application.Transitions
 import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.assessment.InfoRequestDraft
 import ru.smartcredit.api.auth.CurrentUser
+import ru.smartcredit.api.backoffice.query.DossierReadAccess
 import ru.smartcredit.api.common.BadRequestException
 import java.util.UUID
 
 /** Запрос информации внутри транзакции BankService. */
 @Component
 internal class BankInformationCommand(
-    private val access: BankApplicationAccess,
+    private val dossierAccess: DossierReadAccess,
     private val transitions: ApplicationTransitions,
     private val assessments: CreditDecisionRepository,
 ) {
     fun requestInfo(user: CurrentUser, id: UUID, question: String, requiredDocuments: List<String>) {
-        val app = access.load(id)
+        val app = dossierAccess.loadForReview(user, id)
         Transitions.check(app.status, ApplicationStatus.INFO_REQUESTED, ActorType.EMPLOYEE)
         if (question.isBlank()) throw BadRequestException("NO_QUESTION", "Сформулируйте вопрос клиенту")
         assessments.saveInfoRequest(app.id, "EMPLOYEE", user.id,

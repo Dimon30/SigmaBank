@@ -48,8 +48,8 @@ export function App() {
               product='Рабочее место'
               title='Вход для сотрудников банка'
               subtitle='Очередь заявок, досье клиента, решения по нестандартным случаям.'
-              roles={['UNDERWRITER', 'HEAD']}
-              demoTitle='Демо-сотрудники'
+              roles={['UNDERWRITER']}
+              demoTitle='Единый тестовый аккаунт сотрудника'
             />
           }
         />
