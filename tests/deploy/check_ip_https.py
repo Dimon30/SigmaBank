@@ -75,11 +75,11 @@ def test_gateway(directory):
 
     try:
         compose("up", "-d", "--build", "gateway", "client-web", "bank-web", "api", "pebble")
-        http, client, bank, manager = map(port, (80, 443, 8444, 15000))
+        http, client, bank, agent, shop, manager = map(port, (80, 443, 8444, 8445, 8446, 15000))
         redirect = wait_for("HTTP bootstrap", lambda: fetch(http, "/shop?item=2", host="other.example"))
         assert redirect[0] == 308 and redirect[1]["Location"] == f"https://{IP}/shop?item=2"
         assert fetch(http, "/.well-known/acme-challenge/missing")[0] == 404
-        for tls_port in (client, bank):
+        for tls_port in (client, bank, agent, shop):
             try:
                 with socket.create_connection((IP, tls_port), timeout=3) as connection:
                     with ssl.create_default_context().wrap_socket(connection, server_hostname=IP):
@@ -97,7 +97,13 @@ def test_gateway(directory):
         compose("up", "-d", "--no-deps", "certbot")
         original = wait_for("trusted short-lived certificate via HTTP-01", lambda: certificate(client))
         assert certificate(bank) == original
-        for public_port, tls_port, site in ((443, client, "client"), (8444, bank, "bank")):
+        assert certificate(agent) == original
+        assert certificate(shop) == original
+        status, headers, _, _ = fetch(agent, "/", tls=trust)
+        assert status == 302 and headers["Location"] == f"https://{IP}:8445/sales/login"
+        status, headers, _, _ = fetch(shop, "/", tls=trust)
+        assert status == 302 and headers["Location"] == f"https://{IP}:8446/shop"
+        for public_port, tls_port, site in ((443, client, "client"), (8444, bank, "bank"), (8445, agent, "client"), (8446, shop, "client")):
             for path in (("/sales/login", "/shop") if site == "client" else ("/login",)):
                 status, _, body, _ = fetch(tls_port, path, tls=trust)
                 assert status == 200 and body.decode() == f"{site} {path}"
@@ -115,8 +121,8 @@ def test_gateway(directory):
         compose("restart", "certbot")
         def rotated():
             serial = certificate(client)
-            return serial if serial != original and certificate(bank) == serial else None
-        renewed = wait_for("renewed serial on both ports", rotated)
+            return serial if serial != original and certificate(bank) == serial and certificate(agent) == serial and certificate(shop) == serial else None
+        renewed = wait_for("renewed serial on all cabinet ports", rotated)
         assert gateway_id == compose("ps", "-q", "gateway", output=True)
         assert gateway_started() == started
         persisted = compose("exec", "-T", "gateway", "openssl", "x509", "-noout", "-serial",
@@ -129,10 +135,10 @@ def test_gateway(directory):
         # Keep the project volumes, discard everything using the gateway network namespace.
         compose("rm", "-s", "-f", "pebble", "certbot")
         compose("up", "-d", "--no-deps", "--force-recreate", "gateway")
-        client, bank = map(port, (443, 8444))
+        client, bank, agent, shop = map(port, (443, 8444, 8445, 8446))
         wait_for("persisted lineage on replacement gateway",
-                 lambda: certificate(client) == renewed and certificate(bank) == renewed)
-        print(f"PASS: real HTTP-01, IP SAN, both routes, serial {original} -> {renewed}, persisted after replacement")
+                 lambda: certificate(client) == renewed and certificate(bank) == renewed and certificate(agent) == renewed and certificate(shop) == renewed)
+        print(f"PASS: real HTTP-01, IP SAN, four HTTPS ports, serial {original} -> {renewed}, persisted after replacement")
     finally:
         compose("down", "--volumes", "--remove-orphans", "--rmi", "local")
 

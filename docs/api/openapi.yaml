@@ -379,9 +379,16 @@ paths:
     post:
       tags:
       - client-applications
-      summary: "Создать черновик заявки (можно сразу с продуктом, суммой и сроком\
-        \ из подбора)"
+      summary: Создать черновик заявки; Idempotency-Key позволяет безопасно повторить запрос
       operationId: create
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        description: Повтор с тем же ключом и телом запроса вернёт тот же черновик
+        schema:
+          type: string
+          maxLength: 100
       requestBody:
         content:
           application/json:

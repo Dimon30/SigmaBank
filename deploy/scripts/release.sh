@@ -51,7 +51,7 @@ export APP_COMMIT="$commit"
 public_ip=$("${compose[@]}" exec -T gateway printenv PUBLIC_IP </dev/null)
 authority="$public_ip"
 if [[ "$public_ip" == *:* ]]; then authority="[$public_ip]"; fi
-for port in 443 8444; do
+for port in 443 8444 8445 8446; do
   url="https://${authority}:${port}"
   check=(curl --fail --silent --show-error --noproxy '*' --max-time 10 --connect-to ":${port}:127.0.0.1:${port}")
   # При первой установке HTTP-01 уже доступен, HTTPS появится после выпуска сертификата.
