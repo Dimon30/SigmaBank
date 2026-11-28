@@ -32,6 +32,12 @@
 .store-back:hover { text-decoration: underline; }
 .store-main { padding-block: clamp(28px, 5vw, 78px); }
 .store-product { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap: clamp(28px,5.2vw,84px); align-items: center; }
+.store-loading {
+  display: grid;
+  place-items: center;
+  min-block-size: clamp(10rem, 32vh, 20rem);
+}
+.store-loading > .sc-loading { flex-direction: column; text-align: center; }
 .store-photo {
   overflow: hidden; border-radius: 12px; aspect-ratio: 1.15; background: #d1d4ce;
 }
