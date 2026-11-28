@@ -1,5 +1,6 @@
 package ru.smartcredit.api.contract.signing
 
+import ru.smartcredit.api.application.ClientApplicationVisibility
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import ru.smartcredit.api.auth.CurrentUser
@@ -13,11 +14,14 @@ import java.util.UUID
 class ContractSigningService internal constructor(private val preparation: SigningPreparation, private val clients: ContractClients,
     private val commit: SigningCommit, private val runtime: ru.smartcredit.api.runtime.RuntimeRole,
     private val jobs: ru.smartcredit.api.runtime.BackgroundJobs, private val json: ru.smartcredit.api.common.Jsonb,
-    private val tx: org.springframework.transaction.support.TransactionTemplate) {
+    private val visibility: ClientApplicationVisibility, private val tx: org.springframework.transaction.support.TransactionTemplate) {
     fun sign(user: CurrentUser, applicationId: UUID, password: String, idempotencyKey: String) {
         val prepared = preparation.prepare(user, applicationId, password) ?: return
         if (runtime.asynchronous) {
-            tx.executeWithoutResult { jobs.enqueue("SIGN","sign:${applicationId}",json.write(prepared)) }
+            tx.executeWithoutResult {
+                visibility.requireVisible(user, applicationId)
+                jobs.enqueue("SIGN", "sign:$applicationId", json.write(prepared))
+            }
             return
         }
         val signature = try {

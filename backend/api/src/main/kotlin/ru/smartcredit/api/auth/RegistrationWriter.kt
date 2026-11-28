@@ -21,6 +21,8 @@ internal class RegistrationWriter(private val companies: CompanyRepository, priv
             tx.execute {
                 val companyId = companies.insertIfAbsent(UUID.randomUUID(), inn, extract.kind, null)
                 companies.applyRegistry(companyId, extract)
+                // UPDATE компании удерживает её строку до commit. Параллельная регистрация увидит первого клиента.
+                users.requireCompanyAvailable(companyId)
                 val user = User(
                     id = UUID.randomUUID(), login = login, passwordHash = passwords.encode(r.password)!!, role = Role.CLIENT,
                     fullName = fullName(r), position = r.position.trim(), companyId = companyId, demoScenario = null,

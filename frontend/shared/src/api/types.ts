@@ -2,6 +2,10 @@ import type { components } from './schema';
 
 type S = components['schemas'];
 
+export type InPersonDraftRequest = S['InPersonDraftRequest'];
+export type InPersonDraftView = S['InPersonDraftView'];
+export type CompanyAuthorityCase = S['CompanyAuthorityCase'];
+
 /** Данные мастера заявки (поле form): структура согласована с проверкой полноты на сервере. */
 export type JsonNode = S['JsonNode'];
 export type RawApplicationView = S['ApplicationView'];

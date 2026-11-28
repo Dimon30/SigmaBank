@@ -2,6 +2,9 @@ import { Button } from '@alfalab/core-components-button';
 import { Card, ErrorPlate, Fact, formatDateTime, Loading, Page, ThemeButton, useAuth } from '@smartcredit/shared';
 import { Link } from 'react-router';
 import { CreateReferral } from './CreateReferral';
+import { AgentDrafts } from '../inPerson/AgentDrafts';
+import { InPersonComposer } from '../inPerson/InPersonComposer';
+import { useAgentDrafts } from '../inPerson/api';
 import { AgentComposer, AgentOrders } from '../orderCheckout/AgentOrders';
 import { useSalesOrders } from '../orderCheckout/api';
 import { useReferrals, type Referral, type ReferralPortfolio } from './api';
@@ -37,27 +40,35 @@ export function SalesWorkspace() {
   const { user, logout } = useAuth();
   const portfolio = useReferrals();
   const orders = useSalesOrders();
-  const orderIds = new Set(orders.data?.map((item) => item.id));
-  const ordinary = portfolio.data && { ...portfolio.data, items: portfolio.data.items.filter((item) => !orderIds.has(item.id)) };
-  const refresh = () => { void portfolio.refetch(); void orders.refetch(); };
+  const drafts = useAgentDrafts();
+  const visiblePortfolio = portfolio.isSuccess ? portfolio.data : undefined;
+  const knownIds = new Set([...(orders.data ?? []), ...(drafts.data ?? [])].map(item => item.id));
+  const ordinary = visiblePortfolio && orders.isSuccess && drafts.isSuccess && {
+    ...visiblePortfolio, items: visiblePortfolio.items.filter((item) => !knownIds.has(item.id)),
+  };
+  const refresh = () => { void portfolio.refetch(); void orders.refetch(); void drafts.refetch(); };
   return <>
     <header className='sigma-header'>
       <Link to='/sales' className='sigma-brand'><b>Σ</b><span>SigmaBank<small>КАБИНЕТ АГЕНТА</small></span></Link>
       <div className='sigma-actions'><span>{user?.fullName}</span><ThemeButton /><button className='sigma-logout' type='button' onClick={logout}>Выйти</button></div>
     </header>
-    <Page title='Привлечение клиентов' subtitle={portfolio.data && programs[portfolio.data.program]}
-      actions={<Button size={40} view='secondary' loading={portfolio.isFetching || orders.isFetching} onClick={refresh}>Обновить</Button>}>
-      <div className='sc-grid sc-grid--2'>
+    <Page title='Привлечение клиентов' subtitle={visiblePortfolio && programs[visiblePortfolio.program]}
+      actions={<Button size={40} view='secondary' loading={portfolio.isFetching || orders.isFetching || drafts.isFetching} onClick={refresh}>Обновить</Button>}>
+      <div key={user?.id + ':' + user?.companyId} className='sc-grid sc-grid--2'>
         <div className='sc-stack'>
+          <InPersonComposer />
+          {drafts.isPending && <Loading text='Загружаем очные черновики…' />}
+          {drafts.error && <ErrorPlate error={drafts.error} title='Не удалось обновить очные черновики' />}
+          {drafts.isSuccess && <AgentDrafts drafts={drafts.data} referrals={visiblePortfolio?.items} />}
           {orders.isPending && <Loading text='Загружаем заказы и этапы…' />}
           {orders.error && <ErrorPlate error={orders.error} title='Не удалось обновить заказы' />}
           {portfolio.error && <ErrorPlate error={portfolio.error} title='Не удалось обновить банковские этапы' />}
-          {orders.data && <AgentOrders orders={orders.data} referrals={portfolio.data?.items} />}
-          {(orders.data || orders.error) && ordinary && <Portfolio data={ordinary} />}
+          {orders.isSuccess && <AgentOrders orders={orders.data} referrals={visiblePortfolio?.items} />}
+          {ordinary && <Portfolio data={ordinary} />}
         </div>
         <div className='sc-stack'>
-          <AgentComposer portfolio={portfolio.data} />
-          <CreateReferral portfolio={portfolio.data} />
+          <AgentComposer portfolio={visiblePortfolio} />
+          <CreateReferral portfolio={visiblePortfolio} />
         </div>
       </div>
     </Page>

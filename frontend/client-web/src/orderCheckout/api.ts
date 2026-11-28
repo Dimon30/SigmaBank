@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { ApiError, unwrap, useAuth, type ApiClient } from '@smartcredit/shared';
+import { ApiError, unwrap, useAuth, type ApiClient, type UserView } from '@smartcredit/shared';
+import { identityKey, retryPrivateQuery } from '../identityKey';
 
-export const salesOrdersKey = ['sales-orders'] as const;
+export const salesOrdersKey = (user: UserView | null) => identityKey('sales-orders', user);
 export const applicationOrderKey = (id: string) => ['application-order', id] as const;
 
 const catalog = (api: ApiClient, signal: AbortSignal) =>
@@ -20,9 +21,10 @@ export function useCatalog() {
 }
 
 export function useSalesOrders() {
-  const { api } = useAuth();
+  const { api, user } = useAuth();
   return useQuery({
-    queryKey: salesOrdersKey, queryFn: ({ signal }) => salesOrders(api, signal),
+    queryKey: salesOrdersKey(user), enabled: user?.role === 'SALES_AGENT', retry: retryPrivateQuery,
+    queryFn: ({ signal }) => salesOrders(api, signal),
     refetchInterval: 15_000, refetchOnWindowFocus: 'always',
   });
 }

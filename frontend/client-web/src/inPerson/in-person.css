@@ -1,0 +1,48 @@
+.in-person-form {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.in-person-terms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 16px;
+}
+.in-person-field {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+.in-person-field select {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--sc-border);
+  border-radius: 12px;
+  background-color: var(--sc-surface);
+  font: inherit;
+  color: inherit;
+}
+.in-person-check {
+  border: 1px solid var(--sc-border);
+  border-radius: 12px;
+  padding: 16px;
+}
+.in-person-check p, .in-person-description { margin: 0; overflow-wrap: anywhere; }
+.in-person-check small { color: var(--sc-text-secondary); }
+.in-person-checkline { display: flex; align-items: baseline; gap: 8px; cursor: pointer; }
+.in-person-checkline input { flex: none; accent-color: var(--sc-accent); }
+.application-sections { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.application-sections a {
+  border: 1px solid var(--sc-border);
+  border-radius: 20px;
+  padding: 8px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+.application-sections a[aria-current='page'] {
+  border-color: currentColor;
+  font-weight: 600;
+}

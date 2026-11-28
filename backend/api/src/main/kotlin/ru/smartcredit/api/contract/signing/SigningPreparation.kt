@@ -1,5 +1,6 @@
 package ru.smartcredit.api.contract.signing
 
+import ru.smartcredit.api.application.ClientApplicationVisibility
 import org.springframework.http.HttpStatus
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Component
@@ -27,9 +28,11 @@ internal data class PreparedSigning(val application: Application, val user: Curr
     val signer: String, val borrowerInn: String, val offerId: Long)
 
 @Component
-internal class SigningAccess(private val applications: ApplicationRepository, private val contracts: ContractRepository) {
+internal class SigningAccess(private val applications: ApplicationRepository, private val contracts: ContractRepository,
+    private val visibility: ClientApplicationVisibility) {
     fun load(user: CurrentUser, id: UUID): Application? {
-        val app = applications.findById(id)?.takeIf { it.companyId == user.companyId } ?: throw NotFoundException("Заявка не найдена")
+        visibility.requireVisible(user, id)
+        val app = applications.findById(id) ?: throw NotFoundException("Заявка не найдена")
         if (contracts.findByApplication(id)?.signedAt != null) return null
         Transitions.check(app.status, ApplicationStatus.SIGNED, ActorType.CLIENT)
         return app

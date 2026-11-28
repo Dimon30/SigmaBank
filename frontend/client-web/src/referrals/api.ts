@@ -1,15 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
-import { unwrap, useAuth, type ApiClient } from '@smartcredit/shared';
+import { unwrap, useAuth, type ApiClient, type UserView } from '@smartcredit/shared';
+import { identityKey, retryPrivateQuery } from '../identityKey';
 
-export const referralsKey = ['sales-referrals'] as const;
+export const referralsKey = (user: UserView | null) => identityKey('sales-referrals', user);
 const portfolio = (api: ApiClient, signal: AbortSignal) => unwrap(api.GET('/api/v1/sales/referrals', { signal }));
 export type ReferralPortfolio = Awaited<ReturnType<typeof portfolio>>;
 export type Referral = ReferralPortfolio['items'][number];
 
 export function useReferrals() {
-  const { api } = useAuth();
+  const { api, user } = useAuth();
   return useQuery({
-    queryKey: referralsKey,
+    queryKey: referralsKey(user), enabled: user?.role === 'SALES_AGENT', retry: retryPrivateQuery,
     queryFn: ({ signal }) => portfolio(api, signal),
     refetchOnWindowFocus: 'always',
     refetchInterval: 15_000,

@@ -9,6 +9,7 @@ import ru.smartcredit.api.common.ConflictException
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.application.ApplicationTransitions
+import ru.smartcredit.api.application.ClientApplicationVisibility
 import ru.smartcredit.api.application.EventTypes
 import ru.smartcredit.api.auth.CurrentUser
 import java.util.UUID
@@ -21,8 +22,10 @@ internal class ApplicationSubmissionCommands(
     private val transitions: ApplicationTransitions,
     private val processQueue: ApplicationProcessQueue,
     private val idempotency: Idempotency,
+    private val visibility: ClientApplicationVisibility,
 ) {
     fun submit(user: CurrentUser, id: UUID, idempotencyKey: String, expectedVersion: Long?) {
+        visibility.requireForSubmission(user, id)
         if (!idempotency.claim(user.id, idempotencyKey, "submit:$id")) return
         val app = access.load(user, id, ApplicationStatus.SUBMITTED)
         if (expectedVersion != null && expectedVersion != app.version) {

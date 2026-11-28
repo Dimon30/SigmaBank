@@ -3,7 +3,7 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 const clientUrl = process.env.CLIENT_URL ?? 'http://localhost:3000';
 
-async function unusedCompanyInn(request: APIRequestContext) {
+export async function unusedCompanyInn(request: APIRequestContext) {
   const weights = [2, 4, 10, 3, 5, 9, 4, 6, 8];
   for (let attempt = 0; attempt < 10; attempt++) {
     const digits = '0199' + String(randomInt(100_000)).padStart(5, '0');
@@ -17,8 +17,8 @@ async function unusedCompanyInn(request: APIRequestContext) {
   throw new Error('Не найден свободный активный тестовый ИНН с префиксом 0199');
 }
 
-export async function registerTestCompany(client: Page, request: APIRequestContext) {
-  const inn = await unusedCompanyInn(request);
+export async function registerTestCompany(client: Page, request: APIRequestContext, companyInn?: string) {
+  const inn = companyInn ?? await unusedCompanyInn(request);
   await client.getByLabel('ИНН организации или ИП', { exact: true }).fill(inn);
   await client.getByRole('button', { name: 'Найти', exact: true }).click();
   await client.getByLabel('Мобильный телефон', { exact: true }).fill('+7 912 345-67-89');

@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import ru.smartcredit.api.application.ApplicationRepository
+import ru.smartcredit.api.application.ClientApplicationVisibility
 import ru.smartcredit.api.document.DocumentPermissionRepository
 import ru.smartcredit.api.application.ApplicationEvent
 import ru.smartcredit.api.application.EventRepository
@@ -51,6 +52,7 @@ class EventStream(
     private val json: Jsonb,
     private val applications: ApplicationRepository,
     private val documentPermissions: DocumentPermissionRepository,
+    private val clientVisibility: ClientApplicationVisibility,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -109,10 +111,16 @@ class EventStream(
 
     private fun deliver(id: UUID, subscriber: Subscriber, batch: List<ApplicationEvent>) = synchronized(subscriber) {
         if (!active(id, subscriber)) return@synchronized
-        for (event in batch) {
-            if (event.id <= subscriber.cursor) continue
+        val pending = batch.dropWhile { it.id <= subscriber.cursor }
+        if (pending.isEmpty()) return@synchronized
+        val user = subscriber.user
+        val allowed = if (user.role == Role.CLIENT)
+            clientVisibility.visibleIds(user, pending.map { it.applicationId }.distinct()) else emptySet()
+        for (event in pending) {
             if (!active(id, subscriber)) break
-            if (visible(subscriber.user, event) && !send(id, subscriber, event)) break
+            val visible = if (user.isEmployee) visibleToBank(user, event)
+                else event.companyId == user.companyId && event.applicationId in allowed
+            if (visible && !send(id, subscriber, event)) break
             subscriber.cursor = event.id
         }
     }
@@ -140,8 +148,7 @@ class EventStream(
 
     val subscriberCount: Int get() = subscribers.size
 
-    private fun visible(user: CurrentUser, event: ApplicationEvent): Boolean {
-        if (!user.isEmployee) return event.companyId == user.companyId
+    private fun visibleToBank(user: CurrentUser, event: ApplicationEvent): Boolean {
         val app = applications.findById(event.applicationId) ?: return false
         val hasDossier = when (user.role) {
             Role.UNDERWRITER -> app.assigneeId == user.id

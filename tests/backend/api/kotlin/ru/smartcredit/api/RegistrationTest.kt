@@ -2,14 +2,23 @@ package ru.smartcredit.api
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
-import ru.smartcredit.api.auth.RegistrationService
+import ru.smartcredit.api.auth.RegistrationPreparation
+import ru.smartcredit.api.auth.RegistrationRequest
+import ru.smartcredit.api.auth.RegistrationWriter
+import ru.smartcredit.api.common.ConflictException
 import ru.smartcredit.fns.TaxpayerId
 import tools.jackson.databind.JsonNode
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class RegistrationTest : ApiTest() {
+    @Autowired private lateinit var preparation: RegistrationPreparation
+    @Autowired private lateinit var writer: RegistrationWriter
 
     private fun body(inn: String, login: String, email: String, extra: String = "") = """
         {"inn":"$inn","lastName":"воронов","firstName":"Алексей","middleName":"Иванович","position":"Генеральный директор",
@@ -23,6 +32,32 @@ class RegistrationTest : ApiTest() {
     }
 
     private fun json(s: String): JsonNode = apiJson(s)
+
+    @Test
+    fun `две завершившиеся предварительные проверки ИНН создают одну учётную запись`() {
+        val inn = TaxpayerId.completeCompany("770517879")
+        val requests = listOf("first", "second").map { suffix ->
+            val raw = body(inn, "race-$suffix", "race-$suffix@example.org")
+            preparation.prepare(mapper.readValue(raw, RegistrationRequest::class.java))
+        }
+        val start = CyclicBarrier(requests.size)
+        val pool = Executors.newFixedThreadPool(requests.size)
+        try {
+            val futures = requests.map { request -> pool.submit<String> {
+                start.await(10, TimeUnit.SECONDS)
+                try {
+                    writer.create(request)
+                    "CREATED"
+                } catch (e: ConflictException) {
+                    e.code
+                }
+            } }
+            val results = futures.map { it.get(20, TimeUnit.SECONDS) }
+            assertThat(results).containsExactlyInAnyOrder("CREATED", "COMPANY_ALREADY_REGISTERED")
+        } finally {
+            pool.shutdownNow()
+        }
+    }
 
     @Test
     fun `регистрация — компания из ЕГРЮЛ, учётка, сразу вход в кабинет`() {

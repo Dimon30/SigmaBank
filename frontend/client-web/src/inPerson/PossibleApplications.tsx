@@ -1,0 +1,61 @@
+import { Button } from '@alfalab/core-components-button';
+import { Card, ErrorPlate, formatDateTime, Loading, type InPersonDraftView, type ProductView } from '@smartcredit/shared';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { useProducts } from '../api';
+import { DraftDetails } from './DraftDetails';
+import { usePossibleActions, usePossibleApplications } from './api';
+
+function PossibleItem({ item, product, onDecline }: {
+  item: InPersonDraftView; product: ProductView | undefined; onDecline: () => void;
+}) {
+  const navigate = useNavigate();
+  const { accept, decline } = usePossibleActions(item.id);
+  const [confirmDecline, setConfirmDecline] = useState(false);
+  const busy = accept.isPending || decline.isPending;
+  return <li className='sc-stack'>
+    <strong>Черновик от {item.agentName}</strong>
+    <span className='sc-muted'>{formatDateTime(item.createdAt)} · ИНН {item.inn}</span>
+    <DraftDetails draft={item} product={product} />
+    {accept.error && <ErrorPlate error={accept.error} title='Не удалось открыть черновик' />}
+    {decline.error && <ErrorPlate error={decline.error} title='Не удалось отклонить черновик' />}
+    {confirmDecline ? <>
+      <p>Убрать этот черновик из возможных заявок?</p>
+      <div className='sc-row'>
+        <Button size={40} view='secondary' disabled={busy} loading={decline.isPending}
+          onClick={() => decline.mutate(undefined, { onSuccess: onDecline })}>Отклонить черновик</Button>
+        <Button size={40} view='text' disabled={busy} onClick={() => setConfirmDecline(false)}>Назад</Button>
+      </div>
+    </> : <div className='sc-row'>
+      <Button size={40} view='accent' disabled={busy} loading={accept.isPending}
+        onClick={() => accept.mutate(undefined, { onSuccess: data => navigate('/applications/' + data.applicationId) })}>
+        Продолжить оформление
+      </Button>
+      <Button size={40} view='secondary' disabled={busy} onClick={() => setConfirmDecline(true)}>Это не моя заявка</Button>
+    </div>}
+  </li>;
+}
+
+export function PossibleApplications({ query }: { query: ReturnType<typeof usePossibleApplications> }) {
+  const products = useProducts();
+  const [feedback, setFeedback] = useState('');
+  return <Card title='Возможные заявки' aside={
+    <Button size={32} view='secondary' loading={query.isFetching} onClick={() => void query.refetch()}>Обновить</Button>
+  }>
+    <div className='sc-stack'>
+      {query.isPending && <Loading text='Загружаем возможные заявки…' />}
+      {query.error && <ErrorPlate error={query.error} title='Не удалось загрузить возможные заявки' />}
+      {!query.error && query.data && (!query.data.authorityConfirmed
+        ? <p>Возможные заявки появятся, когда банк подтвердит ваше право представлять компанию.</p>
+        : query.data.items.length === 0
+          ? <p>Для вашей компании пока нет возможных заявок.</p>
+          : <>
+              <p>Агент подготовил условия при встрече. Проверьте их перед оформлением. Заявку в банк отправляете вы.</p>
+              <ul className='referral-list'>{query.data.items.map(item =>
+                <PossibleItem key={item.id} item={item} product={products.data?.find(p => p.code === item.productCode)}
+                  onDecline={() => setFeedback('Черновик отклонён.')} />)}</ul>
+            </>)}
+      {feedback && <p role='status'>{feedback}</p>}
+    </div>
+  </Card>;
+}
