@@ -90,15 +90,21 @@ export interface DraftParams {
 export function useCreateDraft() {
   const { api } = useAuth();
   const qc = useQueryClient();
+  const retryKey = useRef<{ fingerprint: string; key: string } | null>(null);
   return useMutation({
-    mutationFn: (draft: DraftParams) =>
-      unwrap(api.POST('/api/v1/client/applications', { body: {
+    mutationFn: (draft: DraftParams) => {
+      const fingerprint = JSON.stringify(draft);
+      if (retryKey.current?.fingerprint !== fingerprint) {
+        retryKey.current = { fingerprint, key: crypto.randomUUID() };
+      }
+      return unwrap(api.POST('/api/v1/client/applications', { params: { header: { 'Idempotency-Key': retryKey.current.key } }, body: {
         productCode: draft.productCode ?? null,
         amount: draft.amount ?? null,
         termMonths: draft.termMonths ?? null,
         purpose: draft.purpose ?? null,
         purposeDescription: draft.purposeDescription ?? null,
-      } })),
+      } }));
+    },
     onSuccess: (app) => {
       qc.setQueryData(['application', app.id], app);
       void qc.invalidateQueries({ queryKey: ['applications'] });
@@ -275,7 +281,7 @@ export function useAttachFromAccounting(appId: string) {
         blob = await fetchBlob(`/client/demo-documents/${encodeURIComponent(form)}?format=${format}`, token);
       } catch (error) {
         if (error instanceof ApiError && (error.status === 0 || error.status >= 500)) {
-          throw new Error('Бухгалтерия не отдала документ');
+          throw new ApiError(error.status, 'ACCOUNTING_UNAVAILABLE', 'Бухгалтерия не отдала документ');
         }
         throw error;
       }

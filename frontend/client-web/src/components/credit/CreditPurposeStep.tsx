@@ -8,6 +8,12 @@ export function CreditPurposeStep({ selection }: { selection: CreditSelection })
   return (
         <Card title='1. На что нужны деньги?'>
           {purposes.isLoading && <Loading />}
+          {purposes.error && <div className='sc-stack'>
+            <ErrorPlate error={purposes.error} title='Не удалось загрузить варианты целей' />
+            <Button view='secondary' size={40} loading={purposes.isFetching} onClick={() => void purposes.refetch()}>
+              Повторить загрузку целей
+            </Button>
+          </div>}
           <div className='sc-tiles'>
             {purposes.data?.map((p) => (
               <button

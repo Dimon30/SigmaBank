@@ -1,6 +1,6 @@
 import { Button } from '@alfalab/core-components-button';
 import { Select } from '@alfalab/core-components-select';
-import { Card, formatMoney, formatMonths } from '@smartcredit/shared';
+import { Card, ErrorPlate, formatMoney, formatMonths } from '@smartcredit/shared';
 import { MoneyField } from '../MoneyField';
 import type { CreditSelection } from '../../hooks/useCreditSelection';
 import { selectableTerms } from './termOptions';
@@ -10,6 +10,12 @@ export function CreditTermsStep({ selection }: { selection: CreditSelection }) {
   const terms = selectableTerms(inputOptions.data?.termOptions ?? [], term);
   return (
         <Card title='2. Сколько и на какой срок?'>
+          {inputOptions.error && <div className='sc-stack'>
+            <ErrorPlate error={inputOptions.error} title='Не удалось загрузить лимиты суммы и срока' />
+            <Button view='secondary' size={40} loading={inputOptions.isFetching} onClick={() => void inputOptions.refetch()}>
+              Повторить загрузку условий
+            </Button>
+          </div>}
           <div className='sc-grid sc-grid--2'>
             <MoneyField label='Сумма' value={amount} onChange={setAmount} hint={inputOptions.data ? `От ${formatMoney(inputOptions.data.minAmount)} до ${formatMoney(inputOptions.data.maxAmount)}. Например: 1 500 000 или 1,5 млн` : 'Загружаем ограничения запроса…'} />
             <Select

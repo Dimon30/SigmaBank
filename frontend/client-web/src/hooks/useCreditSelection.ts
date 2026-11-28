@@ -5,17 +5,35 @@ import { useCreateDraft, useCreditInputOptions, useParseTask, usePurposes, useRe
 import { trackProductEvent } from '../analytics';
 
 export function useCreditSelection() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const navigate = useNavigate();
   const purposes = usePurposes();
   const inputOptions = useCreditInputOptions();
   const recommend = useRecommendations();
   const createDraft = useCreateDraft();
-  const [purpose, setPurposeState] = useState<PurposeCode | null>(null);
-  const [amount, setAmountState] = useState<number | null>(1_500_000);
-  const [term, setTermState] = useState(24);
-  const [description, setDescriptionState] = useState('');
+  const storageKey = user ? `sc-credit-selection:${user.id}` : null;
+  const [initial] = useState(() => {
+    const defaults = { purpose: null as PurposeCode | null, amount: 1_500_000 as number | null, term: 24, description: '' };
+    if (!storageKey) return defaults;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null') as Partial<typeof defaults> | null;
+      return {
+        purpose: typeof saved?.purpose === 'string' ? saved.purpose as PurposeCode : defaults.purpose,
+        amount: saved?.amount === null || (typeof saved?.amount === 'number' && Number.isSafeInteger(saved.amount)) ? saved.amount : defaults.amount,
+        term: typeof saved?.term === 'number' && Number.isSafeInteger(saved.term) ? saved.term : defaults.term,
+        description: typeof saved?.description === 'string' ? saved.description.slice(0, 2000) : defaults.description,
+      };
+    } catch { return defaults; }
+  });
+  const [purpose, setPurposeState] = useState<PurposeCode | null>(initial.purpose);
+  const [amount, setAmountState] = useState<number | null>(initial.amount);
+  const [term, setTermState] = useState(initial.term);
+  const [description, setDescriptionState] = useState(initial.description);
   const selectionRef = useRef({ purpose, amount, term, description });
+  useEffect(() => {
+    if (!storageKey) return;
+    try { sessionStorage.setItem(storageKey, JSON.stringify(selectionRef.current)); } catch { /* Selection remains available until navigation. */ }
+  }, [storageKey, purpose, amount, term, description]);
   const setPurpose = (value: PurposeCode | null) => {
     selectionRef.current = { ...selectionRef.current, purpose: value };
     setPurposeState(value);
@@ -73,6 +91,13 @@ export function useCreditSelection() {
     if (purpose && amount != null && canSearch) recommend.mutate({ purpose, amount, termMonths: term });
   };
 
+  const openDraft = (app: { id: string }) => {
+    if (storageKey) {
+      try { sessionStorage.removeItem(storageKey); } catch { /* Ignore unavailable session storage. */ }
+    }
+    navigate(`/applications/${app.id}`);
+  };
+
   const apply = (r: Recommendation) => {
     if (!recommendationsCurrent || !recommend.variables || !r.available || createDraft.isPending) return;
     createDraft.mutate(
@@ -83,12 +108,16 @@ export function useCreditSelection() {
         purpose: recommend.variables.purpose,
         ...(description.trim() ? { purposeDescription: description.trim() } : {}),
       },
-      { onSuccess: (app) => navigate(`/applications/${app.id}`) },
+      { onSuccess: openDraft },
     );
   };
 
+  const retryCreateDraft = () => {
+    if (createDraft.variables && !createDraft.isPending) createDraft.mutate(createDraft.variables, { onSuccess: openDraft });
+  };
+
   return { purposes, inputOptions, purpose, setPurpose, amount, setAmount, term, setTerm, description, setDescription,
-    parse, understand, canSearch, recommendationsCurrent, recommend, createDraft, search, apply };
+    parse, understand, canSearch, recommendationsCurrent, recommend, createDraft, search, apply, retryCreateDraft };
 }
 
 export type CreditSelection = ReturnType<typeof useCreditSelection>;
