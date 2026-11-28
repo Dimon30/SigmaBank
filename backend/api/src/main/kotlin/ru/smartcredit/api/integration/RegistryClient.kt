@@ -3,6 +3,7 @@ package ru.smartcredit.api.integration
 import ru.smartcredit.fns.RegistryXmlSchemas
 import ru.smartcredit.fns.RegistryXmlReader
 import org.slf4j.LoggerFactory
+import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
 import org.springframework.http.client.JdkClientHttpRequestFactory
 import org.springframework.stereotype.Component
@@ -47,6 +48,9 @@ class RegistryClient(private val http: IntegrationHttp, private val liveRegistry
         val xml = try {
             http.client.get().uri { it.path("/egrul/v1/extract").queryParam("inn", inn).build() }
                 .retrieve()
+                .onStatus({ it.value() == HttpStatus.NOT_FOUND.value() }) { _, _ ->
+                    throw RegistryNotFoundException(SOURCE, inn)
+                }
                 .onStatus(HttpStatusCode::is4xxClientError) { _, response ->
                     throw SourceDataException(SOURCE, "Реестр отклонил запрос: HTTP ${response.statusCode.value()}")
                 }

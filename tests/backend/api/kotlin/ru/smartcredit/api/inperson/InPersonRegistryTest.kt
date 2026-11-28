@@ -1,0 +1,143 @@
+package ru.smartcredit.api.inperson
+
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.mockito.Mockito
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.MediaType
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
+import org.springframework.transaction.support.TransactionSynchronizationManager
+import ru.smartcredit.api.ApiTest
+import ru.smartcredit.api.FakeRegistry
+import ru.smartcredit.api.integration.RegistryClient
+import ru.smartcredit.api.integration.RegistryNotFoundException
+import ru.smartcredit.api.integration.SourceUnavailableException
+import ru.smartcredit.api.registry.CompanyRegistry
+import ru.smartcredit.fns.EntityStatus
+import ru.smartcredit.fns.TaxpayerId
+import java.util.UUID
+
+class InPersonRegistryTest : ApiTest() {
+    @MockitoBean private lateinit var source: RegistryClient
+    @MockitoSpyBean private lateinit var registry: CompanyRegistry
+    @Autowired private lateinit var jdbc: JdbcClient
+
+    @Test
+    fun `lookup returns only public meeting fields and an absent representative stays absent`() {
+        val inn = company("770610001")
+        Mockito.`when`(source.extract(inn)).thenReturn(FakeRegistry.extract(inn).copy(head = null))
+        val result = lookup(inn).andExpect { status { isOk() } }.andReturn().response
+        val card = mapper.readTree(result.contentAsByteArray)
+        assertThat(card.propertyNames()).containsExactlyInAnyOrder("inn", "name", "kind", "ogrn", "representativeName", "active")
+        assertThat(card["inn"].asString()).isEqualTo(inn)
+        assertThat(card["name"].asString()).isEqualTo("ООО \"ТЕСТ\"")
+        assertThat(card["kind"].asString()).isEqualTo("UL")
+        assertThat(card["representativeName"].isNull).isTrue()
+        assertThat(card["active"].asBoolean()).isTrue()
+        assertThat(result.getHeader("Cache-Control")).contains("no-store")
+    }
+
+    @Test
+    fun `GET followed by POST uses one lookup and a committed draft can be replayed during outage`() {
+        val inn = TaxpayerId.completeEntrepreneur("7706100002")
+        val key = UUID.randomUUID()
+        val found = FakeRegistry.extract(inn)
+        Mockito.`when`(source.extract(inn)).thenAnswer {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse()
+            found
+        }
+        lookup(inn).andExpect {
+            status { isOk() }
+            jsonPath("$.kind") { value("IP") }
+            jsonPath("$.representativeName") { value(found.head!!.full) }
+        }
+        val first = create(inn, key).andExpect { status { isOk() } }.andReturn().response.contentAsByteArray
+        Mockito.verify(source, Mockito.times(1)).extract(inn)
+        Mockito.clearInvocations(registry)
+        Mockito.doThrow(SourceUnavailableException("EGRUL", "timeout")).`when`(source).extract(inn)
+        val replay = create(inn, key).andExpect { status { isOk() } }.andReturn().response.contentAsByteArray
+        assertThat(mapper.readTree(replay)["id"]).isEqualTo(mapper.readTree(first)["id"])
+        Mockito.verifyNoInteractions(registry)
+        assertThat(saved(inn)).isEqualTo(1L)
+    }
+
+    @Test
+    fun `direct POST consults registry outside the transaction and retries a missing or unavailable result`() {
+        val inn = company("770610003")
+        val key = UUID.randomUUID()
+        Mockito.`when`(source.extract(inn)).thenAnswer {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse()
+            throw RegistryNotFoundException("EGRUL", inn)
+        }.thenThrow(SourceUnavailableException("EGRUL", "timeout")).thenReturn(FakeRegistry.extract(inn))
+        create(inn, key).andExpect { status { isUnprocessableContent() }; jsonPath("$.code") { value("REGISTRY_NOT_FOUND") } }
+        assertThat(saved(inn)).isZero()
+        create(inn, key).andExpect { status { isServiceUnavailable() }; jsonPath("$.code") { value("REGISTRY_UNAVAILABLE") } }
+        assertThat(saved(inn)).isZero()
+        create(inn, key).andExpect { status { isOk() } }
+        assertThat(saved(inn)).isEqualTo(1L)
+        Mockito.verify(source, Mockito.times(3)).extract(inn)
+    }
+
+    @Test
+    fun `terminated or liquidating business can be identified but cannot receive a new draft`() {
+        for ((offset, status) in listOf(EntityStatus.TERMINATED, EntityStatus.LIQUIDATING).withIndex()) {
+            val inn = company("77061001$offset")
+            Mockito.`when`(source.extract(inn)).thenReturn(FakeRegistry.extract(inn).copy(status = status))
+            lookup(inn).andExpect { status { isOk() }; jsonPath("$.active") { value(false) } }
+            create(inn).andExpect { status { isUnprocessableContent() }; jsonPath("$.code") { value("COMPANY_NOT_ACTIVE") } }
+            assertThat(saved(inn)).isZero()
+            Mockito.verify(source, Mockito.times(1)).extract(inn)
+        }
+    }
+
+    @Test
+    fun `invalid inn and unauthorized callers never trigger a provider lookup`() {
+        val inn = company("770610005")
+        lookup("123").andExpect { status { isBadRequest() }; jsonPath("$.code") { value("BAD_INN") } }
+        create("123").andExpect { status { isBadRequest() }; jsonPath("$.code") { value("BAD_INN") } }
+        mvc.get("/api/v1/sales/company-lookup") { param("inn", inn) }.andExpect { status { isUnauthorized() } }
+        for (login in listOf("demo-coffee", "analyst")) {
+            val bearer = tokenFor(login)
+            lookup(inn, bearer).andExpect { status { isForbidden() } }
+            create(inn, token = bearer).andExpect { status { isForbidden() } }
+        }
+        Mockito.verifyNoInteractions(source)
+        assertThat(saved(inn)).isZero()
+    }
+
+    @Test
+    fun `lookup distinguishes absence from a mismatched source response and an outage`() {
+        val inn = company("770610006")
+        Mockito.`when`(source.extract(inn))
+            .thenThrow(RegistryNotFoundException("EGRUL", inn))
+            .thenReturn(FakeRegistry.extract(company("770610007")))
+            .thenThrow(SourceUnavailableException("EGRUL", "timeout"))
+            .thenReturn(FakeRegistry.extract(inn))
+        lookup(inn).andExpect { status { isUnprocessableContent() }; jsonPath("$.code") { value("REGISTRY_NOT_FOUND") } }
+        lookup(inn).andExpect { status { isServiceUnavailable() }; jsonPath("$.code") { value("REGISTRY_UNAVAILABLE") } }
+        lookup(inn).andExpect { status { isServiceUnavailable() }; jsonPath("$.code") { value("REGISTRY_UNAVAILABLE") } }
+        lookup(inn).andExpect { status { isOk() } }
+        assertThat(saved(inn)).isZero()
+    }
+
+    private fun lookup(inn: String, token: String = tokenFor("demo-agent")) =
+        mvc.get("/api/v1/sales/company-lookup") { param("inn", inn); header("Authorization", "Bearer $token") }
+
+    private fun create(inn: String, key: UUID = UUID.randomUUID(), token: String = tokenFor("demo-agent")) =
+        mvc.post("/api/v1/sales/in-person-drafts") {
+            header("Authorization", "Bearer $token")
+            header("Idempotency-Key", key.toString())
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"inn":"$inn","passportChecked":true,"productCode":"EXPRESS",
+                "purpose":"WORKING_CAPITAL","amount":1000000,"termMonths":24}"""
+        }
+
+    private fun saved(inn: String) = jdbc.sql("select count(*) from in_person_drafts where inn=:inn")
+        .param("inn", inn).query(Long::class.java).single()
+
+    private fun company(firstNine: String) = TaxpayerId.completeCompany(firstNine)
+}

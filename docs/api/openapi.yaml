@@ -1607,6 +1607,25 @@ paths:
       responses:
         "204":
           description: No Content
+  /api/v1/sales/company-lookup:
+    get:
+      tags:
+      - sales-company-lookup
+      summary: Сведения ЕГРЮЛ/ЕГРИП для очной сверки
+      operationId: lookupSalesCompany
+      parameters:
+      - name: inn
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SalesCompanyCard"
   /api/v1/sales/in-person-drafts:
     get:
       tags:
@@ -4491,6 +4510,26 @@ components:
         version:
           type: integer
           format: int32
+    SalesCompanyCard:
+      type: object
+      properties:
+        inn:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - UL
+          - IP
+        ogrn:
+          type: string
+        representativeName:
+          type:
+          - string
+          - "null"
+        active:
+          type: boolean
     PossibleApplications:
       type: object
       properties:

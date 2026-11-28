@@ -1,6 +1,6 @@
 import { Button } from '@alfalab/core-components-button';
 import { Textarea } from '@alfalab/core-components-textarea';
-import { Card, ErrorPlate, Loading, requestId, type InPersonDraftRequest } from '@smartcredit/shared';
+import { ApiError, Card, ErrorPlate, Loading, requestId, type InPersonDraftRequest } from '@smartcredit/shared';
 import { useRef, useState, type FormEvent } from 'react';
 import { useProducts } from '../api';
 import { useCreateAgentDraft } from './api';
@@ -30,7 +30,9 @@ function MeetingForm({ onNext }: { onNext: () => void }) {
   const [description, setDescription] = useState('');
   const pendingRequest = useRef<{ signature: string; key: string } | null>(null);
   const product = products.data?.find(p => p.code === loan.productCode);
-  const ready = checked && product && loan.amount != null && loan.amount >= product.minAmount &&
+  const recheckInn = create.error instanceof ApiError &&
+    (create.error.code === 'COMPANY_NOT_ACTIVE' || create.error.code === 'REGISTRY_NOT_FOUND');
+  const ready = checked && !recheckInn && product && loan.amount != null && loan.amount >= product.minAmount &&
     loan.amount <= product.maxAmount && loan.termMonths != null && product.termOptions.includes(loan.termMonths) &&
     product.purposes.some(item => item.code === loan.purpose);
 
@@ -55,7 +57,7 @@ function MeetingForm({ onNext }: { onNext: () => void }) {
     <form onSubmit={submit}>
       <fieldset disabled={create.isPending} className='in-person-form sc-stack'>
         <div className='in-person-verified'><strong>ИНН {inn}</strong>
-          <Button type='button' size={32} view='secondary' onClick={() => setStep('identity')}>Изменить ИНН</Button>
+          <Button type='button' size={32} view='secondary' onClick={() => { create.reset(); setChecked(false); setStep('identity'); }}>Изменить ИНН</Button>
         </div>
         {products.isPending && <Loading text='Загружаем кредитные продукты…' />}
         {products.error && <><ErrorPlate error={products.error} title='Не удалось загрузить продукты' />
@@ -65,6 +67,7 @@ function MeetingForm({ onNext }: { onNext: () => void }) {
           value={description} hint='Необязательно. Здесь указывают только сведения о покупке или задаче бизнеса.'
           onChange={(_, { value }) => setDescription(value)} />
         {create.error && <ErrorPlate error={create.error} title='Не удалось подтвердить создание черновика' />}
+        {recheckInn && <p role='status'>Выберите «Изменить ИНН» и сверьте бизнес ещё раз. Введённые условия сохранятся.</p>}
         <div><Button type='submit' view='accent' disabled={!ready || create.isPending} loading={create.isPending}>Создать очный черновик</Button></div>
       </fieldset>
     </form>

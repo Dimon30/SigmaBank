@@ -69,16 +69,16 @@ class KontragentProRegistryClient(props: AppProperties, builder: RestClient.Buil
 
     private fun companyExtract(inn: String, result: JsonNode): RegistryExtract {
         if (result.text("inn") != inn) throw SourceDataException(SOURCE, "Ответ KontragentPro не совпадает с запрошенным ИНН")
-        val ogrn = result.text("ogrn") ?: throw RegistryNotFoundException(SOURCE, inn)
+        val ogrn = result.text("ogrn") ?: throw SourceDataException(SOURCE, "В ответе KontragentPro нет ОГРН")
         val name = result.path("name")
         val fullName = name.text("full") ?: name.text("short") ?: throw SourceDataException(SOURCE, "В ответе KontragentPro нет названия организации")
         val shortName = name.text("short") ?: fullName
-        val statusText = result.text("status") ?: throw RegistryNotFoundException(SOURCE, inn)
+        val statusText = result.text("status") ?: throw SourceDataException(SOURCE, "В ответе KontragentPro нет статуса организации")
         val entityStatus = status(statusText)
         val registrationDate = result.date("registration_date")
             ?: throw SourceDataException(SOURCE, "В ответе KontragentPro нет даты регистрации")
         val director = result.path("director")
-        val directorName = director.text("fio", "name", "full_name") ?: director.asText().takeIf(String::isNotBlank)
+        val directorName = director.text("fio", "name", "full_name") ?: director.takeIf { it.isString }?.asString()?.takeIf(String::isNotBlank)
         val activityCode = result.text("okved")
         val activityName = result.text("okved_name")
         return RegistryExtract(
@@ -102,10 +102,8 @@ class KontragentProRegistryClient(props: AppProperties, builder: RestClient.Buil
     private fun entrepreneurExtract(inn: String, result: JsonNode): RegistryExtract {
         if (result.text("inn") != inn) throw SourceDataException(SOURCE, "Ответ KontragentPro не совпадает с запрошенным ИНН")
         val egrip = result.path("egrip")
-        if (result.path("is_entrepreneur").asBoolean(false) == false || egrip.path("found").asBoolean(false) == false) {
-            throw RegistryNotFoundException(SOURCE, inn)
-        }
-        val ogrn = egrip.text("ogrnip") ?: throw RegistryNotFoundException(SOURCE, inn)
+        if (!result.flag("is_entrepreneur") || !egrip.flag("found")) throw RegistryNotFoundException(SOURCE, inn)
+        val ogrn = egrip.text("ogrnip") ?: throw SourceDataException(SOURCE, "В ответе KontragentPro нет ОГРНИП")
         val fio = result.text("fio") ?: throw SourceDataException(SOURCE, "В ответе KontragentPro нет ФИО предпринимателя")
         val statusText = egrip.text("status") ?: throw SourceDataException(SOURCE, "В ответе KontragentPro нет статуса ИП")
         val entityStatus = status(statusText)
@@ -128,10 +126,15 @@ class KontragentProRegistryClient(props: AppProperties, builder: RestClient.Buil
         )
     }
 
-    private fun status(value: String): EntityStatus = when (value.lowercase()) {
+    private fun JsonNode.flag(name: String): Boolean = path(name).takeIf { it.isBoolean }?.asBoolean()
+        ?: throw SourceDataException(SOURCE, "В ответе KontragentPro нет признака $name")
+
+    private fun status(value: String): EntityStatus = when (value.trim().lowercase()) {
         "active", "действующее", "действует" -> EntityStatus.ACTIVE
         "liquidating", "в процессе ликвидации", "в состоянии реорганизации" -> EntityStatus.LIQUIDATING
-        else -> EntityStatus.TERMINATED
+        "terminated", "liquidated", "inactive", "ликвидировано", "ликвидирована", "недействующее",
+        "прекратил деятельность", "прекратила деятельность" -> EntityStatus.TERMINATED
+        else -> throw SourceDataException(SOURCE, "Статус из ответа KontragentPro не распознан")
     }
 
     private fun statusTitle(value: EntityStatus): String = when (value) {
@@ -142,9 +145,9 @@ class KontragentProRegistryClient(props: AppProperties, builder: RestClient.Buil
 
     private fun JsonNode.text(vararg names: String): String? = names.asSequence()
         .map { path(it) }
-        .firstOrNull { !it.isMissingNode && !it.isNull }
-        ?.asText()
-        ?.takeIf(String::isNotBlank)
+        .filter { it.isString }
+        .map { it.asString().trim() }
+        .firstOrNull(String::isNotBlank)
 
     private fun JsonNode.date(name: String): LocalDate? = text(name)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 

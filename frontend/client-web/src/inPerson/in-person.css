@@ -25,6 +25,19 @@
   font: inherit;
   color: inherit;
 }
+.in-person-registry {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  justify-items: start;
+  padding: 16px;
+  border: 1px solid var(--sc-border);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.in-person-registry h3, .in-person-registry p { margin: 0; }
+.in-person-registry h3 { font-size: 1rem; }
+.in-person-registry .sc-facts { width: 100%; }
 .in-person-check {
   min-inline-size: 0;
   margin: 0;

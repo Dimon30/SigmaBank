@@ -32,7 +32,7 @@ import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import kotlin.random.Random
+import java.util.concurrent.atomic.AtomicInteger
 
 class InPersonDraftsTest : ApiTest() {
     @Autowired private lateinit var drafts: InPersonDrafts
@@ -212,8 +212,12 @@ class InPersonDraftsTest : ApiTest() {
         fails("NOT_FOUND") { service.submit(colleague, id, UUID.randomUUID().toString()) }
     }
 
+    private companion object {
+        val nextCompanyNumber = AtomicInteger(60_000)
+    }
+
     private fun request(): InPersonDraftRequest {
-        val inn = TaxpayerId.completeCompany("77" + Random.nextInt(1_000_000, 10_000_000))
+        val inn = TaxpayerId.completeCompany("0199" + nextCompanyNumber.getAndIncrement())
         return InPersonDraftRequest(inn, true, "EXPRESS", Purpose.WORKING_CAPITAL, 1_000_000.toBigDecimal(), 24, "Оборотные средства")
     }
 

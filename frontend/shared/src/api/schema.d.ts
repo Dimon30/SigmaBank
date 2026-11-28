@@ -1175,6 +1175,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/company-lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Сведения ЕГРЮЛ/ЕГРИП для очной сверки */
+        get: operations["lookupSalesCompany"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales/in-person-drafts": {
         parameters: {
             query?: never;
@@ -2449,6 +2466,15 @@ export interface components {
             status: "PENDING" | "CONFIRMED" | "REVOKED";
             /** Format: int32 */
             version: number;
+        };
+        SalesCompanyCard: {
+            inn: string;
+            name: string;
+            /** @enum {string} */
+            kind: "UL" | "IP";
+            ogrn: string;
+            representativeName: string | null;
+            active: boolean;
         };
         PossibleApplications: {
             authorityConfirmed: boolean;
@@ -4186,6 +4212,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    lookupSalesCompany: {
+        parameters: {
+            query: {
+                inn: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesCompanyCard"];
+                };
             };
         };
     };

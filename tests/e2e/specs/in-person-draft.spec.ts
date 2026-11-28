@@ -8,7 +8,19 @@ const bankUrl = process.env.BANK_URL ?? 'http://localhost:3001';
 async function createAtMeeting(agent: Page, inn: string, description: string) {
   await agent.goto(clientUrl + '/sales/login');
   await agent.getByRole('button', { name: /Анна Орлова/ }).click();
+  const lookup = agent.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/v1/sales/company-lookup' && url.searchParams.get('inn') === inn;
+  });
   await agent.getByRole('textbox', { name: 'ИНН организации или ИП' }).fill(inn);
+  const response = await lookup;
+  expect(response.status()).toBe(200);
+  const company = await response.json();
+  expect(company).toMatchObject({ inn, active: true, name: expect.any(String), representativeName: expect.any(String) });
+  const card = agent.getByRole('region', { name: 'Сведения о бизнесе' });
+  await expect(card).toContainText(company.name);
+  await expect(card).toContainText(company.ogrn);
+  await expect(card).toContainText(company.representativeName);
   const next = agent.getByRole('button', { name: 'Перейти к условиям' });
   await expect(next).toBeDisabled();
   await agent.getByRole('checkbox', { name: 'Паспорт сверен, данные совпадают' }).check();
@@ -106,7 +118,8 @@ test('действующий клиент может отклонить очны
 
 test('очная встреча на телефоне: проверка ИНН до условий и повторная сверка при смене компании', async ({ page: agent }) => {
   await agent.setViewportSize({ width: 360, height: 800 });
-  const lookups: string[] = [];
+  const registrationLookups: string[] = [];
+  const agentLookups: string[] = [];
   let orderRequests = 0;
   let historyReads = 0;
   await agent.route('**/api/v1/sales/orders', async route => {
@@ -114,8 +127,10 @@ test('очная встреча на телефоне: проверка ИНН �
     await route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"Заказы временно недоступны"}' });
   });
   agent.on('request', request => {
-    const path = new URL(request.url()).pathname;
-    if (path === '/api/v1/auth/registration/company') lookups.push(request.url());
+    const url = new URL(request.url());
+    const path = url.pathname;
+    if (path === '/api/v1/auth/registration/company') registrationLookups.push(request.url());
+    if (path === '/api/v1/sales/company-lookup') agentLookups.push(url.searchParams.get('inn') ?? '');
     if (path === '/api/v1/sales/in-person-drafts' && request.method() === 'GET') historyReads++;
   });
   await agent.goto(clientUrl + '/sales/login');
@@ -144,6 +159,12 @@ test('очная встреча на телефоне: проверка ИНН �
   await expect(next).toBeDisabled();
   await expect(agent.getByRole('button', { name: 'Создать приглашение' })).toHaveCount(0);
   await expect(agent.getByRole('button', { name: 'Создать заказ для клиента' })).toHaveCount(0);
-  expect(lookups).toEqual([]);
+  await expect(checked).toBeEnabled();
+  await expect(checked).not.toBeChecked();
+  await expect(next).toBeDisabled();
+  expect(agentLookups).toContain('019910010109');
+  expect(agentLookups).toContain('0199100220');
+  expect(agentLookups).not.toContain('0199100221');
+  expect(registrationLookups).toEqual([]);
   expect(await agent.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

@@ -3,6 +3,7 @@ package ru.smartcredit.api.inperson
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 import ru.smartcredit.api.application.ClientDraftCreation
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.auth.Role
@@ -11,11 +12,13 @@ import ru.smartcredit.api.common.ApiException
 import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.common.ConflictException
 import ru.smartcredit.api.common.NotFoundException
+import ru.smartcredit.api.common.UnprocessableException
 import ru.smartcredit.api.company.CompanyRepository
 import ru.smartcredit.api.product.ProductService
+import ru.smartcredit.api.registry.CompanyRegistry
 import ru.smartcredit.api.salesagent.AcceptedReferral
 import ru.smartcredit.api.salesagent.DirectReferralAttribution
-import ru.smartcredit.fns.TaxpayerId
+import ru.smartcredit.fns.EntityStatus
 import java.util.UUID
 
 @Service
@@ -26,13 +29,12 @@ class InPersonDrafts internal constructor(
     private val companies: CompanyRepository,
     private val authority: CompanyAuthority,
     private val applications: ClientDraftCreation,
+    private val registry: CompanyRegistry,
+    private val tx: TransactionTemplate,
 ) {
-    @Transactional
     fun create(agent: CurrentUser, requestId: UUID, request: InPersonDraftRequest): InPersonDraftView {
-        val terms = attribution.terms(agent)
-        val r = request.copy(inn = request.inn.trim(), description = request.description?.trim()?.takeIf { it.isNotEmpty() })
-        if (!r.inn.matches(Regex("[0-9]{10}|[0-9]{12}")) || !TaxpayerId.isValid(r.inn))
-            throw BadRequestException("BAD_INN", "Проверьте ИНН организации или ИП")
+        attribution.requireAgent(agent)
+        val r = request.copy(inn = CompanyRegistry.checkedInn(request.inn), description = request.description?.trim()?.takeIf { it.isNotEmpty() })
         if (!r.passportChecked) throw BadRequestException("PASSPORT_CHECK_REQUIRED", "Подтвердите очную сверку паспорта")
         repository.byRequest(agent.id, requestId)?.let { return sameRequest(it, r) }
         val p = products.find(r.productCode)
@@ -41,7 +43,11 @@ class InPersonDrafts internal constructor(
             throw BadRequestException("BAD_AMOUNT", "Проверьте сумму кредита для этого продукта")
         if (r.termMonths !in p.minTermMonths..p.maxTermMonths) throw BadRequestException("BAD_TERM", "Проверьте срок кредита")
         if ((r.description?.length ?: 0) > 1000) throw BadRequestException("BAD_DESCRIPTION", "Описание должно быть не длиннее 1000 символов")
-        return sameRequest(repository.insert(agent.id, requestId, r, terms), r)
+        if (registry.recentExtract(r.inn).status != EntityStatus.ACTIVE)
+            throw UnprocessableException("COMPANY_NOT_ACTIVE", "По данным реестра организация или ИП не действует")
+        return checkNotNull(tx.execute {
+            sameRequest(repository.insert(agent.id, requestId, r, attribution.terms(agent)), r)
+        })
     }
 
     @Transactional(readOnly = true)

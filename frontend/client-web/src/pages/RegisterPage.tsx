@@ -14,12 +14,12 @@ import {
   apiFetch,
   formatDate,
   fieldProblems,
-  unwrap,
   useAuth,
   type FieldProblem,
   type RegistrationCompany,
   type RegistrationRequest,
 } from '@smartcredit/shared';
+import { findRegistrationCompany, useCompanyLookup } from '../hooks/useCompanyLookup';
 import { registrationDestinations, saveTracking } from './registrationTracking';
 
 const EMPTY: RegistrationRequest = {
@@ -49,17 +49,18 @@ function registrationSubmission(value: unknown): { id: string; accessToken: stri
 export function RegisterPage({ successPath, loginPath }: { successPath?: string; loginPath?: string }) {
   const destinations = registrationDestinations(successPath);
   const login = loginPath ?? destinations.login;
-  const { api, user } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState<RegistrationRequest>(EMPTY);
   const [repeat, setRepeat] = useState('');
-  const [company, setCompany] = useState<RegistrationCompany | null>(null);
+  const { state: registry, search, reset } = useCompanyLookup(findRegistrationCompany);
+  const company = registry.status === 'found' && registry.inn === form.inn ? registry.company : null;
   const [passportPage2, setPassportPage2] = useState<File | null>(null);
   const [passportPage3, setPassportPage3] = useState<File | null>(null);
   const [problems, setProblems] = useState<FieldProblem[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<'lookup' | 'submit' | null>(null);
-  const lookupGeneration = useRef(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const busy = isSubmitting ? 'submit' : registry.status === 'loading' ? 'lookup' : null;
   const submitting = useRef(false);
 
   if (user) return <Navigate to={destinations.success} replace />;
@@ -78,23 +79,12 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
       setProblems((ps) => [...ps.filter((p) => p.field !== 'inn'), { field: 'inn', message: 'Введите ИНН из 10 или 12 цифр' }]);
       return;
     }
-    const generation = ++lookupGeneration.current;
-    setBusy('lookup');
     setError(null);
-    setCompany(null);
-    try {
-      const found = await unwrap(api.GET('/api/v1/auth/registration/company', { params: { query: { inn } } }));
-      if (generation !== lookupGeneration.current) return;
-      setCompany(found);
-      set({ position: found.positions[0] ?? '' });
-      prefillHead(found, found.positions[0] ?? '');
-    } catch (e) {
-      if (generation !== lookupGeneration.current) return;
-      const message = e instanceof ApiError ? e.message : 'Не удалось проверить ИНН';
-      setProblems((ps) => [...ps.filter((p) => p.field !== 'inn'), { field: 'inn', message }]);
-    } finally {
-      if (generation === lookupGeneration.current) setBusy(null);
-    }
+    setProblems((ps) => ps.filter((p) => p.field !== 'inn'));
+    const found = await search(inn);
+    if (!found) return;
+    set({ position: found.positions[0] ?? '' });
+    prefillHead(found, found.positions[0] ?? '');
   };
 
   /** Руководитель или сам ИП — ФИО берём из реестра, если поля ещё пустые. */
@@ -121,7 +111,7 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
       return;
     }
     submitting.current = true;
-    setBusy('submit');
+    setIsSubmitting(true);
     setError(null);
     try {
       const body = new FormData();
@@ -141,7 +131,7 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
       }
     } finally {
       submitting.current = false;
-      setBusy(null);
+      setIsSubmitting(false);
     }
   };
 
@@ -177,12 +167,10 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
               inputMode='numeric'
               maxLength={12}
               value={form.inn}
-              error={problem('inn')}
+              error={problem('inn') ?? (registry.status === 'error' ? registry.error.message : undefined)}
               onChange={(_, { value }) => {
-                lookupGeneration.current += 1;
-                setBusy((current) => current === 'lookup' ? null : current);
+                reset();
                 set({ inn: value.replace(/\D/g, '') });
-                setCompany(null);
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
