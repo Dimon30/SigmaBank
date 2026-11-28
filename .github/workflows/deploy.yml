@@ -57,6 +57,7 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+          PUBLIC_IP: ${{ vars.PUBLIC_IP }}
         run: |
           for name in DEPLOY_HOST DEPLOY_USER; do
             if [[ -z "${!name}" ]]; then
@@ -66,10 +67,24 @@ jobs:
           done
           [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$DEPLOY_USER" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ && "$DEPLOY_PORT" =~ ^[0-9]+$ ]]
           run_id="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          release_args=("$GITHUB_SHA" "$run_id")
+          if [[ -n "$PUBLIC_IP" ]]; then
+            # ssh передаёт аргументы удалённой оболочке. Передаём только канонический IP.
+            public_ip=$(python3 - <<'PYTHON'
+          import ipaddress
+          import os
+          ip = ipaddress.ip_address(os.environ["PUBLIC_IP"])
+          if not ip.is_global or ip.is_multicast or "%" in str(ip):
+              raise SystemExit("PUBLIC_IP must be a global unicast IP address")
+          print(ip)
+          PYTHON
+            )
+            release_args+=("$public_ip")
+          fi
           ssh_options=(-i "$HOME/.ssh/deploy_key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
           git archive --format=tar "$GITHUB_SHA" > "$RUNNER_TEMP/release.tar"
           scp "${ssh_options[@]}" -P "$DEPLOY_PORT" "$RUNNER_TEMP/release.tar" "$DEPLOY_USER@$DEPLOY_HOST:/tmp/sigmabank-${run_id}.tar"
-          ssh "${ssh_options[@]}" -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" bash -s -- "$GITHUB_SHA" "$run_id" < deploy/scripts/release.sh
+          ssh "${ssh_options[@]}" -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" bash -s -- "${release_args[@]}" < deploy/scripts/release.sh
       - name: Удалить временный SSH-ключ
         if: always()
         run: rm -f "$HOME/.ssh/deploy_key"

@@ -61,13 +61,58 @@ printf '%s\\n' '{"schemaVersion":"1"}'
         path.write_text(content)
         path.chmod(0o755)
 
-    def release(self, **env):
-        return subprocess.run(['bash', '-s', '--', self.commit, self.run_id],
+    def release(self, *args, **env):
+        return subprocess.run(['bash', '-s', '--', self.commit, self.run_id, *args],
                               input=(ROOT / 'deploy/scripts/release.sh').read_text(),
                               env={**self.env, **env}, text=True, capture_output=True)
 
     def commands(self):
         return [json.loads(line) for line in self.log.read_text().splitlines()]
+
+    def assert_compose_env_order(self):
+        for command in self.commands():
+            env_files = [Path(command[i + 1]) for i, arg in enumerate(command) if arg == '--env-file']
+            self.assertEqual(env_files, [self.root / 'shared/public-ip.env', self.root / 'shared/.env'])
+
+    def resolved_services(self):
+        # Настоящий Compose получает те же аргументы, что в release.sh.
+        command = self.commands()[0]
+        env = os.environ.copy()
+        env.pop('PUBLIC_IP', None)
+        result = subprocess.run(['docker', *command[:-1], '--format', 'json'],
+                                env=env, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)['services']
+
+    def test_release_saves_forwarded_ip_and_keeps_server_settings(self):
+        server_env = self.root / 'shared/.env'
+        before = server_env.read_bytes()
+        result = self.release('198.51.100.11')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.root / 'shared/public-ip.env').read_text(), 'PUBLIC_IP=198.51.100.11\n')
+        self.assertEqual(server_env.read_bytes(), before)
+        self.assert_compose_env_order()
+
+    def test_release_without_ip_reuses_saved_ip(self):
+        public_env = self.root / 'shared/public-ip.env'
+        public_env.write_text('PUBLIC_IP=198.51.100.12\n')
+        server_env = self.root / 'shared/.env'
+        server_env.write_text(server_env.read_text().split('\n', 1)[1])
+        result = self.release()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(public_env.read_text(), 'PUBLIC_IP=198.51.100.12\n')
+        self.assert_compose_env_order()
+
+    def test_release_rejects_unsafe_ip_before_writing_or_running_docker(self):
+        public_env = self.root / 'shared/public-ip.env'
+        for previous in (None, 'PUBLIC_IP=198.51.100.12\n'):
+            with self.subTest(previous=previous):
+                if previous is not None:
+                    public_env.write_text(previous)
+                result = self.release('198.51.100.11;echo invalid')
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(self.log.exists())
+                self.assertEqual(public_env.read_text() if public_env.exists() else None, previous)
 
     def test_healthy_release_is_promoted_after_build_and_start(self):
         result = self.release()
@@ -103,12 +148,7 @@ printf '%s\\n' '{"schemaVersion":"1"}'
     def test_release_command_resolves_real_build_contexts_inside_release(self):
         result = self.release()
         self.assertEqual(result.returncode, 0, result.stderr)
-        command = self.commands()[0]
-        # Выполняем настоящий config с теми же аргументами, которые передал release.sh.
-        result = subprocess.run(['docker', *command[:-1], '--format', 'json'],
-                                text=True, capture_output=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        services = json.loads(result.stdout)['services']
+        services = self.resolved_services()
         release = (self.root / 'current').resolve()
         for service, directory in [('api', 'backend'), ('integration-mocks', 'backend'),
                                    ('client-web', 'frontend'), ('bank-web', 'frontend'),
@@ -118,6 +158,18 @@ printf '%s\\n' '{"schemaVersion":"1"}'
         self.assertEqual({int(p['published']) for p in services['gateway']['ports']}, {80, 443, 8444})
         self.assertTrue(set(services['gateway']['networks']).isdisjoint(services['postgres']['networks']))
         self.assertTrue(set(services['certbot']['networks']).isdisjoint(services['postgres']['networks']))
+
+    @unittest.skipUnless(shutil.which('docker'), 'Docker Compose CLI is not installed')
+    def test_real_compose_uses_saved_ip_unless_server_specifies_one(self):
+        result = self.release('198.51.100.11')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        server_env = self.root / 'shared/.env'
+        for expected in ('192.0.2.40', '198.51.100.11'):
+            with self.subTest(expected=expected):
+                services = self.resolved_services()
+                for service in ('gateway', 'certbot'):
+                    self.assertEqual(services[service]['environment']['PUBLIC_IP'], expected)
+            server_env.write_text(server_env.read_text().replace('PUBLIC_IP=192.0.2.40\n', ''))
 
 
 if __name__ == '__main__':

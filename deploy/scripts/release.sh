@@ -13,11 +13,21 @@ mkdir -p "$root/releases"
 # Блокировка действует и для ручных запусков, и после обрыва SSH-клиента.
 exec 9>"$root/deploy.lock"
 flock -w 3600 9 || { echo 'Timed out waiting for another deployment' >&2; exit 1; }
+# Сохраняем только публичный адрес. Серверный .env с паролями имеет приоритет.
+public_env="$root/shared/public-ip.env"
+if [[ -n "${3:-}" ]]; then
+  [[ "$3" =~ ^[0-9a-fA-F:.]+$ ]] || { echo 'Invalid PUBLIC_IP' >&2; exit 1; }
+  temporary_env=$(mktemp "$root/shared/public-ip.XXXXXXXX")
+  printf 'PUBLIC_IP=%s\n' "$3" > "$temporary_env"
+  mv -f "$temporary_env" "$public_env"
+else
+  touch "$public_env"
+fi
 mkdir -p "$release"
 tar -xf "$archive" -C "$release"
 rm -f "$archive"
 # Контексты ../backend и ../frontend считаются от каталога compose-файла (deploy/).
-compose=(docker compose --project-name smart-credit --env-file "$env_file" -f "$release/deploy/compose.production.yml")
+compose=(docker compose --project-name smart-credit --env-file "$public_env" --env-file "$env_file" -f "$release/deploy/compose.production.yml")
 diagnostics() {
   status=$?
   trap - EXIT
