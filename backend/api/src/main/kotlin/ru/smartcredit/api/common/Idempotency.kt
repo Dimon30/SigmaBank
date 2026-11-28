@@ -30,4 +30,17 @@ class Idempotency(private val jdbc: JdbcClient) {
         }
         return false
     }
+
+    /** Stores the result needed to replay a successful draft creation after a lost HTTP response. */
+    fun storeApplicationId(userId: UUID, key: String, operation: String, applicationId: UUID) {
+        jdbc.sql("""update idempotency_keys set response_body = jsonb_build_object('applicationId', :applicationId)
+            where user_id = :user and key = :key and operation = :operation""")
+            .param("applicationId", applicationId).param("user", userId).param("key", key).param("operation", operation).update()
+    }
+
+    fun applicationId(userId: UUID, key: String, operation: String): UUID? =
+        jdbc.sql("""select (response_body ->> 'applicationId')::uuid from idempotency_keys
+            where user_id = :user and key = :key and operation = :operation""")
+            .param("user", userId).param("key", key).param("operation", operation)
+            .query(UUID::class.java).optional().orElse(null)
 }

@@ -30,6 +30,44 @@ class ApplicationFlowTest : ApiTest() {
     }
 
     @Test
+    fun `повторное создание с тем же ключом возвращает исходный черновик`() {
+        val token = tokenFor("demo-coffee")
+        val key = UUID.randomUUID().toString()
+        val body = """{"productCode":"EXPRESS","amount":1500000,"termMonths":24,"purpose":"WORKING_CAPITAL"}"""
+        fun create() = mvc.post("/api/v1/client/applications") {
+            header("Authorization", "Bearer $token")
+            header("Idempotency-Key", key)
+            contentType = MediaType.APPLICATION_JSON
+            content = body
+        }.andExpect { status { isCreated() } }.andReturn().response.contentAsString
+
+        val firstId = apiJson(create()).get("id").asString()
+        val replayedId = apiJson(create()).get("id").asString()
+        assertThat(replayedId).isEqualTo(firstId)
+        val events = jdbc.sql("select count(*) from application_events where application_id = :id and type = 'DRAFT_CREATED'")
+            .param("id", UUID.fromString(firstId)).query(Long::class.java).single()
+        assertThat(events).isEqualTo(1)
+    }
+
+    @Test
+    fun `ключ создания нельзя повторно использовать для другого тела`() {
+        val token = tokenFor("demo-coffee")
+        val key = UUID.randomUUID().toString()
+        mvc.post("/api/v1/client/applications") {
+            header("Authorization", "Bearer $token")
+            header("Idempotency-Key", key)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"productCode":"EXPRESS","amount":1500000,"termMonths":24,"purpose":"WORKING_CAPITAL"}"""
+        }.andExpect { status { isCreated() } }
+        mvc.post("/api/v1/client/applications") {
+            header("Authorization", "Bearer $token")
+            header("Idempotency-Key", key)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"productCode":"EXPRESS","amount":2500000,"termMonths":24,"purpose":"WORKING_CAPITAL"}"""
+        }.andExpect { status { isConflict() }; jsonPath("$.code") { value("IDEMPOTENCY_KEY_REUSED") } }
+    }
+
+    @Test
     fun `сквозной путь черновика — автосохранение, проверка полноты, отправка, отзыв`() {
         val token = tokenFor("demo-coffee")
         val (id, version) = createDraft(token)

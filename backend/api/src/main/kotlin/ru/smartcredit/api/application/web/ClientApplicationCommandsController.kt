@@ -30,9 +30,12 @@ class ClientApplicationCommandsController(private val service: ApplicationServic
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(operationId = "create", summary = "Создать черновик заявки (можно сразу с продуктом, суммой и сроком из подбора)")
-    fun create(@AuthenticationPrincipal jwt: Jwt, @RequestBody request: CreateDraftRequest) =
-        service.createDraft(CurrentUser.from(jwt), request)
+    @Operation(operationId = "create", summary = "Создать или идемпотентно восстановить черновик заявки")
+    fun create(
+        @AuthenticationPrincipal jwt: Jwt,
+        @RequestBody request: CreateDraftRequest,
+        @RequestHeader(value = "Idempotency-Key", required = false) idempotencyKey: String?,
+    ) = service.createDraft(CurrentUser.from(jwt), request, idempotencyKey)
 
     @PatchMapping("/{id}")
     @Operation(operationId = "update", summary = "Автосохранение черновика. If-Match — версия заявки (оптимистичная блокировка)")
