@@ -7,8 +7,9 @@ on:
   pull_request:
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: false
+  # Один запуск на ветку: push и PR для одного коммита не дублируют сборку.
+  group: ci-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   backend:
@@ -234,7 +235,7 @@ jobs:
     environment: production
     concurrency:
       group: production-deploy
-      cancel-in-progress: false
+      cancel-in-progress: true
     permissions:
       contents: read
     steps:

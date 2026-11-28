@@ -266,7 +266,15 @@ export function useAttachFromAccounting(appId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ form, format }: { form: string; format: 'pdf' | 'png' }) => {
-      const blob = await fetchBlob(`/client/demo-documents/${encodeURIComponent(form)}?format=${format}`, token);
+      let blob: Blob;
+      try {
+        blob = await fetchBlob(`/client/demo-documents/${encodeURIComponent(form)}?format=${format}`, token);
+      } catch (error) {
+        if (error instanceof ApiError && (error.status === 0 || error.status >= 500)) {
+          throw new Error('Бухгалтерия не отдала документ');
+        }
+        throw error;
+      }
       if (blob.size === 0 || (blob.type && blob.type !== (format === 'png' ? 'image/png' : 'application/pdf'))) {
         throw new Error('Бухгалтерия вернула пустой файл или документ неизвестного формата');
       }
