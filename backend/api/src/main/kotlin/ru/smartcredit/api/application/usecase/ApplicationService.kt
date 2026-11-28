@@ -26,13 +26,13 @@ class ApplicationService internal constructor(
     private val idempotency: Idempotency,
 ) {
     @Transactional
-    fun createDraft(user: CurrentUser, request: CreateDraftRequest, key: String?): ApplicationView {
+    fun createDraft(user: CurrentUser, request: CreateDraftRequest, key: String? = null): ApplicationView {
         val idempotencyKey = key?.takeIf(String::isNotBlank)
-            ?: return queries.view(user, creation.createDraft(user, request))
+            ?: return queries.view(user, creation.createDraft(user, request).id)
         val digest = MessageDigest.getInstance("SHA-256").digest(request.toString().toByteArray(StandardCharsets.UTF_8))
         val operation = "create-draft:${HexFormat.of().formatHex(digest)}"
         val id = if (idempotency.claim(user.id, idempotencyKey, operation)) {
-            creation.createDraft(user, request).also { idempotency.storeApplicationId(user.id, idempotencyKey, operation, it) }
+            creation.createDraft(user, request).id.also { idempotency.storeApplicationId(user.id, idempotencyKey, operation, it) }
         } else {
             idempotency.applicationId(user.id, idempotencyKey, operation)
                 ?: throw ConflictException("REQUEST_IN_PROGRESS", "Создание заявки ещё выполняется — повторите запрос")
@@ -47,8 +47,8 @@ class ApplicationService internal constructor(
     }
 
     @Transactional
-    fun submit(user: CurrentUser, id: UUID, idempotencyKey: String): ApplicationView {
-        submissions.submit(user, id, idempotencyKey)
+    fun submit(user: CurrentUser, id: UUID, idempotencyKey: String, expectedVersion: Long? = null): ApplicationView {
+        submissions.submit(user, id, idempotencyKey, expectedVersion)
         return queries.view(user, id)
     }
 

@@ -3,6 +3,7 @@ export * from './api/http';
 export * from './api/client';
 export type * from './api/types';
 export * from './format';
+export { requestId } from './requestId';
 export * from './auth/AuthProvider';
 export * from './events/useEventStream';
 export * from './ui/AppHeader';

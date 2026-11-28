@@ -1,6 +1,6 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { createApiClient, unwrap, type ApiClient } from '../api/client';
 import { ApiError } from '../api/http';
 import type { Role, TokenResponse, UserView } from '../api/types';
@@ -43,12 +43,8 @@ export function AuthProvider({
   wrongAppMessage: string;
   children: ReactNode;
 }) {
-  const queryClient = useQueryClient();
   const sessionGeneration = useRef(0);
-  const [session, setSession] = useState<TokenResponse | null>(() => {
-    const saved = readSession(storageKey, roles);
-    return saved && isSession(saved) ? saved : null;
-  });
+  const [session, setSession] = useState<TokenResponse | null>(() => readSession(storageKey, roles));
   const tokenRef = useRef<string | null>(session?.accessToken ?? null);
 
   const logout = useCallback(() => {
@@ -56,10 +52,15 @@ export function AuthProvider({
     tokenRef.current = null;
     writeSession(storageKey, null);
     setSession(null);
-    queryClient.clear();
-  }, [queryClient, storageKey]);
+  }, [storageKey]);
 
-  const api = useMemo(() => createApiClient(() => tokenRef.current, logout), [logout]);
+  const token = session?.accessToken ?? null;
+  const cache = useMemo(() => new QueryClient({
+    defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 5_000 } },
+  }), [token]);
+  const api = useMemo(() => createApiClient(() => token === tokenRef.current ? token : null, () => {
+    if (token === tokenRef.current) logout();
+  }), [token, logout]);
 
   const accept = useCallback(
     (response: TokenResponse) => {
@@ -72,10 +73,9 @@ export function AuthProvider({
       sessionGeneration.current += 1;
       tokenRef.current = response.accessToken;
       writeSession(storageKey, response);
-      queryClient.clear();
       setSession(response);
     },
-    [queryClient, roles, storageKey, wrongAppMessage],
+    [roles, storageKey, wrongAppMessage],
   );
 
   const login = useCallback(
@@ -94,28 +94,33 @@ export function AuthProvider({
 
   // Сессия из хранилища могла устареть (например, после сброса демо-данных) — проверяем её на сервере
   useEffect(() => {
-    const checkedToken = tokenRef.current;
-    if (!checkedToken) return;
+    if (!token) return;
+    let active = true;
     const generation = sessionGeneration.current;
-    const isCurrentSession = () => sessionGeneration.current === generation && tokenRef.current === checkedToken;
-    api
-      .GET('/api/v1/auth/me')
+    const isCurrentSession = () => active && generation === sessionGeneration.current && tokenRef.current === token;
+    api.GET('/api/v1/auth/me')
       .then(({ data, response }) => {
         if (!isCurrentSession()) return;
-        if (!response.ok || !data || !isUser(data) || !roles.includes(data.role)) logout();
-        else setSession((s) => (s && s.accessToken === checkedToken ? { ...s, user: data } : s));
+        if (response.status === 401 || response.status === 403) { logout(); return; }
+        if (!response.ok) return;
+        if (!isUser(data) || !roles.includes(data.role)) { logout(); return; }
+        setSession((s) => s?.accessToken === token ? { ...s, user: data } : s);
       })
       .catch((error: unknown) => {
-        // A network failure should not destroy a valid persisted session. A stale 401 is ignored.
         if (isCurrentSession() && error instanceof ApiError && error.status === 401) logout();
       });
-  }, [api, logout, roles]);
+    return () => { active = false; };
+  }, [api, logout, roles, token]);
 
   const value = useMemo(
     () => ({ api, user: session?.user ?? null, token: session?.accessToken ?? null, login, demoLogin, startSession: accept, logout }),
     [api, session, login, demoLogin, accept, logout],
   );
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <QueryClientProvider key={token} client={cache}>
+      <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+    </QueryClientProvider>
+  );
 }
 
 export function useAuth(): AuthApi {

@@ -13,6 +13,8 @@ BANK_LAYERS = {BANK + suffix for suffix in ('.query', '.usecase', '.web')}
 DOCUMENT = API + 'document'
 DOCUMENT_LAYERS = {DOCUMENT + suffix for suffix in ('.query', '.usecase', '.web')}
 CONTRACT = API + 'contract'
+CHECKOUT = API + 'checkout'
+CHECKOUT_INDEPENDENT = {CORE, CONTRACT, API + 'product', API + 'salesagent'}
 BUSINESS = {API + name for name in ('assessment', 'contract', 'conveyor', 'document')}
 
 
@@ -29,6 +31,8 @@ def violations(report):
             API + 'auth', API + 'common', API + 'observability', API + 'product', API + 'runtime',
         }:
             reason = 'ядро заявки зависит от сценариев или реализации другого модуля'
+        elif within(target, CHECKOUT) and any(within(source, module) for module in CHECKOUT_INDEPENDENT):
+            reason = 'обычный банковский или агентский сценарий зависит от модуля заказа'
         elif target.endswith('.web'):
             reason = 'прикладной код зависит от HTTP-слоя'
         elif target == CORE + '.usecase' and source != CORE + '.web':

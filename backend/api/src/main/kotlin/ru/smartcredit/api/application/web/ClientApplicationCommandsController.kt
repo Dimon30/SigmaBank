@@ -56,7 +56,13 @@ class ClientApplicationCommandsController(private val service: ApplicationServic
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable id: UUID,
         @RequestHeader("Idempotency-Key") idempotencyKey: String,
-    ) = service.submit(CurrentUser.from(jwt), id, idempotencyKey)
+        @RequestHeader(name = "If-Match", required = false) ifMatch: String?,
+    ): ApplicationView {
+        val version = ifMatch?.let {
+            it.trim('"', ' ').toLongOrNull() ?: throw BadRequestException("BAD_VERSION", "If-Match должен содержать версию заявки")
+        }
+        return service.submit(CurrentUser.from(jwt), id, idempotencyKey, version)
+    }
 
     @PostMapping("/{id}/offer/accept")
     @Operation(operationId = "acceptOffer", summary = "Принять предложение банка (одобрение или контрпредложение)")

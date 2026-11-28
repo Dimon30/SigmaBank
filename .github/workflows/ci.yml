@@ -7,8 +7,9 @@ on:
   pull_request:
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: false
+  # Один запуск на ветку: push и PR для одного коммита не дублируют сборку.
+  group: ci-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   backend:
@@ -225,41 +226,3 @@ jobs:
             .metrics/browser-results.json
           include-hidden-files: true
           retention-days: 90
-
-  deploy:
-    name: Доставка на сервер
-    needs: [backend, frontend, docs, stack]
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && vars.DEPLOY_ENABLED == 'true' }}
-    runs-on: ubuntu-latest
-    environment: production
-    concurrency:
-      group: production-deploy
-      cancel-in-progress: false
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - name: Проверить, что коммит остаётся последним в dev
-        run: |
-          test "$(git ls-remote origin refs/heads/dev | cut -f1)" = "$GITHUB_SHA" || { echo 'Коммит устарел; доставка пропущена.'; exit 1; }
-      - name: Настроить проверенное SSH-подключение
-        env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          test -n "$DEPLOY_SSH_KEY" && test -n "$DEPLOY_KNOWN_HOSTS"
-          install -d -m 700 "$HOME/.ssh"
-          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/deploy_key"
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
-          chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
-      - name: Передать и запустить проверенный коммит
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
-        run: |
-          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9.-]+$ && "$DEPLOY_USER" =~ ^[a-zA-Z0-9_.-]+$ && "$DEPLOY_PORT" =~ ^[0-9]+$ ]]
-          run_id="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          git archive --format=tar "$GITHUB_SHA" > "$RUNNER_TEMP/release.tar"
-          scp -i "$HOME/.ssh/deploy_key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -P "$DEPLOY_PORT" "$RUNNER_TEMP/release.tar" "$DEPLOY_USER@$DEPLOY_HOST:/tmp/sigmabank-${run_id}.tar"
-          ssh -i "$HOME/.ssh/deploy_key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" bash -s -- "$GITHUB_SHA" "$run_id" < deploy/scripts/release.sh

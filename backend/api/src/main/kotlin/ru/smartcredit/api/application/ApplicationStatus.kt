@@ -17,7 +17,7 @@ import ru.smartcredit.api.application.ApplicationStatus.SIGNED
 import ru.smartcredit.api.application.ApplicationStatus.SUBMITTED
 import ru.smartcredit.api.common.ConflictException
 
-enum class ActorType { CLIENT, EMPLOYEE, SYSTEM }
+enum class ActorType { CLIENT, EMPLOYEE, SYSTEM, SALES_AGENT }
 
 enum class ApplicationStatus(val title: String, val terminal: Boolean = false) {
     DRAFT("Черновик"),

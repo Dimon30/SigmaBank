@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import {
+  requestId,
   ApiError,
   apiFetch,
   documentView,
@@ -150,10 +151,10 @@ export function useSubmit(id: string) {
   const { api } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (idempotencyKey: string) =>
+    mutationFn: ({ idempotencyKey, version }: { idempotencyKey: string; version: number }) =>
       unwrap(
         api.POST('/api/v1/client/applications/{id}/submit', {
-          params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey } },
+          params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey, 'If-Match': String(version) } },
         }),
       ),
     onSuccess: (app) => {
@@ -183,7 +184,7 @@ export function useAcceptOffer(id: string) {
     mutationFn: () =>
       unwrap(
         api.POST('/api/v1/client/applications/{id}/offer/accept', {
-          params: { path: { id }, header: { 'Idempotency-Key': crypto.randomUUID() } },
+          params: { path: { id }, header: { 'Idempotency-Key': requestId() } },
         }),
       ),
     onSuccess: (app) => qc.setQueryData(['application', id], app),
@@ -219,11 +220,14 @@ export function useSign(id: string) {
     mutationFn: (password: string) =>
       unwrap(
         api.POST('/api/v1/client/applications/{id}/sign', {
-          params: { path: { id }, header: { 'Idempotency-Key': crypto.randomUUID() } },
+          params: { path: { id }, header: { 'Idempotency-Key': requestId() } },
           body: { password },
         }),
       ),
-    onSuccess: (app) => qc.setQueryData(['application', id], app),
+    onSuccess: async (app) => {
+      qc.setQueryData(['application', id], app);
+      await qc.invalidateQueries({ queryKey: ['signing-status', id] });
+    },
   });
 }
 

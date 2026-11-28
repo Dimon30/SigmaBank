@@ -1,7 +1,7 @@
 from support import ROOT
 import unittest
 
-from check_architecture import API, BANK, CONTRACT, CORE, DOCUMENT, violations
+from check_architecture import API, BANK, CHECKOUT, CONTRACT, CORE, DOCUMENT, violations
 
 
 def report(*edges, cycles=()):
@@ -30,6 +30,17 @@ class ArchitectureRulesTest(unittest.TestCase):
         for edge in edges:
             with self.subTest(edge=edge):
                 self.assertTrue(violations(report(edge)))
+
+    def test_checkout_can_compose_existing_banking_and_referral_operations(self):
+        for module in (CORE, CONTRACT, API + 'product', API + 'salesagent'):
+            with self.subTest(module=module):
+                self.assertEqual([], violations(report((CHECKOUT + '.usecase', module))))
+
+    def test_banking_and_referral_packages_stay_independent_of_checkout(self):
+        for source in (CORE + '.query', CONTRACT + '.signing', API + 'product', API + 'salesagent.web'):
+            for target in (CHECKOUT, CHECKOUT + '.usecase'):
+                with self.subTest(source=source, target=target):
+                    self.assertTrue(violations(report((source, target))))
 
     def test_unrelated_package_cycles_are_rejected(self):
         self.assertTrue(violations(report(cycles=[['api:a', 'api:b']])))
