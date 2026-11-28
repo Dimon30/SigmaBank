@@ -73,7 +73,10 @@ test('пакет файлов загружается последователь�
 });
 
 test('ошибки файла и бухгалтерии сменяют друг друга и очищаются после успешного повтора', async ({ page }) => {
-  const { draft, headers, document, file, uploadPath } = await draftWithDocument(page);
+  const { draft, headers, document, uploadPath } = await draftWithDocument(page);
+  // This case exercises HTTP error handling, so use a tiny deterministic file.
+  // The downloaded demo PDF can exceed the client-side 10 MiB limit in CI.
+  const uploadFile = { name: 'report.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') };
   let attempt = 0;
   await page.route(url => url.pathname === uploadPath, async route => {
     if (route.request().method() !== 'POST') return route.continue();
@@ -82,10 +85,10 @@ test('ошибки файла и бухгалтерии сменяют друг 
     if (attempt === 2) return route.fulfill({ status: 503, contentType: 'text/plain', body: 'Unavailable' });
     return route.continue();
   });
-  await input(page).setInputFiles(file);
+  await input(page).setInputFiles(uploadFile);
   await expect(page.getByText(/Файл больше 10 МБ/)).toBeVisible();
   await expect(input(page)).toBeEnabled();
-  await input(page).setInputFiles(file);
+  await input(page).setInputFiles(uploadFile);
   await expect(page.getByText(/Сервис загрузки временно недоступен/)).toBeVisible();
   await expect(page.getByText(/Файл больше 10 МБ/)).toBeHidden();
 
