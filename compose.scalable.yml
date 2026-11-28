@@ -19,6 +19,7 @@ x-runtime: &runtime
     DB_PASSWORD: ${DB_PASSWORD:-smartcredit}
     JWT_SECRET: ${JWT_SECRET:-change-me-local-demo-secret-at-least-32-bytes}
     MOCKS_BASE_URL: http://integration-mocks:8090
+    KONTRAGENTPRO_API_KEY: ${KONTRAGENTPRO_API_KEY:-}
     DOCUMENT_STORAGE: s3
     S3_ENDPOINT: http://object-store:9000
     S3_BUCKET: documents

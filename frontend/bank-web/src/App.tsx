@@ -4,9 +4,11 @@ import { AppHeader, LoginScreen, RequireAuth, ThemeButton, useAuth, useEventStre
 import { DashboardPage } from './pages/DashboardPage';
 import { DossierPage } from './pages/DossierPage';
 import { QueuePage } from './pages/QueuePage';
+import { RegistrationReviewPage } from './pages/RegistrationReviewPage';
 
 const NAV = [
   { to: '/', title: 'Очередь заявок' },
+  { to: '/registration-requests', title: 'Проверка регистрации' },
 ];
 
 function Shell() {
@@ -32,7 +34,7 @@ export function App() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   useEffect(() => {
-    const title = pathname === '/login' ? 'Вход для сотрудников' : pathname === '/dashboard' ? 'Дашборд' : pathname.startsWith('/applications/') ? 'Досье заявки' : 'Очередь заявок';
+    const title = pathname === '/login' ? 'Вход для сотрудников' : pathname === '/dashboard' ? 'Дашборд' : pathname.startsWith('/applications/') ? 'Досье заявки' : pathname.startsWith('/registration-requests') ? 'Проверка регистрации' : 'Очередь заявок';
     document.title = `${title} — SigmaBank`;
   }, [pathname]);
   return (
@@ -46,8 +48,8 @@ export function App() {
               product='Рабочее место'
               title='Вход для сотрудников банка'
               subtitle='Очередь заявок, досье клиента, решения по нестандартным случаям.'
-              roles={['UNDERWRITER', 'HEAD']}
-              demoTitle='Демо-сотрудники'
+              roles={['UNDERWRITER']}
+              demoTitle='Единый тестовый аккаунт сотрудника'
             />
           }
         />
@@ -59,6 +61,7 @@ export function App() {
           }
         >
           <Route index element={<QueuePage />} />
+          <Route path='registration-requests' element={<RegistrationReviewPage />} />
           <Route path='applications/:id' element={<DossierPage />} />
           <Route path='dashboard' element={user?.role === 'HEAD' ? <DashboardPage /> : <Navigate to='/' replace />} />
         </Route>

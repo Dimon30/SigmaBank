@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import ru.smartcredit.api.application.ApplicationRepository
+import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.document.DocumentPermissionRepository
 import ru.smartcredit.api.application.ApplicationEvent
 import ru.smartcredit.api.application.EventRepository
@@ -144,7 +145,8 @@ class EventStream(
         if (!user.isEmployee) return event.companyId == user.companyId
         val app = applications.findById(event.applicationId) ?: return false
         val hasDossier = when (user.role) {
-            Role.UNDERWRITER -> app.assigneeId == user.id
+            Role.UNDERWRITER -> app.assigneeId == user.id ||
+                (app.assigneeId == null && app.status == ApplicationStatus.MANUAL_REVIEW)
             Role.HEAD -> documentPermissions.inHeadPortfolio(app.companyId, user.id)
             Role.CLIENT, Role.SALES_AGENT -> false
         }

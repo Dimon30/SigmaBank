@@ -18,8 +18,9 @@ spring:
       enabled: true
   servlet:
     multipart:
-      max-file-size: 10MB
-      max-request-size: 12MB
+      max-file-size: 5MB
+      max-request-size: 11MB
+      file-size-threshold: 12MB
 
 server:
   port: 8080
@@ -72,6 +73,7 @@ app:
     ttl: ${JWT_TTL:8h}
   integrations:
     mocks-base-url: ${MOCKS_BASE_URL:http://localhost:8090}
+    kontragent-pro-api-key: ${KONTRAGENTPRO_API_KEY:}
     connect-timeout: 2s
     read-timeout: ${INTEGRATION_READ_TIMEOUT:5s}
   llm:

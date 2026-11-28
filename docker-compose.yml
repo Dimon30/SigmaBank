@@ -60,6 +60,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-change-me-local-demo-secret-at-least-32-bytes}
       REQUIRE_HTTPS: ${REQUIRE_HTTPS:-false}
       MOCKS_BASE_URL: http://integration-mocks:8090
+      KONTRAGENTPRO_API_KEY: ${KONTRAGENTPRO_API_KEY:-}
       LLM_ENABLED: ${LLM_ENABLED:-true}
       LLM_PROVIDER: ${LLM_PROVIDER:-OLLAMA}
       ROUTERAI_MODEL: ${ROUTERAI_MODEL:-openai/gpt-4o-mini}

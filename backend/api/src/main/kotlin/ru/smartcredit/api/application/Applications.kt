@@ -106,6 +106,11 @@ class ApplicationRepository(private val jdbc: JdbcClient) {
             .param("user", assigneeId).param("id", id).update()
     }
 
+    /** Атомарно забирает свободную заявку ручного рассмотрения; повторный конкурентный захват проигрывает. */
+    fun claimManualReview(id: UUID, assigneeId: UUID): Boolean = jdbc.sql(
+        "update applications set assignee_id = :user, updated_at = now() where id = :id and status = 'MANUAL_REVIEW' and (assignee_id is null or assignee_id = :user)",
+    ).param("user", assigneeId).param("id", id).update() == 1
+
     /** Сохранение черновика с оптимистичной блокировкой. false — версия устарела. */
     fun updateDraft(id: UUID, expectedVersion: Long, c: DraftChanges): Boolean = jdbc.sql(
         """

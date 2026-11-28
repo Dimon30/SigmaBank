@@ -11,10 +11,14 @@ import ru.smartcredit.api.auth.Role
 /** Доступность действий в досье; выполнение команд по-прежнему проверяет переход и лимиты. */
 @Component
 class DossierActionPolicy {
-    fun actions(app: Application, user: CurrentUser): DossierActions = DossierActions(
-        canAssign = app.status == ApplicationStatus.MANUAL_REVIEW && app.assigneeId != user.id,
-        canDecide = app.status == ApplicationStatus.MANUAL_REVIEW,
-        canRequestInfo = Transitions.allowed(app.status, ApplicationStatus.INFO_REQUESTED, ActorType.EMPLOYEE),
-        decisionLimit = if (user.role == Role.HEAD) null else EmployeeDecisionPolicy.ANALYST_LIMIT,
-    )
+    fun actions(app: Application, user: CurrentUser): DossierActions {
+        val mayReview = app.status != ApplicationStatus.MANUAL_REVIEW ||
+            user.role == Role.HEAD || app.assigneeId == user.id
+        return DossierActions(
+            canAssign = app.status == ApplicationStatus.MANUAL_REVIEW && app.assigneeId != user.id,
+            canDecide = app.status == ApplicationStatus.MANUAL_REVIEW && mayReview,
+            canRequestInfo = Transitions.allowed(app.status, ApplicationStatus.INFO_REQUESTED, ActorType.EMPLOYEE) && mayReview,
+            decisionLimit = if (user.role == Role.HEAD) null else EmployeeDecisionPolicy.ANALYST_LIMIT,
+        )
+    }
 }

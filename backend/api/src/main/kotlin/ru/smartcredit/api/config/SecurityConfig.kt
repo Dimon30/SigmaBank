@@ -46,11 +46,12 @@ class SecurityConfig(private val errors: ApiSecurityErrors, private val runtime:
                     "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml", "/swagger-ui/**", "/swagger-ui.html",
                     "/api/v1/system/**",
                 ).permitAll()
-                it.requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/demo-login", "/api/v1/auth/register").permitAll()
+                it.requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/demo-login", "/api/v1/auth/register", "/api/v1/auth/registration-requests/**").permitAll()
                 it.requestMatchers(HttpMethod.POST, "/api/v1/public/referrals/preview", "/api/v1/public/orders/preview", "/api/v1/public/shop/orders").permitAll()
                 it.requestMatchers(HttpMethod.GET, "/api/v1/public/shop/catalog").permitAll()
                 it.requestMatchers(HttpMethod.POST, "/api/v1/telemetry/vitals").permitAll()
                 it.requestMatchers(HttpMethod.GET, "/api/v1/auth/demo-accounts", "/api/v1/auth/registration/company").permitAll()
+                it.requestMatchers(HttpMethod.PUT, "/api/v1/auth/profile").hasRole("CLIENT")
                 it.requestMatchers(HttpMethod.GET, "/api/v1/products", "/api/v1/products/**").permitAll()
                 it.requestMatchers(HttpMethod.POST, "/api/v1/products/recommendations", "/api/v1/products/*/calculation").permitAll()
                 it.requestMatchers("/api/v1/client/**").hasRole("CLIENT")

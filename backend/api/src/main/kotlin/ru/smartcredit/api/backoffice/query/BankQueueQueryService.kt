@@ -26,7 +26,8 @@ class BankQueueQueryService(private val jdbc: JdbcClient, private val json: Json
             throw BadRequestException("INVALID_PAGE", "Некорректный номер страницы или размер выборки")
         }
         val accessFilter = when (user.role) {
-            Role.UNDERWRITER -> "and a.assignee_id = :user"
+            // Свободные заявки ручного рассмотрения доступны аналитикам для взятия в работу.
+            Role.UNDERWRITER -> "and (a.assignee_id = :user or (a.assignee_id is null and a.status = 'MANUAL_REVIEW'))"
             Role.HEAD -> "and exists(select 1 from head_company_portfolio hp where hp.company_id = a.company_id and hp.head_id = :user and hp.revoked_at is null)"
             Role.CLIENT, Role.SALES_AGENT -> "and 1 = 0"
         }

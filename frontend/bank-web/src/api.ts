@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import {
   requestId,
   downloadFile,
+  fetchBlob,
   unwrap,
   useAuth,
   type DocumentView,
@@ -93,6 +94,41 @@ export function useDashboard(days: number) {
   return useQuery({
     queryKey: ['bank', 'dashboard', days],
     queryFn: () => unwrap(api.GET('/api/v1/bank/dashboard', { params: { query: { days } } })),
+  });
+}
+
+export function useRegistrationRequests() {
+  const { api } = useAuth();
+  return useQuery({
+    queryKey: ['bank', 'registration-requests'],
+    refetchInterval: 15_000,
+    gcTime: 0,
+    queryFn: () => unwrap(api.GET('/api/v1/bank/registration-requests')),
+  });
+}
+
+export function useRegistrationPassport(id: string, page: 2 | 3, enabled: boolean) {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['bank', 'registration-passport', id, page],
+    enabled: enabled && Boolean(id),
+    gcTime: 0,
+    queryFn: () => fetchBlob(`/bank/registration-requests/${id}/passport/${page}`, token),
+  });
+}
+
+export function useRegistrationDecision() {
+  const { api } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, approved, rejectionMessage }: { id: string; approved: boolean; rejectionMessage?: string }) =>
+      unwrap(api.POST('/api/v1/bank/registration-requests/{id}/decision', {
+        params: { path: { id } }, body: { approved, ...(rejectionMessage ? { rejectionMessage } : {}) },
+      })),
+    onSuccess: (_result, input) => {
+      qc.removeQueries({ queryKey: ['bank', 'registration-passport', input.id] });
+      void qc.invalidateQueries({ queryKey: ['bank', 'registration-requests'] });
+    },
   });
 }
 

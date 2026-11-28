@@ -875,22 +875,114 @@ paths:
     post:
       tags:
       - auth
-      summary: "Регистрация представителя компании: сведения о компании подтягиваю\
-        тся из ЕГРЮЛ/ЕГРИП, сразу выдаётся токен"
+      summary: Отправить заявку на подключение кабинета с фото страниц паспорта
       operationId: register
       requestBody:
         content:
-          application/json:
+          multipart/form-data:
             schema:
-              $ref: "#/components/schemas/RegistrationRequest"
+              $ref: "#/components/schemas/RegistrationApplicationUpload"
+            encoding:
+              request:
+                contentType: application/json
         required: true
       responses:
-        "201":
-          description: Created
+        "202":
+          description: Accepted
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/TokenResponse"
+                $ref: "#/components/schemas/RegistrationSubmitted"
+  /api/v1/auth/registration-requests/{id}/status:
+    post:
+      tags:
+      - auth
+      summary: Получить статус заявки по одноразовому токену наблюдения
+      operationId: registrationApplicationStatus
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistrationStatusRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RegistrationStatusView"
+  /api/v1/bank/registration-requests:
+    get:
+      tags:
+      - bank
+      summary: Очередь общих заявок на регистрацию
+      operationId: pendingRegistrationRequests
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RegistrationReviewItem"
+  /api/v1/bank/registration-requests/{id}/passport/{page}:
+    get:
+      tags:
+      - bank
+      summary: Посмотреть фото страницы паспорта по заявке
+      operationId: registrationPassportPage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: Изображение JPEG, доступно сотрудникам банка только пока заявка ожидает решения
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+  /api/v1/bank/registration-requests/{id}/decision:
+    post:
+      tags:
+      - bank
+      summary: Одобрить или отклонить заявку на регистрацию
+      operationId: decideRegistrationRequest
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistrationDecisionRequest"
+      responses:
+        "204":
+          description: Решение сохранено, фото и данные заявки удалены из хранилища ожидания
   /api/v1/auth/login:
     post:
       tags:
@@ -1416,6 +1508,25 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/UserView"
+  /api/v1/auth/profile:
+    put:
+      tags:
+      - auth
+      summary: Обновить контактные данные и ФИО текущего пользователя
+      operationId: updateProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileUpdateRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
   /api/v1/auth/demo-accounts:
     get:
       tags:
@@ -3260,6 +3371,98 @@ components:
           type: boolean
         authorityConfirmed:
           type: boolean
+    RegistrationApplicationUpload:
+      type: object
+      required:
+      - request
+      - passportPage2
+      - passportPage3
+      properties:
+        request:
+          $ref: "#/components/schemas/RegistrationRequest"
+        passportPage2:
+          type: string
+          format: binary
+        passportPage3:
+          type: string
+          format: binary
+    RegistrationApplicationStatus:
+      type: string
+      enum:
+      - PENDING
+      - APPROVED
+      - REJECTED
+    RegistrationSubmitted:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        accessToken:
+          type: string
+        status:
+          $ref: "#/components/schemas/RegistrationApplicationStatus"
+        submittedAt:
+          type: string
+          format: date-time
+    RegistrationStatusRequest:
+      type: object
+      properties:
+        accessToken:
+          type: string
+    RegistrationStatusView:
+      type: object
+      properties:
+        status:
+          $ref: "#/components/schemas/RegistrationApplicationStatus"
+        statusTitle:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        reviewedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        message:
+          type:
+          - string
+          - "null"
+    RegistrationReviewItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        inn:
+          type: string
+        companyName:
+          type: string
+        companyKind:
+          type: string
+        ogrn:
+          type: string
+        applicantName:
+          type: string
+        position:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+    RegistrationDecisionRequest:
+      type: object
+      properties:
+        approved:
+          type: boolean
+        rejectionMessage:
+          type:
+          - string
+          - "null"
     TokenResponse:
       type: object
       properties:
@@ -3300,6 +3503,30 @@ components:
           type:
           - string
           - "null"
+        phone:
+          type:
+          - string
+          - "null"
+        email:
+          type:
+          - string
+          - "null"
+    ProfileUpdateRequest:
+      type: object
+      required:
+      - fullName
+      - position
+      - phone
+      - email
+      properties:
+        fullName:
+          type: string
+        position:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
     LoginRequest:
       type: object
       properties:

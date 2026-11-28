@@ -27,6 +27,8 @@ data class UserView(
     val position: String?,
     val companyId: UUID?,
     val companyName: String?,
+    val phone: String?,
+    val email: String?,
 )
 
 data class TokenResponse(val accessToken: String, val expiresAt: Instant, val user: UserView)
