@@ -270,7 +270,7 @@ export interface paths {
         /** Заявки компании */
         get: operations["list"];
         put?: never;
-        /** Создать черновик заявки (можно сразу с продуктом, суммой и сроком из подбора) */
+        /** Создать черновик заявки; Idempotency-Key позволяет безопасно повторить запрос */
         post: operations["create"];
         delete?: never;
         options?: never;
@@ -2512,7 +2512,10 @@ export interface operations {
     create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Повтор с тем же ключом и телом запроса вернёт тот же черновик */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
