@@ -1,5 +1,5 @@
 import { Button } from '@alfalab/core-components-button';
-import { ErrorPlate, Fact, formatMoney, formatMonths, Loading, useAuth } from '@smartcredit/shared';
+import { ErrorPlate, Fact, formatMoney, formatMonths, Loading, useFormDraft, useAuth } from '@smartcredit/shared';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useProducts } from '../api';
 import { MoneyField } from '../components/MoneyField';
@@ -8,25 +8,12 @@ import { useOrderQuote, type Financing, type Order } from './api';
 type Terms = { ownFundsRub: number | null; termMonths: number };
 const initial: Terms = { ownFundsRub: 0, termMonths: 60 };
 
-function readTerms(key: string): Terms {
-  try {
-    const saved: unknown = JSON.parse(sessionStorage.getItem(key) ?? 'null');
-    if (saved && typeof saved === 'object' && 'ownFundsRub' in saved && 'termMonths' in saved
-        && typeof saved.ownFundsRub === 'number' && Number.isFinite(saved.ownFundsRub)
-        && typeof saved.termMonths === 'number' && Number.isInteger(saved.termMonths)) {
-      return { ownFundsRub: saved.ownFundsRub, termMonths: saved.termMonths };
-    }
-  } catch { /* Без сохранённых условий начинаем расчёт заново. */ }
-  return initial;
-}
-
 export function FinancingForm({ order, children }: {
   order: Order;
   children: (terms: Financing, ready: boolean) => ReactNode;
 }) {
   const { user } = useAuth();
-  const storageKey = 'sigma:order-calculation:' + order.id;
-  const [terms, setTerms] = useState<Terms>(() => readTerms(storageKey));
+  const { values: terms, setValues: setTerms } = useFormDraft('order-calculation:' + order.id, initial, { ownFundsRub: 'number' });
   const { ownFundsRub, termMonths } = terms;
   const amount = Math.round((order.totalRub - (ownFundsRub ?? 0)) * 100) / 100;
   const [stableAmount, setStableAmount] = useState(amount);
@@ -41,7 +28,6 @@ export function FinancingForm({ order, children }: {
   const update = (change: Partial<Terms>) => {
     const updated = { ...terms, ...change };
     setTerms(updated);
-    try { sessionStorage.setItem(storageKey, JSON.stringify(updated)); } catch { /* Расчёт работает и без хранения. */ }
   };
   useEffect(() => {
     const handle = setTimeout(() => setStableAmount(amount), 250);

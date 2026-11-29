@@ -5,6 +5,8 @@ export type * from './api/types';
 export * from './format';
 export { requestId } from './requestId';
 export * from './auth/AuthProvider';
+export { useFormDraft } from './forms/useFormDraft';
+export { formDraftKey, readFormDraft, writeFormDraft, removeFormDraft } from './forms/draftStorage';
 export * from './events/useEventStream';
 export * from './ui/AppHeader';
 export * from './ui/Theme';

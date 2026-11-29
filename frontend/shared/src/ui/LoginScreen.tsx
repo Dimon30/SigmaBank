@@ -10,6 +10,7 @@ import { API_AVAILABLE } from '../api/http';
 import { unwrap } from '../api/client';
 import { SystemStatus } from '../SystemStatus';
 import type { DemoAccount, Role } from '../api/types';
+import { useFormDraft } from '../forms/useFormDraft';
 import { useAuth } from '../auth/AuthProvider';
 
 /** Экран входа: логин и пароль + демо-панель (персоны в один клик — только в демо-режиме). */
@@ -30,7 +31,8 @@ export function LoginScreen({
   register?: ReactNode;
 }) {
   const { api, user, login, demoLogin } = useAuth();
-  const [form, setForm] = useState({ login: '', password: '' });
+  const { values: { login: loginName }, setField, clear } = useFormDraft('login', { login: '' });
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -50,6 +52,7 @@ export function LoginScreen({
     setError(null);
     try {
       await action();
+      clear();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Не удалось войти');
     } finally {
@@ -60,7 +63,7 @@ export function LoginScreen({
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!API_AVAILABLE) return;
-    void run('form', () => login(form.login.trim(), form.password));
+    void run('form', () => login(loginName.trim(), password));
   };
 
   const accounts: DemoAccount[] = (demo.data ?? []).filter((a) => roles.includes(a.role));
@@ -85,23 +88,23 @@ export function LoginScreen({
           <Input
             label='Логин'
             block
-            value={form.login}
+            value={loginName}
             autoComplete='username'
-            onChange={(_, { value }) => setForm((f) => ({ ...f, login: value }))}
+            onChange={(_, { value }) => setField('login', value)}
           />
           <PasswordInput
             label='Пароль'
             block
-            value={form.password}
+            value={password}
             autoComplete='current-password'
-            onChange={(_, { value }) => setForm((f) => ({ ...f, password: value }))}
+            onChange={(_, { value }) => setPassword(value)}
           />
           {error && (
             <Plate view='negative' title='Не удалось войти'>
               {error}
             </Plate>
           )}
-          <Button type='submit' view='accent' block loading={busy === 'form'} disabled={!API_AVAILABLE || !form.login || !form.password}>
+          <Button type='submit' view='accent' block loading={busy === 'form'} disabled={!API_AVAILABLE || !loginName || !password}>
             Войти
           </Button>
           {register}

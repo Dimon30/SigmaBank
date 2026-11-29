@@ -4,7 +4,7 @@ import { Textarea } from '@alfalab/core-components-textarea';
 import { Typography } from '@alfalab/core-components-typography';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Card, ErrorPlate, Fact, formatDate, formatMoney, formatMonths, useAuth, type ApplicationView } from '@smartcredit/shared';
+import { Card, ErrorPlate, Fact, formatDate, formatMoney, formatMonths, useFormDraft, useAuth, type ApplicationView } from '@smartcredit/shared';
 import { useAcceptOffer, useAnswerInfo, useDeclineOffer } from '../api';
 import { trackProductEvent } from '../analytics';
 import { DocumentList, DocumentUpload } from './Documents';
@@ -96,7 +96,8 @@ function OfferReasons({ app, counter }: { app: ApplicationView; counter: boolean
 function OfferActions({ appId, canAccept, canDecline }: { appId: string; canAccept: boolean; canDecline: boolean }) {
   const { token } = useAuth();
   const [showDecline, setShowDecline] = useState(false);
-  const [reason, setReason] = useState('');
+  const { values: { reason }, setField, clear } = useFormDraft('offer-decline:' + appId, { reason: '' });
+  const setReason = (value: string) => setField('reason', value);
   const accept = useAcceptOffer(appId);
   const decline = useDeclineOffer(appId);
   return (
@@ -131,7 +132,7 @@ function OfferActions({ appId, canAccept, canDecline }: { appId: string; canAcce
           <div className='sc-row'>
             <Button view='secondary' onClick={() => setShowDecline(false)}>Вернуться</Button>
             <Button view='accent' loading={decline.isPending} onClick={() => decline.mutate(undefined, {
-              onSuccess: () => { if (reason) trackProductEvent(token, 'OFFER_DECLINE_REASON', appId, reason); },
+              onSuccess: () => { clear(); if (reason) trackProductEvent(token, 'OFFER_DECLINE_REASON', appId, reason); },
             })}>Закрыть заявку</Button>
           </div>
         </div>
@@ -181,7 +182,8 @@ export function InfoRequestCard({ app }: { app: ApplicationView }) {
 
 function InfoResponseForm({ app, request }: { app: ApplicationView; request: NonNullable<ApplicationView['infoRequest']> }) {
   const answer = useAnswerInfo(app.id);
-  const [text, setText] = useState('');
+  const { values: { text }, setField, clear } = useFormDraft(`info-response:${app.id}:${request.id}`, { text: '' });
+  const setText = (value: string) => setField('text', value);
   // Сервер определяет документы, которые могут быть ответом на этот запрос.
   const attachedCount = request.response.attachedDocumentCount;
 
@@ -203,7 +205,7 @@ function InfoResponseForm({ app, request }: { app: ApplicationView; request: Non
           view='accent'
           disabled={text.trim().length < request.response.minAnswerLength && attachedCount === 0}
           loading={answer.isPending}
-          onClick={() => answer.mutate(text)}
+          onClick={() => answer.mutate(text, { onSuccess: clear })}
         >
           {attachedCount > 0 ? 'Отправить документы' : 'Отправить ответ'}
         </Button>

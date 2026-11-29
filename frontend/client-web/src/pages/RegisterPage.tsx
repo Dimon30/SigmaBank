@@ -5,7 +5,7 @@ import { PasswordInput } from '@alfalab/core-components-password-input';
 import { Plate } from '@alfalab/core-components-plate';
 import { Select } from '@alfalab/core-components-select';
 import { Typography } from '@alfalab/core-components-typography';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import {
   ApiError,
@@ -17,6 +17,7 @@ import {
   fieldProblems,
   unwrap,
   useAuth,
+  useFormDraft,
   type FieldProblem,
   type RegistrationCompany,
   type RegistrationRequest,
@@ -51,27 +52,40 @@ function registrationSubmission(value: unknown): { id: string; accessToken: stri
 export function RegisterPage({ loginPath = '/login' }: { loginPath?: string }) {
   const { api, user } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState<RegistrationRequest>(EMPTY);
+  const { password: _password, personalDataConsent: _consent, authorityConfirmed: _authority, ...textDefaults } = EMPTY;
+  const { values: fields, setValues: setFields, clear: clearDraft } = useFormDraft('registration', textDefaults);
+  const [credentials, setCredentials] = useState({ password: '', personalDataConsent: false, authorityConfirmed: false });
+  const form: RegistrationRequest = { ...fields, ...credentials };
   const [repeat, setRepeat] = useState('');
   const [company, setCompany] = useState<RegistrationCompany | null>(null);
   const [passportSpread, setPassportSpread] = useState<File | null>(null);
-  const [otherPosition, setOtherPosition] = useState(false);
+  const positionDraft = useFormDraft('registration-position', { other: false });
+  const otherPosition = positionDraft.values.other;
+  const setOtherPosition = (other: boolean) => positionDraft.setField('other', other);
   const [problems, setProblems] = useState<FieldProblem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'lookup' | 'submit' | null>(null);
   const lookupGeneration = useRef(0);
   const submitting = useRef(false);
 
+  useEffect(() => { if (!user && form.inn) void lookup(true); }, []);
+
   if (user) return <Navigate to='/' replace />;
 
   const problem = (field: string) => problems.find((p) => p.field === field)?.message;
   const set = (patch: Partial<RegistrationRequest>) => {
-    setForm((f) => ({ ...f, ...patch }));
+    const { password, personalDataConsent, authorityConfirmed, ...text } = patch;
+    setFields(current => ({ ...current, ...text }));
+    setCredentials(current => ({ ...current,
+      ...(password !== undefined ? { password } : {}),
+      ...(personalDataConsent !== undefined ? { personalDataConsent } : {}),
+      ...(authorityConfirmed !== undefined ? { authorityConfirmed } : {}),
+    }));
     const touched = Object.keys(patch);
     setProblems((ps) => ps.filter((p) => !touched.includes(p.field)));
   };
 
-  const lookup = async () => {
+  async function lookup(restoring = false) {
     if (!API_AVAILABLE) return;
     const inn = form.inn;
     if (inn.length !== 10 && inn.length !== 12) {
@@ -86,9 +100,11 @@ export function RegisterPage({ loginPath = '/login' }: { loginPath?: string }) {
       const found = await unwrap(api.GET('/api/v1/auth/registration/company', { params: { query: { inn } } }));
       if (generation !== lookupGeneration.current) return;
       setCompany(found);
-      setOtherPosition(false);
-      set({ position: found.positions[0] ?? '' });
-      prefillHead(found, found.positions[0] ?? '');
+      if (!restoring) {
+        setOtherPosition(false);
+        set({ position: found.positions[0] ?? '' });
+        prefillHead(found, found.positions[0] ?? '');
+      }
     } catch (e) {
       if (generation !== lookupGeneration.current) return;
       const message = e instanceof ApiError ? e.message : 'Не удалось проверить ИНН';
@@ -103,7 +119,7 @@ export function RegisterPage({ loginPath = '/login' }: { loginPath?: string }) {
     if (position !== c.positions[0] || !c.headName) return;
     const [lastName = '', firstName = '', ...rest] = c.headName.trim().split(/\s+/).filter(Boolean)
       .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
-    setForm((f) => (f.lastName || f.firstName ? f : { ...f, lastName, firstName, middleName: rest.join(' ') }));
+    setFields((f) => (f.lastName || f.firstName ? f : { ...f, lastName, firstName, middleName: rest.join(' ') }));
   };
 
   const submit = async (e: FormEvent) => {
@@ -126,6 +142,8 @@ export function RegisterPage({ loginPath = '/login' }: { loginPath?: string }) {
       body.append('passportSpread', passportSpread, passportSpread.name);
       const response = await apiFetch('/auth/register', registrationSubmission, { method: 'POST', body });
       sessionStorage.setItem(REGISTRATION_TRACKING_KEY, JSON.stringify({ id: response.id, accessToken: response.accessToken }));
+      clearDraft();
+      positionDraft.clear();
       const pendingPath = '/registration/pending' + (loginPath === '/login' ? '' : `?returnTo=${encodeURIComponent(loginPath)}`);
       navigate(pendingPath, { replace: true });
     } catch (err) {
@@ -270,7 +288,7 @@ export function RegisterPage({ loginPath = '/login' }: { loginPath?: string }) {
                 </label>
               </div>
               <Typography.Text view='secondary-small' color='secondary' tag='p'>
-                JPG или PNG, до 5 МБ. Проверьте, чтобы текст и фотография были хорошо видны.
+                После перезагрузки или возврата на страницу выберите фото заново. JPG или PNG, до 5 МБ. Проверьте, чтобы текст и фотография были хорошо видны.
               </Typography.Text>
             </section>
 

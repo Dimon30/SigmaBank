@@ -122,7 +122,7 @@ test('потерянный ответ удаления обновляет спи
   expect(uploaded.ok()).toBeTruthy();
   const document = await uploaded.json();
   await page.reload();
-  await page.getByRole('button', { name: 'Далее', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Финансы', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Удалить', exact: true })).toBeVisible();
   let committed = false;
   await page.route(url => url.pathname === `${uploadPath}/${document.id}`, async route => {

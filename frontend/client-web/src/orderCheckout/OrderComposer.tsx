@@ -1,7 +1,7 @@
 import { Button } from '@alfalab/core-components-button';
 import { useMutation } from '@tanstack/react-query';
-import { requestId, ErrorPlate, formatMoney, Loading, useAuth } from '@smartcredit/shared';
-import { useRef, useState } from 'react';
+import { requestId, ErrorPlate, formatMoney, Loading, useFormDraft, useAuth } from '@smartcredit/shared';
+import { useRef } from 'react';
 import { createOrder, useCatalog, type Catalog, type Selection } from './api';
 import { OrderQuantity } from './OrderQuantity';
 import './orders.css';
@@ -22,7 +22,8 @@ export function OrderComposer(props: Props) {
 
 function Composition({ source, onCreated, catalog }: Props & { catalog: Catalog }) {
   const { api, user } = useAuth();
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const defaults = Object.fromEntries(catalog.items.map(({ sku }) => [sku, source === 'AGENT' || sku === 'CNC_BASE' ? 1 : 0]));
+  const { values: quantities, setValues: setQuantities, clear } = useFormDraft('order-cart:' + source, defaults);
   const pendingKey = useRef<{ cart: string; id: string } | null>(null);
   const storageKey = 'sigma:order-request:' + source + ':' + (user?.id ?? 'guest');
   const quantityOf = (sku: string) => quantities[sku] ?? (source === 'AGENT' || sku === 'CNC_BASE' ? 1 : 0);
@@ -31,6 +32,7 @@ function Composition({ source, onCreated, catalog }: Props & { catalog: Catalog 
   const create = useMutation({
     mutationFn: ({ items, requestId }: { items: Selection; requestId: string }) => createOrder(api, source, items, requestId),
     onSuccess: (order) => {
+      clear();
       pendingKey.current = null;
       try { sessionStorage.removeItem(storageKey); } catch { /* Хранилище вкладки может быть отключено. */ }
       onCreated(order);
