@@ -29,6 +29,7 @@ class ReferralPortfolioQuery internal constructor(
                left join sales_referral_rewards r on r.referral_id = f.id
                left join sales_orders o on o.referral_id = f.id
                where f.agent_id = :agent
+                 and (o.referral_id is null or f.application_id is not null)
                  and not (u.demo_order is not null and o.referral_id is null and r.referral_id is null
                      and a.submitted_at is null and (
                      (u.login = 'demo-agent' and f.request_hash = :externalExample and f.application_id is null)

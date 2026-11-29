@@ -25,6 +25,7 @@ export function SalesAnalytics({ portfolio, onShowAccrued, onShowPaidOrders, onS
       </section>
       <section className='sales-metric' aria-label='Оплаченные заказы'>
         <span>Оплаченные заказы</span><strong>{summary.paidOrders}</strong>
+        <small>С кредитной заявкой</small>
         <button type='button' onClick={onShowPaidOrders} aria-label='Показать оплаченные заказы'>Показать заказы</button>
       </section>
       <section className='sales-metric' aria-label='Активные заявки'>
@@ -53,7 +54,7 @@ export function SalesAnalytics({ portfolio, onShowAccrued, onShowPaidOrders, onS
           <strong>Ожидают ответа клиента: {summary.actionRequired}</strong>
           <span>Посмотреть заявки <span aria-hidden='true'>→</span></span>
         </button>}
-        {!summary.total && <p className='sc-muted'>Результаты появятся после заказа на витрине или принятия клиентом очного предложения. <Link to='/sales?section=meeting'>Начать очную встречу</Link></p>}
+        {!summary.total && <p className='sc-muted'>Результаты появятся, когда клиент создаст кредитную заявку по заказу или примет очное предложение. <Link to='/sales?section=meeting'>Начать очную встречу</Link></p>}
       </Card>
       <Card title='Ваше вознаграждение'>
         <dl className='sales-reward-facts'>

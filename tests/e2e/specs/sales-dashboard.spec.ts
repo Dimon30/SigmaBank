@@ -7,13 +7,17 @@ const stages = ['INVITED', 'EXPIRED', 'DRAFT', 'IN_PROGRESS', 'ACTION_REQUIRED',
 const items = stages.map((stage, i) => ({ id: `a000000${i}-0000-4000-8000-000000000000`, stage, program: 'EXTERNAL',
   createdAt: '2026-11-20T10:00:00Z', expiresAt: '2026-12-20T10:00:00Z',
   rewardRatePercent: 0.5, rewardCapRub: 100000, rewardStatus: i === 6 || i === 7 ? 'ACCRUED' : i === 8 ? 'CANCELLED' : 'PENDING',
-  rewardRub: i === 6 ? 100000 : i === 7 ? 25000.55 : null, orderPaid: i === 1 || i === 7 }));
+  rewardRub: i === 6 ? 100000 : i === 7 ? 25000.55 : null, orderPaid: i === 7 || i === 8 }));
 const portfolio = { program: 'EXTERNAL', rewardRatePercent: 0.5, rewardCapRub: 100000, items };
 const financedOrder = { id: items[7]!.id, number: 'ЗК-00042', source: 'AGENT', merchantName: 'Станки',
   items: [{ sku: 'CNC_BASE', name: 'Токарный станок', quantity: 1, unitPriceRub: 5000000, totalRub: 5000000 }],
   totalRub: 5000000, expiresAt: '2026-12-20T10:00:00Z', paymentStatus: 'PAID',
   paymentReference: 'test', paymentAccount: '', paymentBic: '', paymentBank: '' };
-const orders = [financedOrder, { ...financedOrder, id: items[1]!.id, number: 'ЗК-00002', expiresAt: '2024-05-01T10:00:00Z' }];
+const orders = [
+  financedOrder,
+  { ...financedOrder, source: 'SHOP', id: items[8]!.id, number: 'ЗК-00002', expiresAt: '2024-05-01T10:00:00Z' },
+  { ...financedOrder, source: 'SHOP', id: items[3]!.id, number: 'ЗК-00043', paymentStatus: 'AWAITING_PAYMENT' },
+];
 
 const dealCount = (page: Page) => page.getByRole('region', { name: 'Мои сделки', exact: true })
   .getByRole('status').filter({ hasText: 'Найдено:' });
@@ -52,6 +56,7 @@ test('финансовая сводка, фильтры и поиск счита
   await expect(page.getByRole('region', { name: 'Начислено вознаграждений' })).toContainText(/125\s000,55\s₽/);
   await expect(page.getByRole('region', { name: 'Активные заявки', exact: true })).toContainText('4');
   await expect(page.getByRole('region', { name: 'Оплаченные заказы', exact: true }).locator('strong')).toHaveText('2');
+  await expect(page.getByText('Оплачены без заявки', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Конверсия в договор', exact: true })).toContainText('22,2');
   await expect(dealCount(page)).toContainText('Найдено: 9');
   const invite = page.getByRole('listitem').filter({ hasText: 'Сделка № A0000007' });
@@ -61,8 +66,14 @@ test('финансовая сводка, фильтры и поиск счита
   await page.getByRole('button', { name: 'Показать оплаченные заказы' }).click();
   await expect(page.getByLabel('Показать', { exact: true })).toHaveValue('PAID');
   await expect(dealCount(page)).toContainText('Найдено: 2');
-  await expect(page.getByRole('listitem').filter({ hasText: 'ЗК-00002' })).toContainText('Кредитная заявка не создавалась');
+  const closedOrder = page.getByRole('listitem').filter({ hasText: 'ЗК-00002' });
+  await expect(closedOrder).toContainText('Заявка закрыта');
+  await expect(closedOrder).toContainText('Начисление отменено');
   await expect(page.getByRole('listitem').filter({ hasText: 'ЗК-00042' })).toContainText('Кредит выдан');
+  await expect(page.getByRole('listitem').filter({ hasText: 'ЗК-00043' })).toHaveCount(0);
+  await page.getByLabel('Показать', { exact: true }).selectOption('ACTIVE');
+  await expect(dealCount(page)).toContainText('Найдено: 4');
+  await expect(page.getByRole('listitem').filter({ hasText: 'ЗК-00043' })).toContainText('Заявка на рассмотрении');
   await page.getByRole('button', { name: 'Посмотреть сделки' }).click();
   await expect(page.getByLabel('Показать', { exact: true })).toHaveValue('ACCRUED');
   await expect(dealCount(page)).toContainText('Найдено: 2');
@@ -105,6 +116,10 @@ test('пустой портфель показывает нулевое начи
   await expect(page.getByRole('region', { name: 'Конверсия в договор', exact: true })).toContainText('—');
   await expect(page.getByRole('link', { name: 'Начать очную встречу' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Другие сделки' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Заказы магазина', exact: true }).click();
+  await expect(page.getByText(/Заказ появляется здесь, когда покупатель создаёт по нему кредитную заявку/)).toBeVisible();
+  await expect(page.getByText('Заказов нет.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Подтвердить получение оплаты' })).toHaveCount(0);
 });
 
 test('сбой заказов не скрывает начисления и другие сделки', async ({ page }) => {
@@ -114,7 +129,9 @@ test('сбой заказов не скрывает начисления и др
   await expect(dealCount(page)).toContainText('Найдено: 9 · заказы пока недоступны');
   await page.getByRole('button', { name: 'Показать оплаченные заказы' }).click();
   await expect(dealCount(page)).toContainText('Найдено: 2 · заказы пока недоступны');
-  await expect(page.getByRole('listitem').filter({ hasText: 'A0000001' })).toContainText('Заказ оплачен');
+  const paidDeal = page.getByRole('listitem').filter({ hasText: 'A0000008' });
+  await expect(paidDeal).toContainText('Заказ оплачен');
+  await expect(paidDeal).toContainText('Заявка закрыта');
 });
 
 test('сбой портфеля не подменяет финансовую сводку нулями', async ({ page }) => {

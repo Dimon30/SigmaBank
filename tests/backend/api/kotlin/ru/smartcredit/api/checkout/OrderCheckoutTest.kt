@@ -38,27 +38,38 @@ class OrderCheckoutTest : ApiTest() {
     @Test
     fun `overview counts a merchant payment once for both order sources and keeps its credit stage and commission`() {
         val agent = user("demo-agent")
-        val direct = legacyAgentOrder(agent, UUID.randomUUID(), base).order
-        val financed = checkout.fromStore(UUID.randomUUID(), full)
+        val historical = legacyAgentOrder(agent, UUID.randomUUID(), base)
+        val shop = checkout.fromStore(UUID.randomUUID(), full)
         val ordinary = legacyReferral(jdbc, agent)
-        flow.accept(user("demo-coffee"), financed.token, funds, 60)
-        // Оплата учитывается также после окончания срока первоначальных условий.
-        jdbc.sql("""update sales_referrals set created_at = now() - interval '31 days', expires_at = now() - interval '1 day'
-            where id = :id""").param("id", direct.id).update()
-        val ids = setOf(direct.id, financed.order.id, ordinary.id)
+        val ids = setOf(historical.order.id, shop.order.id, ordinary.id)
         fun items() = portfolio.list(agent).items.filter { it.id in ids }.associateBy { it.id }
+        assertThat(items().keys).containsExactly(ordinary.id)
+        assertThat(checkout.list(agent).map { it.id }).doesNotContain(historical.order.id, shop.order.id)
+        error("NOT_FOUND") { checkout.confirmPayment(agent, historical.order.id) }
+
+        val buyer = user("demo-coffee")
+        val previousApplication = flow.accept(buyer, historical.token, funds, 60).applicationId
+        val shopApplication = flow.accept(buyer, shop.token, funds, 60).applicationId
+        jdbc.sql("update applications set status = 'REJECTED' where id = :id").param("id", previousApplication).update()
+        jdbc.sql("""update sales_referrals set created_at = now() - interval '31 days', expires_at = now() - interval '1 day'
+            where id = :id""").param("id", historical.order.id).update()
+
         val before = items()
         assertThat(before).hasSize(3)
         assertThat(before.values).noneMatch { it.orderPaid }
-        assertThat(before.getValue(direct.id).stage).isEqualTo(ReferralStage.EXPIRED)
-        assertThat(before.getValue(financed.order.id).stage).isEqualTo(ReferralStage.DRAFT)
+        assertThat(before.getValue(historical.order.id).stage).isEqualTo(ReferralStage.CLOSED)
+        assertThat(before.getValue(shop.order.id).stage).isEqualTo(ReferralStage.DRAFT)
+        assertThat(checkout.list(agent).map { it.id }).contains(historical.order.id, shop.order.id)
 
-        checkout.confirmPayment(agent, direct.id)
-        checkout.confirmPayment(agent, direct.id)
-        assertThat(items()).isEqualTo(before + (direct.id to before.getValue(direct.id).copy(orderPaid = true)))
-        checkout.confirmPayment(agent, financed.order.id)
-        assertThat(items().values.filter { it.orderPaid }.map { it.id }).containsExactlyInAnyOrder(direct.id, financed.order.id)
-        assertThat(items().getValue(financed.order.id)).isEqualTo(before.getValue(financed.order.id).copy(orderPaid = true))
+        checkout.confirmPayment(agent, historical.order.id)
+        checkout.confirmPayment(agent, historical.order.id)
+        assertThat(items()).isEqualTo(before + (historical.order.id to before.getValue(historical.order.id).copy(orderPaid = true)))
+        checkout.confirmPayment(agent, shop.order.id)
+        assertThat(items().values.filter { it.orderPaid }.map { it.id }).containsExactlyInAnyOrder(historical.order.id, shop.order.id)
+        assertThat(items().getValue(shop.order.id)).isEqualTo(before.getValue(shop.order.id).copy(orderPaid = true))
+        jdbc.sql("update applications set status = 'SIGNED' where id = :id").param("id", shopApplication).update()
+        assertThat(items().getValue(shop.order.id).stage).isEqualTo(ReferralStage.SIGNED)
+        assertThat(checkout.list(agent).map { it.id }).contains(shop.order.id)
         assertThat(portfolio.list(user("demo-agent-internal")).items).noneMatch { it.id in ids }
     }
 
@@ -75,11 +86,12 @@ class OrderCheckoutTest : ApiTest() {
         val sellerLink = legacyAgentOrder(agent, key, full)
         assertThat(sellerLink.order.source).isEqualTo(OrderSource.AGENT)
         assertThat(sellerLink.order.id).isNotEqualTo(storeLink.order.id)
-        assertThat(checkout.list(agent).map { it.id }).contains(sellerLink.order.id, storeLink.order.id)
+        assertThat(checkout.list(agent).map { it.id }).doesNotContain(sellerLink.order.id, storeLink.order.id)
 
         assertThat(flow.publicPreview(sellerLink.token).order).isEqualTo(sellerLink.order)
         val accepted = flow.accept(buyer, sellerLink.token, funds, 60)
         assertThat(flow.accept(buyer, sellerLink.token)).isEqualTo(accepted)
+        assertThat(checkout.list(agent).map { it.id }).contains(sellerLink.order.id).doesNotContain(storeLink.order.id)
         val draft = requireNotNull(applications.findById(accepted.applicationId))
         assertThat(draft.purpose).isEqualTo(Purpose.EQUIPMENT)
         assertThat(draft.amount).isEqualByComparingTo("20000000")
@@ -98,7 +110,12 @@ class OrderCheckoutTest : ApiTest() {
     fun `agent can list and settle a store order but cannot create an order or invitation`() {
         val agent = user("demo-agent")
         val bearer = tokenFor("demo-agent")
-        val order = checkout.fromStore(UUID.randomUUID(), base).order
+        val link = checkout.fromStore(UUID.randomUUID(), base)
+        val order = link.order
+        mvc.post("/api/v1/sales/orders/{id}/payment-confirmation", order.id) { header("Authorization", "Bearer $bearer") }
+            .andExpect { status { isNotFound() }; jsonPath("$.code") { value("NOT_FOUND") } }
+        assertThat(checkout.preview(link.token)).isEqualTo(order)
+        flow.accept(user("demo-coffee"), link.token, funds, 60)
         val before = checkout.list(agent)
         for (path in listOf("/api/v1/sales/orders", "/api/v1/sales/referrals")) {
             mvc.post(path) {
@@ -135,7 +152,12 @@ class OrderCheckoutTest : ApiTest() {
         error("BAD_TERM") { flow.accept(buyer, quote.token, funds, 90) }
         assertThat(flow.preview(buyer, quote.token).applicationId).isNull()
 
-        checkout.confirmPayment(user("demo-agent"), quote.order.id)
+        // Before the agent visibility filter, an order could already have been paid without financing.
+        jdbc.sql("update sales_orders set paid_at = now() where referral_id = :id").param("id", quote.order.id).update()
+        val agent = user("demo-agent")
+        assertThat(checkout.list(agent).map { it.id }).doesNotContain(quote.order.id)
+        assertThat(portfolio.list(agent).items.map { it.id }).doesNotContain(quote.order.id)
+        assertThat(checkout.preview(quote.token).paymentStatus).isEqualTo(PaymentStatus.PAID)
         error("ORDER_PAID") { flow.accept(buyer, quote.token, funds, 60) }
         assertThat(flow.preview(buyer, quote.token).applicationId).isNull()
     }

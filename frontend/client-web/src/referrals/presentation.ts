@@ -16,6 +16,14 @@ export function tariffText(terms: Pick<Referral, 'rewardRatePercent' | 'rewardCa
 
 export const referralNumber = (id: string) => id.slice(0, 8).toUpperCase();
 
+export function rewardText(item: Referral) {
+  if (item.rewardStatus === 'ACCRUED') {
+    return item.rewardRub == null ? 'Начислено · сумма уточняется' : 'Начислено ' + formatCommission(item.rewardRub);
+  }
+  if (item.rewardStatus === 'CANCELLED') return 'Начисление отменено';
+  return tariffText(item) + '. Начисление при заключении договора.';
+}
+
 export const stages: Record<Referral['stage'], { title: string; next: string }> = {
   INVITED: { title: 'Ожидает клиента', next: 'Клиент ещё не начал оформление.' },
   EXPIRED: { title: 'Срок оформления истёк', next: 'Клиент может обратиться к агенту или оформить кредит в своём кабинете.' },

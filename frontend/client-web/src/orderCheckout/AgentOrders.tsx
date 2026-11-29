@@ -3,14 +3,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, ErrorPlate, Fact, formatMoney, unwrap, useAuth } from '@smartcredit/shared';
 import { useState } from 'react';
 import { referralsKey, type Referral, type ReferralPortfolio } from '../referrals/api';
-import { isDirectOrderPayment } from '../referrals/analytics';
-import { formatCommission, stages, tariffText } from '../referrals/presentation';
+import { rewardText, stages } from '../referrals/presentation';
 import { type Order, salesOrdersKey } from './api';
 
 const orderStages = {
   ...stages,
-  INVITED: { title: 'Заказ создан', next: 'После поступления денег подтвердите оплату в карточке заказа.' },
-  EXPIRED: { title: 'Срок оформления истёк', next: 'Покупатель может выбрать товар на витрине по актуальной цене.' },
   ISSUED: { ...stages.ISSUED, next: 'Покупатель оплачивает заказ. Продавец подтверждает поступление.' },
   CLOSED: { ...stages.CLOSED, next: 'Покупатель может оплатить заказ по счёту.' },
 };
@@ -33,7 +30,6 @@ function AgentOrder({ order, referral }: { order: Order; referral: Referral | un
     },
   });
   const paid = order.paymentStatus === 'PAID' || referral?.orderPaid === true;
-  const paidDirectly = referral && isDirectOrderPayment({ stage: referral.stage, orderPaid: paid });
   const stage = referral && orderStages[referral.stage];
   const nextStep = paid ? 'Продавец выполняет заказ.' : stage?.next ?? 'Проверьте поступление оплаты или обновите банковский этап.';
   return <li className='sc-stack'>
@@ -43,14 +39,10 @@ function AgentOrder({ order, referral }: { order: Order; referral: Referral | un
     <div className='sc-facts'>
       <Fact label='Стоимость заказа'>{formatMoney(order.totalRub)}</Fact>
       <Fact label='Источник'>{order.source === 'SHOP' ? 'Интернет-магазин' : 'Заказ агента'}</Fact>
-      <Fact label='Банковский этап'>{paidDirectly ? 'Кредитная заявка не создавалась' : stage?.title ?? 'Загружаем этап'}</Fact>
+      <Fact label='Банковский этап'>{stage?.title ?? 'Загружаем этап'}</Fact>
       <Fact label='Оплата заказа'>{paid ? 'Оплачен' : 'Ожидаем оплату'}</Fact>
       <Fact label='Следующий шаг'>{nextStep}</Fact>
-      <Fact label='Вознаграждение'>{referral?.rewardStatus === 'ACCRUED' && referral.rewardRub != null
-        ? 'Начислено ' + formatCommission(referral.rewardRub)
-        : paidDirectly ? 'При прямой оплате комиссия не начисляется.'
-          : referral?.rewardStatus === 'CANCELLED' ? 'Начисление отменено'
-          : referral ? tariffText(referral) + '. Начисление при заключении договора.' : 'Загружаем условия'}</Fact>
+      <Fact label='Вознаграждение'>{referral ? rewardText(referral) : 'Загружаем условия'}</Fact>
     </div>
     {!paid && !confirming && <div className='sc-row'>
       <Button size={32} view='secondary' onClick={() => setConfirming(true)}>Подтвердить получение оплаты</Button>

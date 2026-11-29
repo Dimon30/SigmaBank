@@ -63,7 +63,7 @@ export function SalesWorkspace() {
         </div>}
         <SalesOverview active={showOverview} portfolio={portfolio} orders={orders} drafts={drafts} />
         {showShop && <div className='sc-stack'>
-          <div><Link to='/shop'>Открыть витрину</Link></div>
+          <p className='sc-muted'>Заказ появляется здесь, когда покупатель создаёт по нему кредитную заявку. <Link to='/shop'>Открыть витрину</Link></p>
           {orders.isPending && <Loading text='Загружаем заказы и этапы…' />}
           {orders.error && <ErrorPlate error={orders.error} title='Не удалось обновить заказы' />}
           {portfolio.error && <ErrorPlate error={portfolio.error} title='Не удалось обновить банковские этапы' />}
