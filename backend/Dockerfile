@@ -14,7 +14,7 @@ COPY fns-common/src fns-common/src
 COPY api/src api/src
 RUN mkdir -p integration-mocks
 # Тесты запускаются отдельным CI job; сборка образа не требует Docker Testcontainers.
-RUN --mount=type=cache,target=/home/gradle/.gradle/caches \
+RUN --mount=type=cache,id=sigmabank-gradle-api,target=/home/gradle/.gradle/caches,sharing=locked \
     gradle :api:bootJar -x test --console=plain
 
 FROM build-base AS mocks-build
@@ -23,7 +23,7 @@ COPY integration-mocks/build.gradle.kts integration-mocks/gradle.lockfile integr
 COPY fns-common/src fns-common/src
 COPY integration-mocks/src integration-mocks/src
 RUN mkdir -p api
-RUN --mount=type=cache,target=/home/gradle/.gradle/caches \
+RUN --mount=type=cache,id=sigmabank-gradle-mocks,target=/home/gradle/.gradle/caches,sharing=locked \
     gradle :integration-mocks:bootJar -x test --console=plain
 
 FROM eclipse-temurin:21-jre-noble AS runtime-base
