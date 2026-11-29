@@ -81,6 +81,10 @@ if 'run' in sys.argv and '--interactive=false' not in sys.argv:
 if [ "${FAIL_HEALTH:-}" = "1" ]; then exit 22; fi
 for url in "$@"; do :; done
 case "$url" in
+    *:8448/*)
+        if [ "${FAIL_DOCS_HEALTH:-}" = "1" ]; then exit 22; fi ;;
+esac
+case "$url" in
     */-/ready)
         if [ -n "${REAL_READY_CURL:-}" ]; then exec "$REAL_READY_CURL" "$@"; fi
         printf '%s' "${READY_CODE:-200}"
@@ -184,6 +188,15 @@ printf '%s\\n' '{"schemaVersion":"1"}'
         self.assertEqual(app_build[-1], 'api')
         self.assertFalse(any('build' in command and 'sigma-metrics' in command for command in commands))
 
+    def test_docs_only_release_builds_and_starts_documentation(self):
+        result = self.release('', 'docs', 'none')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        commands = self.commands()
+        build = next(cmd for cmd in commands if 'smart-credit' in cmd and 'build' in cmd)
+        self.assertEqual(build[-1], 'docs')
+        start = next(cmd for cmd in commands if 'smart-credit' in cmd and 'up' in cmd)
+        self.assertIn('docs', start)
+
     def test_release_rejects_unknown_build_target(self):
         result = self.release('', 'api;gateway', 'none')
         self.assertNotEqual(result.returncode, 0)
@@ -275,6 +288,12 @@ printf '%s\\n' '{"schemaVersion":"1"}'
         self.assertIn('ps', self.commands()[-2])
         self.assertIn('logs', self.commands()[-1])
 
+    def test_failed_documentation_check_does_not_promote_release(self):
+        result = self.release(FAIL_DOCS_HEALTH='1')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((self.root / 'current').resolve(), self.previous)
+        self.assertFalse(any('sigma-metrics' in cmd for cmd in self.commands()))
+
     def test_failed_model_initialization_does_not_promote_release(self):
         result = self.release(FAIL_COMMAND='run')
         self.assertEqual(result.returncode, 42)
@@ -289,10 +308,10 @@ printf '%s\\n' '{"schemaVersion":"1"}'
         release = (self.root / 'current').resolve()
         for service, directory in [('api', 'backend'), ('integration-mocks', 'backend'),
                                    ('client-web', 'frontend'), ('bank-web', 'frontend'),
-                                   ('gateway', 'deploy/https/gateway')]:
+                                   ('gateway', 'deploy/https/gateway'), ('docs', '.')]:
             self.assertEqual(Path(services[service]['build']['context']), release / directory)
         self.assertEqual({name for name, service in services.items() if service.get('ports')}, {'gateway'})
-        self.assertEqual({int(p['published']) for p in services['gateway']['ports']}, {80, 443, 8444, 8445, 8446})
+        self.assertEqual({int(p['published']) for p in services['gateway']['ports']}, {80, 443, 8444, 8445, 8446, 8447, 8448})
         self.assertTrue(set(services['api']['networks']) & set(services['postgres']['networks']))
         self.assertTrue(set(services['api']['networks']) & set(services['integration-mocks']['networks']))
         self.assertTrue(set(services['gateway']['networks']).isdisjoint(services['postgres']['networks']))

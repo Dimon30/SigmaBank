@@ -8,7 +8,7 @@ import os
 import subprocess
 from pathlib import PurePosixPath
 
-APP_IMAGES = ("api", "integration-mocks", "client-web", "bank-web", "document-backup", "gateway")
+APP_IMAGES = ("api", "integration-mocks", "client-web", "bank-web", "document-backup", "gateway", "docs")
 
 
 def under(path: str, *prefixes: str) -> bool:
@@ -88,6 +88,9 @@ def classify(paths: list[str], force_all: bool = False) -> dict[str, str | bool]
             images.add("document-backup")
         if any(under(path, "deploy/https/gateway/") for path in changed):
             images.add("gateway")
+
+    if docs:
+        images.add("docs")
 
     # Full-stack verification is intentionally reserved for changes on main or an explicit release run.
     benchmark = any(under(path, "tests/load/") for path in changed)

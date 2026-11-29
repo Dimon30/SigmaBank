@@ -77,26 +77,33 @@ if [[ "$app_builds" == all ]]; then
   "${compose[@]}" build
 elif [[ "$app_builds" != none ]]; then
   IFS=, read -r -a requested_builds <<< "$app_builds"
-  allowed_builds=(api integration-mocks client-web bank-web document-backup gateway)
+  allowed_builds=(api integration-mocks client-web bank-web document-backup gateway docs)
   for service in "${requested_builds[@]}"; do
     [[ " ${allowed_builds[*]} " == *" $service "* ]] || { echo "Invalid image build target: $service" >&2; exit 1; }
   done
   "${compose[@]}" build "${requested_builds[@]}"
 fi
 # --wait ожидает живые контейнеры: одноразовый llm-init с exit 0 иначе считается сбоем.
-"${compose[@]}" up -d --no-build --wait --wait-timeout 300 postgres integration-mocks api document-backup client-web bank-web llm gateway certbot
+"${compose[@]}" up -d --no-build --wait --wait-timeout 300 postgres integration-mocks api document-backup client-web bank-web docs llm gateway certbot
 # Скрипт передаётся через bash -s: контейнер не должен читать оставшиеся команды из stdin.
 "${compose[@]}" run --rm --no-deps -T --interactive=false llm-init
 # Проверяем публично доверенный IP-сертификат локально, в том числе на сервере за NAT.
 public_ip=$("${compose[@]}" exec -T gateway printenv PUBLIC_IP </dev/null)
 authority="$public_ip"
 if [[ "$public_ip" == *:* ]]; then authority="[$public_ip]"; fi
-for port in 443 8444 8445 8446; do
+for port in 443 8444 8445 8446 8447; do
   url="https://${authority}:${port}"
   check=(curl --fail --silent --show-error --noproxy '*' --max-time 10 --connect-to ":${port}:127.0.0.1:${port}")
   # При первой установке HTTP-01 уже доступен, HTTPS появится после выпуска сертификата.
   "${check[@]}" --retry 60 --retry-delay 5 --retry-max-time 300 --retry-all-errors -o /dev/null "$url/healthz"
   "${check[@]}" "$url/api/v1/system/info" | grep -q 'schemaVersion'
+done
+# The documentation origin serves static pages, without the application API.
+for path in healthz '' architecture/; do
+  curl --fail --silent --show-error --noproxy '*' --max-time 10 \
+    --connect-to ':8448:127.0.0.1:8448' \
+    --retry 60 --retry-delay 5 --retry-max-time 300 --retry-all-errors \
+    -o /dev/null "https://${authority}:8448/$path"
 done
 monitoring_env="$root/shared/monitoring.env"
 read_setting() {

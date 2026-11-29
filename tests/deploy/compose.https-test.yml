@@ -17,6 +17,8 @@ services:
       - "127.0.0.1::8444"
       - "127.0.0.1::8445"
       - "127.0.0.1::8446"
+      - "127.0.0.1::8447"
+      - "127.0.0.1::8448"
       - "127.0.0.1::15000"
 
   certbot:
@@ -48,6 +50,9 @@ services:
   bank-web:
     <<: *probe
     hostname: bank
+  docs:
+    <<: *probe
+    hostname: docs
   api:
     <<: *probe
     hostname: api

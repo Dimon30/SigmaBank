@@ -16,19 +16,21 @@ map $server_port $web_upstream {
     8444 bank-web:8080;
     8445 client-web:8080;
     8446 client-web:8080;
+    8447 client-web:8080;
 }
 map $server_port $public_authority {
     443  "${PUBLIC_AUTHORITY}";
     8444 "${PUBLIC_AUTHORITY}:8444";
     8445 "${PUBLIC_AUTHORITY}:8445";
     8446 "${PUBLIC_AUTHORITY}:8446";
+    8447 "${PUBLIC_AUTHORITY}:8447";
 }
 
 # Агент использует ту же сборку, но отдельный origin и собственный вход.
 map "$server_port:$uri" $entry_redirect {
     default "";
     "8445:/" /sales/login;
-    "8446:/" /shop;
+    "8447:/" /shop;
 }
 
 server {
@@ -40,6 +42,8 @@ server {
     listen [::]:8445 ssl default_server;
     listen 8446 ssl default_server;
     listen [::]:8446 ssl default_server;
+    listen 8447 ssl default_server;
+    listen [::]:8447 ssl default_server;
     server_name _;
     server_tokens off;
     access_log /var/log/nginx/access.log sigma_gateway;
@@ -97,5 +101,24 @@ server {
 
     location / {
         proxy_pass http://$web_upstream;
+    }
+}
+
+# Documentation has its own origin and serves only the static Docusaurus site.
+server {
+    listen 8448 ssl default_server;
+    listen [::]:8448 ssl default_server;
+    server_name _;
+    server_tokens off;
+    access_log /var/log/nginx/access.log sigma_gateway;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_certificate     "${CERT_CHAIN}";
+    ssl_certificate_key "${CERT_KEY}";
+
+    resolver 127.0.0.11 valid=5s;
+    set $docs_upstream docs:8080;
+    location / {
+        proxy_set_header Host "${PUBLIC_AUTHORITY}:8448";
+        proxy_pass http://$docs_upstream;
     }
 }
