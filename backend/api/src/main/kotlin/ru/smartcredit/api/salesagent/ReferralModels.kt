@@ -26,14 +26,6 @@ data class ReferralPortfolio(
     val rewardRatePercent: BigDecimal,
     val rewardCapRub: BigDecimal,
 )
-data class CreatedReferral(
-    val id: UUID,
-    val token: String,
-    val expiresAt: OffsetDateTime,
-    val rewardRub: BigDecimal?,
-    val rewardRatePercent: BigDecimal?,
-    val rewardCapRub: BigDecimal?,
-)
 data class ReferralTokenRequest(val token: String)
 data class Inviter(val id: UUID, val agentName: String)
 data class ReferralInvitation(

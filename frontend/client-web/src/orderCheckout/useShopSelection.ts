@@ -28,15 +28,15 @@ function storeShopDraft(draft: Draft | null): boolean {
   } catch { return false; }
 }
 
-export function useShopSelection(shop: boolean, requestStorageKey: string) {
-  const [initial] = useState<Draft>(() => (shop && window.history.state?.sigmaShopDraft) || emptyDraft());
+export function useShopSelection(requestStorageKey: string) {
+  const [initial] = useState<Draft>(() => window.history.state?.sigmaShopDraft ?? emptyDraft());
   const latest = useRef(initial);
   const [quantities, setQuantities] = useState(initial.quantities);
 
   const setQuantity = (sku: string, quantity: number) => {
     const next = { ...latest.current.quantities, [sku]: quantity };
     latest.current = { ...latest.current, quantities: next };
-    if (shop) storeShopDraft(latest.current);
+    storeShopDraft(latest.current);
     setQuantities(next);
   };
 
@@ -45,13 +45,13 @@ export function useShopSelection(shop: boolean, requestStorageKey: string) {
     const previous = latest.current.attempt ?? saved;
     const attempt = previous?.cart === cart && previous.id ? previous : { cart, id: requestId() };
     latest.current = { ...latest.current, attempt };
-    if (!shop || !storeShopDraft(latest.current)) storeAttempt(requestStorageKey, attempt);
+    if (!storeShopDraft(latest.current)) storeAttempt(requestStorageKey, attempt);
     else if (saved?.id === attempt.id) storeAttempt(requestStorageKey, null);
     return attempt.id;
   };
 
   const complete = (id: string) => {
-    if (shop && window.history.state?.sigmaShopDraft?.attempt?.id === id) storeShopDraft(null);
+    if (window.history.state?.sigmaShopDraft?.attempt?.id === id) storeShopDraft(null);
     if (savedAttempt(requestStorageKey)?.id === id) storeAttempt(requestStorageKey, null);
     latest.current = emptyDraft();
     setQuantities(latest.current.quantities);

@@ -237,36 +237,6 @@ test('заказ магазина → гостевой расчёт и вход 
   await expect(client.getByRole('heading', { name: 'Счёт на оплату' })).toBeVisible();
 });
 
-test('ручной заказ появляется под своим номером и принимается к оплате без выдачи ссылки', async ({ page: agent }) => {
-  await agent.goto(clientUrl + '/sales/login');
-  await agent.getByRole('button', { name: /Анна Орлова/ }).click();
-  await agent.getByRole('link', { name: 'Заказы магазина', exact: true }).click();
-  const moduleQuantity = agent.getByRole('group', { name: 'Модуль автоматической подачи' }).getByRole('combobox');
-  await moduleQuantity.click();
-  await agent.getByRole('option', { name: 'Не включать' }).click();
-  await expect(kitTotal(agent)).toContainText(/17\s000\s000\s₽/);
-  const response = agent.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/sales/orders');
-  await button(agent, 'Создать заказ').click();
-  const saved = await response;
-  expect(saved.ok()).toBeTruthy();
-  const data = await saved.json();
-  expect(data).toMatchObject({ number: expect.any(String), source: 'AGENT', totalRub: 17_000_000 });
-  expect(data).not.toHaveProperty('token');
-  await expect(agent.getByText('Заказ № ' + data.number + ' создан', { exact: true })).toBeVisible();
-  await expect(agent.getByRole('button', { name: /ссылк/i })).toHaveCount(0);
-  await expect(agent.getByRole('textbox', { name: /ссылк/i })).toHaveCount(0);
-  const card = agent.getByRole('listitem').filter({ hasText: data.number });
-  await expect(card).toContainText('Ожидаем оплату');
-  await card.getByRole('button', { name: 'Подтвердить получение оплаты' }).click();
-  await card.getByRole('button', { name: 'Оплата получена' }).click();
-  await expect(card).toContainText('Оплачен');
-  await agent.getByRole('link', { name: 'Обзор результатов', exact: true }).click();
-  await button(agent, 'Показать оплаченные заказы').click();
-  await agent.getByLabel('Поиск по сделкам').fill(data.number);
-  await expect(card).toContainText('Оплачен');
-  await expect(card).not.toContainText(/ссылк/i);
-});
-
 test('заказ с витрины → предложение банка → выдача и начисление → счёт → получение оплаты', async ({ page: agent, browser }) => {
   test.setTimeout(210_000);
   const buyerContext = await browser.newContext();

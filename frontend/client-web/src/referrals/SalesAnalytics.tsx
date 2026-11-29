@@ -1,4 +1,5 @@
 import { Card, formatDateTime } from '@smartcredit/shared';
+import { Link } from 'react-router';
 import type { ReferralPortfolio } from './api';
 import { summarizeReferrals } from './analytics';
 import { formatCommission, referralNumber, tariffText } from './presentation';
@@ -52,7 +53,7 @@ export function SalesAnalytics({ portfolio, onShowAccrued, onShowPaidOrders, onS
           <strong>Ожидают ответа клиента: {summary.actionRequired}</strong>
           <span>Посмотреть заявки <span aria-hidden='true'>→</span></span>
         </button>}
-        {!summary.total && <p className='sc-muted'>Начните очную встречу или создайте заказ для клиента.</p>}
+        {!summary.total && <p className='sc-muted'>Результаты появятся после заказа на витрине или принятия клиентом очного предложения. <Link to='/sales?section=meeting'>Начать очную встречу</Link></p>}
       </Card>
       <Card title='Ваше вознаграждение'>
         <dl className='sales-reward-facts'>

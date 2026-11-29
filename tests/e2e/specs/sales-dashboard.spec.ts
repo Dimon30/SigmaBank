@@ -86,10 +86,10 @@ test('мобильный экран и тёмная тема сохраняют 
   await openDashboard(page);
   await expect(page.getByRole('region', { name: 'Начислено вознаграждений' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole('link', { name: 'Создать заказ' }).click();
-  const orderHeading = page.getByRole('heading', { name: 'Новый заказ магазина' });
-  await expect(orderHeading).toBeInViewport();
-  await expect(orderHeading).toBeFocused();
+  await page.getByRole('link', { name: 'Мои сделки', exact: true }).click();
+  const dealsHeading = page.getByRole('heading', { name: 'Мои сделки', exact: true });
+  await expect(dealsHeading).toBeInViewport();
+  await expect(dealsHeading).toBeFocused();
   await expect(page).toHaveURL(url + '/sales');
   await page.screenshot({ path: testInfo.outputPath('mobile.png'), fullPage: true, animations: 'disabled' });
   await page.getByRole('button', { name: 'Включить тёмную тему' }).click();
@@ -103,7 +103,7 @@ test('пустой портфель показывает нулевое начи
   await expect(page.getByRole('region', { name: 'Начислено вознаграждений' })).toContainText(/0\s₽/);
   await expect(page.getByRole('region', { name: 'Оплаченные заказы' }).locator('strong')).toHaveText('0');
   await expect(page.getByRole('region', { name: 'Конверсия в договор', exact: true })).toContainText('—');
-  await expect(page.getByText('Начните очную встречу или создайте заказ для клиента.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Начать очную встречу' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Другие сделки' })).toHaveCount(0);
 });
 
@@ -151,6 +151,12 @@ test('старый адрес приглашений открывает свод
     await expect(page.getByRole('button', { name: 'Создать приглашение' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /ссылк/i })).toHaveCount(0);
     await expect(page.getByRole('textbox', { name: /ссылк/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /создать заказ/i })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /создать заказ/i })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Новый заказ магазина' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: /ссылк/i })).toHaveCount(0);
   }
+  await page.getByRole('link', { name: 'Открыть витрину', exact: true }).click();
+  await expect(page).toHaveURL(url + '/shop');
+  await expect(page.getByRole('link', { name: 'Выбрать комплектацию', exact: true })).toBeVisible();
 });

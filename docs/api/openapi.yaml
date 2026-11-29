@@ -66,25 +66,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ReferralPortfolio"
-    post:
-      tags:
-      - sales-referrals
-      summary: Создать персональное приглашение
-      operationId: createSalesReferral
-      parameters:
-      - name: Idempotency-Key
-        in: header
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/CreatedReferral"
   /api/v1/sales/orders:
     get:
       tags:
@@ -100,31 +81,6 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/PurchaseOrder"
-    post:
-      tags:
-      - agent-order-controller
-      summary: Сохранить заказ в кабинете продавца
-      operationId: createAgentOrder
-      parameters:
-      - name: Idempotency-Key
-        in: header
-        required: true
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/OrderSelection"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/PurchaseOrder"
   /api/v1/sales/orders/{id}/payment-confirmation:
     post:
       tags:
@@ -1784,29 +1740,6 @@ components:
         value:
           type: number
           format: double
-    CreatedReferral:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        token:
-          type: string
-        expiresAt:
-          type: string
-          format: date-time
-        rewardRub:
-          type:
-          - number
-          - "null"
-        rewardRatePercent:
-          type:
-          - number
-          - "null"
-        rewardCapRub:
-          type:
-          - number
-          - "null"
     OrderSelection:
       type: object
       properties:

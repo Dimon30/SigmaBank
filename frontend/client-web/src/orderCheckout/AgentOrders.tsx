@@ -5,13 +5,11 @@ import { useState } from 'react';
 import { referralsKey, type Referral, type ReferralPortfolio } from '../referrals/api';
 import { isDirectOrderPayment } from '../referrals/analytics';
 import { formatCommission, stages, tariffText } from '../referrals/presentation';
-import { createAgentOrder, type Order, salesOrdersKey } from './api';
-import { OrderComposer } from './OrderComposer';
+import { type Order, salesOrdersKey } from './api';
 
-const paymentInstruction = 'После поступления денег подтвердите оплату в карточке заказа.';
 const orderStages = {
   ...stages,
-  INVITED: { title: 'Заказ создан', next: paymentInstruction },
+  INVITED: { title: 'Заказ создан', next: 'После поступления денег подтвердите оплату в карточке заказа.' },
   EXPIRED: { title: 'Срок оформления истёк', next: 'Покупатель может выбрать товар на витрине по актуальной цене.' },
   ISSUED: { ...stages.ISSUED, next: 'Покупатель оплачивает заказ. Продавец подтверждает поступление.' },
   CLOSED: { ...stages.CLOSED, next: 'Покупатель может оплатить заказ по счёту.' },
@@ -68,26 +66,9 @@ function AgentOrder({ order, referral }: { order: Order; referral: Referral | un
 
 export function AgentOrders({ orders, referrals }: { orders: Order[]; referrals: Referral[] | undefined }) {
   const stageById = new Map(referrals?.map((r) => [r.id, r]));
-  return <Card title='Заказы и заявки' aside={<span className='sales-count'>{orders.length}</span>}>
+  return <Card title='Заказы магазина' aside={<span className='sales-count'>{orders.length}</span>}>
     {orders.length ? <ul className='referral-list'>{orders.map((order) =>
       <AgentOrder key={order.id} order={order} referral={stageById.get(order.id)} />)}</ul>
-      : <p className='sc-muted'>Заказов нет. Создайте заказ или измените фильтры.</p>}
+      : <p className='sc-muted'>Заказов нет.</p>}
   </Card>;
-}
-
-export function AgentComposer() {
-  const { user } = useAuth();
-  const cache = useQueryClient();
-  const [created, setCreated] = useState<Order | null>(null);
-  return <Card title='Новый заказ магазина'><div className='sc-stack'>
-    {created ? <>
-      <div role='status'><strong>Заказ № {created.number} создан</strong></div>
-      <div>{paymentInstruction}</div>
-      <div><Button view='secondary' size={40} onClick={() => setCreated(null)}>Подготовить следующий заказ</Button></div>
-    </> : <OrderComposer source='AGENT' createOrder={createAgentOrder} onCreated={(order) => {
-      setCreated(order);
-      void cache.invalidateQueries({ queryKey: salesOrdersKey(user), exact: true });
-      void cache.invalidateQueries({ queryKey: referralsKey(user), exact: true });
-    }} />}
-  </div></Card>;
 }

@@ -4,6 +4,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.MissingRequestHeaderException
 import org.springframework.web.bind.annotation.ExceptionHandler
@@ -67,6 +68,11 @@ class GlobalExceptionHandler {
     @ExceptionHandler(MissingServletRequestPartException::class, MultipartException::class)
     fun badMultipart(e: Exception) =
         response(HttpStatus.BAD_REQUEST, "NO_FILE", "Проверьте multipart-запрос и приложите обязательные файлы", null)
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException::class)
+    fun unsupportedMethod(e: HttpRequestMethodNotSupportedException): ResponseEntity<ErrorResponse> =
+        ResponseEntity.status(e.statusCode).headers(e.headers)
+            .body(ErrorResponse("METHOD_NOT_ALLOWED", "Этот HTTP-метод недоступен для ресурса"))
 
     @ExceptionHandler(NoResourceFoundException::class)
     fun noResource(e: NoResourceFoundException) =

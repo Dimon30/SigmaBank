@@ -24,6 +24,9 @@ import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.auth.Role
 import ru.smartcredit.api.auth.User
 import ru.smartcredit.api.auth.UserRepository
+import ru.smartcredit.api.checkout.OrderSelection
+import ru.smartcredit.api.checkout.SelectedSku
+import ru.smartcredit.api.checkout.usecase.OrderCheckout
 import ru.smartcredit.api.common.ApiException
 import ru.smartcredit.api.demo.SalesDemo
 import ru.smartcredit.api.product.Purpose
@@ -36,7 +39,7 @@ class SalesReferralsTest : ApiTest() {
     @Autowired private lateinit var queries: ApplicationQueryService
     @Autowired private lateinit var dossiers: BankDossierQueryService
     @Autowired private lateinit var referrals: Referrals
-    @Autowired private lateinit var access: ReferralAccess
+    @Autowired private lateinit var checkout: OrderCheckout
     @Autowired private lateinit var portfolio: ReferralPortfolioQuery
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var applications: ApplicationRepository
@@ -56,7 +59,7 @@ class SalesReferralsTest : ApiTest() {
     }
 
     private fun client(login: String = "demo-coffee") = users.findByLogin(login)!!.let { CurrentUser(it.id, it.role, it.companyId, it.fullName) }
-    private fun invite(agent: CurrentUser) = referrals.create(agent, UUID.randomUUID())
+    private fun invite(agent: CurrentUser) = legacyReferral(jdbc, agent)
 
     @Test
     fun `guest sees only inviter name and must sign in to claim the link`() {
@@ -120,12 +123,12 @@ class SalesReferralsTest : ApiTest() {
             .param("internal", internal.id).param("internalKey", ReferralTokens.hash(internalKey.toString()))
             .query(Long::class.java).single()).isZero()
 
-        val externalExample = referrals.create(external, externalKey)
-        val internalExample = referrals.create(internal, internalKey)
+        val externalExample = legacyReferral(jdbc, external, externalKey)
+        val internalExample = legacyReferral(jdbc, internal, internalKey)
         val draft = referrals.accept(owner, internalExample.token)
-        val genuine = referrals.create(external, internalKey)
+        val genuine = legacyReferral(jdbc, external, internalKey)
         val otherAgent = agent()
-        val sameRequest = referrals.create(otherAgent, externalKey)
+        val sameRequest = legacyReferral(jdbc, otherAgent, externalKey)
 
         assertThat(portfolio.list(external).items.map { it.id }).contains(genuine.id).doesNotContain(externalExample.id)
         assertThat(portfolio.list(internal).items.map { it.id }).doesNotContain(internalExample.id)
@@ -140,15 +143,24 @@ class SalesReferralsTest : ApiTest() {
     }
 
     @Test
-    fun `create can be retried across concurrent requests and agent portfolios are isolated`() {
+    fun `concurrent checkouts of one cart create a single order and referral for the store agent`() {
+        val key = UUID.randomUUID()
+        val cart = OrderSelection(listOf(SelectedSku("CNC_BASE", 1)))
+        val attempts = together(List(4) { { checkout.fromStore(key, cart) } })
+        val order = attempts.distinct().single()
+        assertThat(order.token).matches("[A-Za-z0-9_-]{43}")
+        val merchant = client("demo-agent")
+        assertThat(checkout.list(merchant).map { it.id }).containsOnlyOnce(order.order.id)
+        assertThat(portfolio.list(merchant).items.map { it.id }).containsOnlyOnce(order.order.id)
+    }
+
+    @Test
+    fun `agent portfolios keep historic referrals and rewards isolated`() {
         val first = agent()
         val second = agent(ReferralProgram.INTERNAL)
         val key = UUID.randomUUID()
-        val attempts = together(List(4) { { referrals.create(first, key) } })
-        assertThat(attempts.distinct()).hasSize(1)
-        val invitation = attempts.first()
-        assertThat(invitation.token).matches("[A-Za-z0-9_-]{43}")
-        val another = referrals.create(second, key)
+        val invitation = legacyReferral(jdbc, first, key)
+        val another = legacyReferral(jdbc, second, key)
         assertThat(another.token).isNotEqualTo(invitation.token)
         assertThat(invite(first).token).isNotEqualTo(invitation.token)
         val list = portfolio.list(first)
@@ -157,7 +169,6 @@ class SalesReferralsTest : ApiTest() {
         val card = mapper.readTree(mapper.writeValueAsString(list.items.first()))
         assertThat(card.propertyNames()).containsExactlyInAnyOrder("id", "createdAt", "expiresAt", "stage", "program", "rewardRub", "rewardStatus",
             "rewardRatePercent", "rewardCapRub", "orderPaid")
-        denied { referrals.create(client(), key) }
         denied { referrals.accept(first, another.token) }
         denied { portfolio.list(client()) }
     }
@@ -167,12 +178,8 @@ class SalesReferralsTest : ApiTest() {
         val agent = agent()
         val owner = client()
         val other = client("demo-market")
-        val originalKey = UUID.randomUUID()
-        val first = referrals.create(agent, originalKey)
+        val first = invite(agent)
         val promised = portfolio.list(agent).items.single()
-        assertThat(first.rewardRub).isNull()
-        assertThat(first.rewardRatePercent).isEqualByComparingTo("0.5")
-        assertThat(first.rewardCapRub).isEqualByComparingTo("100000")
         assertThat(promised.rewardRatePercent).isEqualByComparingTo("0.5")
         assertThat(promised.rewardCapRub).isEqualByComparingTo("100000")
         val preview = referrals.preview(owner, first.token)
@@ -181,13 +188,7 @@ class SalesReferralsTest : ApiTest() {
         assertThat(promised.stage).isEqualTo(ReferralStage.INVITED)
 
         jdbc.sql("update sales_agent_profiles set program = 'INTERNAL' where agent_id = :id").param("id", agent.id).update()
-        val newTerms = ReferralTariff("0.75".toBigDecimal(), "15000".toBigDecimal())
-        val newTariff = ReferralIssuer(jdbc, access, newTerms)
-        val restored = tx.execute { newTariff.issue(agent, originalKey) }!!
-        assertThat(restored).isEqualTo(first)
-        val next = tx.execute { newTariff.issue(agent, UUID.randomUUID()) }!!
-        assertThat(next.rewardRatePercent).isEqualByComparingTo("0.75")
-        assertThat(next.rewardCapRub).isEqualByComparingTo("15000")
+        val next = legacyReferral(jdbc, agent, rate = "0.75".toBigDecimal(), cap = "15000".toBigDecimal())
         val newOffer = portfolio.list(agent).items.single { it.id == next.id }
         assertThat(newOffer.program).isEqualTo(ReferralProgram.INTERNAL)
         assertThat(newOffer.rewardRub).isNull()

@@ -14,7 +14,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.patch
 import org.springframework.transaction.support.TransactionSynchronizationManager
-import org.springframework.transaction.support.TransactionTemplate
 import ru.smartcredit.api.ApiTest
 import ru.smartcredit.api.application.ActorType
 import ru.smartcredit.api.application.Application
@@ -35,11 +34,8 @@ import ru.smartcredit.api.company.CompanyRepository
 import ru.smartcredit.api.contract.disbursement.LoanDisbursementService
 import ru.smartcredit.api.contract.signing.ContractSigningService
 import ru.smartcredit.api.product.LoanMath
-import ru.smartcredit.api.salesagent.CreatedReferral
-import ru.smartcredit.api.salesagent.ReferralAccess
+import ru.smartcredit.api.salesagent.legacyReferral
 import ru.smartcredit.api.salesagent.ReferralPortfolioQuery
-import ru.smartcredit.api.salesagent.ReferralIssuer
-import ru.smartcredit.api.salesagent.ReferralTariff
 import ru.smartcredit.api.salesagent.ReferralTokens
 import ru.smartcredit.api.salesagent.RewardStatus
 import ru.smartcredit.api.salesagent.Referrals
@@ -57,8 +53,6 @@ class ContractTransactionTest : ApiTest() {
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var referrals: Referrals
     @Autowired private lateinit var portfolio: ReferralPortfolioQuery
-    @Autowired private lateinit var access: ReferralAccess
-    @Autowired private lateinit var tx: TransactionTemplate
     @Autowired private lateinit var companies: CompanyRepository
     @Autowired private lateinit var jdbc: JdbcClient
     @MockitoSpyBean private lateinit var queue: ApplicationProcessQueue
@@ -77,8 +71,8 @@ class ContractTransactionTest : ApiTest() {
 
     @Test
     fun `сбой очереди откатывает договор статус событие и ключ а повтор не дублирует подпись`() {
-        val invitation = referrals.create(account("demo-agent"), UUID.randomUUID())
-        val app = acceptedApplication(invitation, signedPrincipal = BigDecimal("750001"))
+        val invitation = legacyReferral(jdbc, account("demo-agent"))
+        val app = acceptedApplication(invitation.token, signedPrincipal = BigDecimal("750001"))
         assertThat(rewardCount(app.id)).isZero()
         val user = owner()
         val key = UUID.randomUUID().toString()
@@ -131,8 +125,8 @@ class ContractTransactionTest : ApiTest() {
     @Test
     fun `commission is capped on signing and disbursement does not re-accrue it`() {
         val agent = account("demo-agent")
-        val invitation = referrals.create(agent, UUID.randomUUID())
-        val app = acceptedApplication(invitation, BigDecimal("20600000"), BigDecimal("22000000"), "WORKING_CAPITAL")
+        val invitation = legacyReferral(jdbc, agent)
+        val app = acceptedApplication(invitation.token, BigDecimal("20600000"), BigDecimal("22000000"), "WORKING_CAPITAL")
         val pending = portfolio.list(agent).items.single { it.id == invitation.id }
         assertThat(pending.rewardStatus).isEqualTo(RewardStatus.PENDING)
         assertThat(pending.rewardRub).isNull()
@@ -151,10 +145,8 @@ class ContractTransactionTest : ApiTest() {
     @Test
     fun `previous percentage tariff is used for accrual after a rate change`() {
         val agent = account("demo-agent")
-        val formerTariff = ReferralTariff(BigDecimal("0.75"), BigDecimal("6500"))
-        val formerIssuer = ReferralIssuer(jdbc, access, formerTariff)
-        val invitation = tx.execute { formerIssuer.issue(agent, UUID.randomUUID()) }!!
-        val app = acceptedApplication(invitation)
+        val invitation = legacyReferral(jdbc, agent, rate = BigDecimal("0.75"), cap = BigDecimal("6500"))
+        val app = acceptedApplication(invitation.token)
         signing.sign(owner(), app.id, "demo1234", UUID.randomUUID().toString())
         val accrued = portfolio.list(agent).items.single { it.id == invitation.id }
         assertThat(accrued.rewardRub).isEqualByComparingTo("6500")
@@ -175,12 +167,12 @@ class ContractTransactionTest : ApiTest() {
             .param("request", ReferralTokens.hash(key.toString())).param("seed", seed)
             .param("token", ReferralTokens.hash(token)).update()
 
-        val restored = referrals.create(agent, key)
-        assertThat(restored.token).isEqualTo(token)
+        val historic = referrals.publicPreview(token)
+        val restored = portfolio.list(agent).items.single { it.id == historic.id }
         assertThat(restored.rewardRatePercent).isNull()
         assertThat(restored.rewardCapRub).isNull()
         assertThat(restored.rewardRub).isEqualByComparingTo("4800")
-        val app = acceptedApplication(restored)
+        val app = acceptedApplication(token)
         signing.sign(owner(), app.id, "demo1234", UUID.randomUUID().toString())
         val earned = portfolio.list(agent).items.single { it.id == restored.id }
         assertThat(earned.rewardStatus).isEqualTo(RewardStatus.ACCRUED)
@@ -242,14 +234,14 @@ class ContractTransactionTest : ApiTest() {
     }
 
     private fun acceptedApplication(
-        invitation: CreatedReferral? = null,
+        invitationToken: String? = null,
         signedPrincipal: BigDecimal = BigDecimal("1000000"),
         requested: BigDecimal = BigDecimal("1000000"),
         productCode: String = "EXPRESS",
     ): Application {
         val authorization = "Bearer ${tokenFor("demo-coffee")}"
         val termsJson = """{"productCode":"$productCode","amount":$requested,"termMonths":24,"purpose":"WORKING_CAPITAL"}"""
-        val id = if (invitation == null) {
+        val id = if (invitationToken == null) {
             val body = mvc.post("/api/v1/client/applications") {
                 header("Authorization", authorization)
                 contentType = MediaType.APPLICATION_JSON
@@ -257,7 +249,7 @@ class ContractTransactionTest : ApiTest() {
             }.andExpect { status { isCreated() } }.andReturn().response.contentAsString
             UUID.fromString(apiJson(body).get("id").asString())
         } else {
-            val draft = referrals.accept(owner(), invitation.token).applicationId
+            val draft = referrals.accept(owner(), invitationToken).applicationId
             mvc.patch("/api/v1/client/applications/$draft") {
                 header("Authorization", authorization)
                 header("If-Match", applications.findById(draft)!!.version.toString())

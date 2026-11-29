@@ -43,12 +43,6 @@
 }
 .agent-sections a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .agent-meeting { max-width: 680px; margin-inline: auto; }
-.agent-section-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
-  gap: 16px;
-  align-items: start;
-}
 .in-person-description { margin: 0; overflow-wrap: anywhere; }
 .application-sections { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .application-sections a {

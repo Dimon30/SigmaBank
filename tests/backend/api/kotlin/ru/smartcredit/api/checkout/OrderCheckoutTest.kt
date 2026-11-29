@@ -17,18 +17,15 @@ import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.auth.UserRepository
 import ru.smartcredit.api.common.ApiException
 import ru.smartcredit.api.product.Purpose
-import ru.smartcredit.api.salesagent.ReferralIssuer
+import ru.smartcredit.api.salesagent.legacyReferral
 import ru.smartcredit.api.salesagent.ReferralPortfolioQuery
 import ru.smartcredit.api.salesagent.ReferralStage
-import ru.smartcredit.api.salesagent.Referrals
 import java.util.UUID
 
 class OrderCheckoutTest : ApiTest() {
     @Autowired private lateinit var flow: OrderReferralFlow
     @Autowired private lateinit var checkout: OrderCheckout
-    @Autowired private lateinit var referrals: Referrals
     @Autowired private lateinit var portfolio: ReferralPortfolioQuery
-    @Autowired private lateinit var issuer: ReferralIssuer
     @Autowired private lateinit var orders: OrderRepository
     @Autowired private lateinit var applications: ApplicationRepository
     @Autowired private lateinit var users: UserRepository
@@ -41,9 +38,9 @@ class OrderCheckoutTest : ApiTest() {
     @Test
     fun `overview counts a merchant payment once for both order sources and keeps its credit stage and commission`() {
         val agent = user("demo-agent")
-        val direct = checkout.fromAgent(agent, UUID.randomUUID(), base)
+        val direct = legacyAgentOrder(agent, UUID.randomUUID(), base).order
         val financed = checkout.fromStore(UUID.randomUUID(), full)
-        val ordinary = referrals.create(agent, UUID.randomUUID())
+        val ordinary = legacyReferral(jdbc, agent)
         flow.accept(user("demo-coffee"), financed.token, funds, 60)
         // Оплата учитывается также после окончания срока первоначальных условий.
         jdbc.sql("""update sales_referrals set created_at = now() - interval '31 days', expires_at = now() - interval '1 day'
@@ -75,13 +72,9 @@ class OrderCheckoutTest : ApiTest() {
         assertThat(storeLink.order.source).isEqualTo(OrderSource.SHOP)
         assertThat(checkout.fromStore(key, OrderSelection(full.items.reversed()))).isEqualTo(storeLink)
         error("ORDER_CHANGED") { checkout.fromStore(key, base) }
-        // В предыдущей версии и заказ продавца, и переданная покупателю ссылка сохранялись под одним referral_id.
-        val prior = issuer.issue(agent, key, "order/AGENT")
-        orders.save(prior.id, OrderSource.AGENT, EquipmentStore.merchant, EquipmentStore.resolve(full))
-        val sellerLink = OrderInvitation(prior.token, requireNotNull(orders.byReferral(prior.id)))
+        val sellerLink = legacyAgentOrder(agent, key, full)
         assertThat(sellerLink.order.source).isEqualTo(OrderSource.AGENT)
         assertThat(sellerLink.order.id).isNotEqualTo(storeLink.order.id)
-        assertThat(checkout.fromAgent(agent, key, full)).isEqualTo(sellerLink.order)
         assertThat(checkout.list(agent).map { it.id }).contains(sellerLink.order.id, storeLink.order.id)
 
         assertThat(flow.publicPreview(sellerLink.token).order).isEqualTo(sellerLink.order)
@@ -102,25 +95,28 @@ class OrderCheckoutTest : ApiTest() {
     }
 
     @Test
-    fun `creating and replaying an agent order return the sale record without a shareable token`() {
+    fun `agent can list and settle a store order but cannot create an order or invitation`() {
+        val agent = user("demo-agent")
         val bearer = tokenFor("demo-agent")
-        val key = UUID.randomUUID()
-        fun create() = mvc.post("/api/v1/sales/orders") {
-            header("Authorization", "Bearer $bearer")
-            header("Idempotency-Key", key.toString())
-            contentType = MediaType.APPLICATION_JSON
-            content = mapper.writeValueAsString(base)
-        }.andExpect { status { isOk() }; jsonPath("$.source") { value("AGENT") } }.andReturn().response
-
-        val order = mapper.readTree(create().contentAsByteArray)
-        assertThat(order.has("token")).isFalse()
-        assertThat(order.has("url")).isFalse()
-        assertThat(mapper.readTree(create().contentAsByteArray)).isEqualTo(order)
-        val id = UUID.fromString(order["id"].asString())
-        mvc.post("/api/v1/sales/orders/{id}/invitation", id) { header("Authorization", "Bearer $bearer") }
+        val order = checkout.fromStore(UUID.randomUUID(), base).order
+        val before = checkout.list(agent)
+        for (path in listOf("/api/v1/sales/orders", "/api/v1/sales/referrals")) {
+            mvc.post(path) {
+                header("Authorization", "Bearer $bearer")
+                header("Idempotency-Key", UUID.randomUUID().toString())
+                contentType = MediaType.APPLICATION_JSON
+                content = mapper.writeValueAsString(base)
+            }.andExpect {
+                status { isMethodNotAllowed() }
+                jsonPath("$.code") { value("METHOD_NOT_ALLOWED") }
+            }
+        }
+        mvc.post("/api/v1/sales/orders/{id}/invitation", order.id) { header("Authorization", "Bearer $bearer") }
             .andExpect { status { isNotFound() } }
-        assertThat(checkout.list(user("demo-agent")).map { it.id }).containsOnlyOnce(id)
-        assertThat(checkout.confirmPayment(user("demo-agent"), id).paymentStatus).isEqualTo(PaymentStatus.PAID)
+        assertThat(checkout.list(agent)).isEqualTo(before)
+        assertThat(before.map { it.id }).containsOnlyOnce(order.id)
+        mvc.post("/api/v1/sales/orders/{id}/payment-confirmation", order.id) { header("Authorization", "Bearer $bearer") }
+            .andExpect { status { isOk() }; jsonPath("$.paymentStatus") { value("PAID") } }
     }
 
     @Test
@@ -164,9 +160,15 @@ class OrderCheckoutTest : ApiTest() {
         assertThat(checkout.forApplication(buyer, id).order?.id).isEqualTo(quote.order.id)
         assertThat(flow.accept(buyer, quote.token).applicationId).isEqualTo(id)
 
-        val direct = referrals.create(user("demo-agent"), UUID.randomUUID())
+        val direct = legacyReferral(jdbc, user("demo-agent"))
         val ordinaryApp = flow.accept(buyer, direct.token).applicationId
         assertThat(checkout.forApplication(buyer, ordinaryApp)).isEqualTo(ApplicationOrder(null, null))
+    }
+
+    private fun legacyAgentOrder(agent: CurrentUser, key: UUID, selection: OrderSelection): OrderInvitation {
+        val referral = legacyReferral(jdbc, agent, key, agentOrder = true)
+        orders.save(referral.id, OrderSource.AGENT, EquipmentStore.merchant, EquipmentStore.resolve(selection))
+        return OrderInvitation(referral.token, requireNotNull(orders.byReferral(referral.id)))
     }
 
     private fun user(login: String) = requireNotNull(users.findByLogin(login)).let {

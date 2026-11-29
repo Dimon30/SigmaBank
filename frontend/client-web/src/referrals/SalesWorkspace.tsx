@@ -5,7 +5,7 @@ import { Link, Navigate, useSearchParams } from 'react-router';
 import { AgentDrafts } from '../inPerson/AgentDrafts';
 import { InPersonComposer } from '../inPerson/InPersonComposer';
 import { useAgentDrafts } from '../inPerson/api';
-import { AgentComposer, AgentOrders } from '../orderCheckout/AgentOrders';
+import { AgentOrders } from '../orderCheckout/AgentOrders';
 import { useSalesOrders } from '../orderCheckout/api';
 import { useReferrals, type ReferralPortfolio } from './api';
 import { SalesOverview } from './SalesOverview';
@@ -61,19 +61,14 @@ export function SalesWorkspace() {
           {needsPortfolio && portfolio.error &&
             <ErrorPlate error={portfolio.error} title='Не удалось обновить банковские этапы' />}
         </div>}
-        <Activity mode={showOverview || showShop ? 'visible' : 'hidden'}>
-          <SalesOverview active={showOverview} portfolio={portfolio} orders={orders} drafts={drafts}>
-            <aside id='sales-order' aria-label='Новая сделка'>
-              <AgentComposer />
-            </aside>
-            {showShop && <div className='sc-stack'>
-              {orders.isPending && <Loading text='Загружаем заказы и этапы…' />}
-              {orders.error && <ErrorPlate error={orders.error} title='Не удалось обновить заказы' />}
-              {portfolio.error && <ErrorPlate error={portfolio.error} title='Не удалось обновить банковские этапы' />}
-              {orders.isSuccess && <AgentOrders orders={orders.data} referrals={visiblePortfolio?.items} />}
-            </div>}
-          </SalesOverview>
-        </Activity>
+        <SalesOverview active={showOverview} portfolio={portfolio} orders={orders} drafts={drafts} />
+        {showShop && <div className='sc-stack'>
+          <div><Link to='/shop'>Открыть витрину</Link></div>
+          {orders.isPending && <Loading text='Загружаем заказы и этапы…' />}
+          {orders.error && <ErrorPlate error={orders.error} title='Не удалось обновить заказы' />}
+          {portfolio.error && <ErrorPlate error={portfolio.error} title='Не удалось обновить банковские этапы' />}
+          {orders.data && <AgentOrders orders={orders.data} referrals={visiblePortfolio?.items} />}
+        </div>}
       </div>
     </Page>
   </div>;

@@ -30,8 +30,7 @@ export interface paths {
         /** Этапы привлечения и вознаграждения агента */
         get: operations["listSalesReferrals"];
         put?: never;
-        /** Создать персональное приглашение */
-        post: operations["createSalesReferral"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -48,8 +47,7 @@ export interface paths {
         /** Заказы покупателя у этого агента */
         get: operations["listAgentOrders"];
         put?: never;
-        /** Сохранить заказ в кабинете продавца */
-        post: operations["createAgentOrder"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1290,16 +1288,6 @@ export interface components {
             /** Format: double */
             value: number;
         };
-        CreatedReferral: {
-            /** Format: uuid */
-            id: string;
-            token: string;
-            /** Format: date-time */
-            expiresAt: string;
-            rewardRub: number | null;
-            rewardRatePercent: number | null;
-            rewardCapRub: number | null;
-        };
         OrderSelection: {
             items: components["schemas"]["SelectedSku"][];
         };
@@ -2538,28 +2526,6 @@ export interface operations {
             };
         };
     };
-    createSalesReferral: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["CreatedReferral"];
-                };
-            };
-        };
-    };
     listAgentOrders: {
         parameters: {
             query?: never;
@@ -2576,32 +2542,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PurchaseOrder"][];
-                };
-            };
-        };
-    };
-    createAgentOrder: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OrderSelection"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PurchaseOrder"];
                 };
             };
         };

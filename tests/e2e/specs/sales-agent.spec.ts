@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '../fixtures';
-import { seedInvitation } from './legacy-invitation';
+import { randomUUID } from 'node:crypto';
 import { openDecisionForm } from './underwriting';
 
 const clientUrl = process.env.CLIENT_URL ?? 'http://localhost:3000';
@@ -7,38 +7,47 @@ const bankUrl = process.env.BANK_URL ?? 'http://localhost:3001';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
 
-test('приглашение продавца → собственная заявка клиента с ИИ → договор → начисление', async ({ page: agent, browser, request }) => {
+test('очная встреча → собственная заявка клиента с ИИ → договор → начисление', async ({ page: agent, browser, request }) => {
   test.setTimeout(210_000);
   const clientContext = await browser.newContext();
   const bankContext = await browser.newContext();
   try {
-    const { id, url: invitation } = await seedInvitation(request);
-    const other = await seedInvitation(request);
+    const login = await request.post(clientUrl + '/api/v1/auth/demo-login', { data: { login: 'demo-agent' } });
+    expect(login.ok()).toBeTruthy();
+    const { accessToken } = await login.json();
+    async function createMeetingDraft() {
+      const response = await request.post(clientUrl + '/api/v1/sales/in-person-drafts', {
+        headers: { Authorization: 'Bearer ' + accessToken, 'Idempotency-Key': randomUUID() },
+        data: { inn: '0199100220', productCode: 'EXPRESS', purpose: 'WORKING_CAPITAL', amount: 1500000, termMonths: 24,
+          purchaseOrder: { item: 'Оборудование', price: 1500000, ownContribution: 0 } },
+      });
+      expect(response.ok()).toBeTruthy();
+      return (await response.json()).id as string;
+    }
+    const id = await createMeetingDraft();
+    const otherId = await createMeetingDraft();
     await agent.goto(clientUrl + '/sales/login');
     await agent.getByRole('button', { name: /Анна Орлова/ }).click();
     await agent.getByRole('link', { name: 'Обзор результатов', exact: true }).click();
     const item = agent.getByRole('listitem').filter({ hasText: id.slice(0, 8).toUpperCase() });
-    const secondItem = agent.getByRole('listitem').filter({ hasText: other.id.slice(0, 8).toUpperCase() });
+    const secondItem = agent.getByRole('listitem').filter({ hasText: otherId.slice(0, 8).toUpperCase() });
     await expect(item).toContainText('Ожидает клиента');
     await expect(secondItem).toContainText('Ожидает клиента');
     const tariff = /0,5\s*% от суммы кредита по договору, максимум 100\s000\s₽/;
-    await expect(item).toContainText(tariff);
 
     const client = await clientContext.newPage();
-    await client.goto(invitation);
-    await expect(client.getByRole('heading', { name: 'Вас приглашает Анна Орлова' })).toBeVisible();
-    await expect(button(client, 'Зарегистрироваться в SigmaBank')).toBeVisible();
-    await button(client, 'Войти').click();
+    await client.goto(clientUrl + '/login');
     await client.getByRole('button', { name: /Профиль-М/ }).click();
-    await expect(client.getByRole('heading', { name: /Вас приглашает Анна Орлова/ })).toBeVisible();
-    await button(client, 'Начать заявку по приглашению').click();
+    await client.getByRole('link', { name: 'Мои заявки', exact: true }).first().click();
+    await client.getByRole('link', { name: /^Возможные заявки/ }).click();
+    const offered = client.getByRole('listitem').filter({ hasText: id.slice(0, 8).toUpperCase() });
+    await offered.getByRole('button', { name: 'Продолжить оформление' }).click();
     const heading = client.getByRole('heading', { name: /^Заявка КЗ-/ });
     await expect(heading).toBeVisible();
     const number = (await heading.innerText()).replace('Заявка ', '').trim();
     const draftUrl = client.url();
-    await client.goto(invitation);
-    await client.getByRole('link', { name: 'Открыть мою заявку' }).click();
-    await expect(client).toHaveURL(draftUrl);
+    await client.reload();
+    await expect(heading).toBeVisible();
 
     const terms = client.locator('section.sc-card').filter({ has: client.getByRole('heading', { name: 'Условия кредита', exact: true }) });
     await terms.getByRole('combobox').nth(0).click();
@@ -73,7 +82,7 @@ test('приглашение продавца → собственная зая�
     await expect(client.getByRole('heading', { name: 'Специалист банка рассматривает заявку', exact: true }))
       .toBeVisible({ timeout: 60_000 });
 
-    const attribution = 'Заявка начата по приглашению агента';
+    const attribution = 'Клиент принял очный черновик агента';
     await expect(client.getByText(attribution, { exact: true })).toHaveCount(1);
 
     const bank = await bankContext.newPage();
