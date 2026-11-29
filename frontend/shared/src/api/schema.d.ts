@@ -846,7 +846,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Документы из бухгалтерии клиента для проверки загрузки (только в демо-режиме) */
+        /** Документы из бухгалтерии и TEST_REVENUE с тестовой выручкой для текущего клиента (только в демо-режиме) */
         get: operations["list_3"];
         put?: never;
         post?: never;
@@ -1392,7 +1392,7 @@ export interface components {
         };
         RecommendationRequest: {
             /** @enum {string} */
-            purpose: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT";
+            purpose: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT" | "OTHER";
             amount: number;
             /** Format: int32 */
             termMonths: number;
@@ -1425,7 +1425,7 @@ export interface components {
         };
         PurposeView: {
             /** @enum {string} */
-            code: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT";
+            code: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT" | "OTHER";
             title: string;
             hint: string;
         };
@@ -1538,7 +1538,7 @@ export interface components {
         };
         ParsedTask: {
             /** @enum {string|null} */
-            purpose: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT" | null;
+            purpose: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT" | "OTHER" | null;
             purposeTitle: string | null;
             amount: number | null;
             /** Format: int32 */
@@ -1552,7 +1552,7 @@ export interface components {
             /** Format: int32 */
             termMonths: number | null;
             /** @enum {string|null} */
-            purpose: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT" | null;
+            purpose: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT" | "OTHER" | null;
             purposeDescription: string | null;
         };
         ApplicationCredit: {
@@ -2151,7 +2151,7 @@ export interface components {
             /** Format: int32 */
             termMonths: number | null;
             /** @enum {string|null} */
-            purpose: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT" | null;
+            purpose: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT" | "OTHER" | null;
             purposeDescription: string | null;
             form: {
                 [key: string]: components["schemas"]["JsonNode"];
@@ -2439,7 +2439,7 @@ export interface components {
             passportChecked: boolean;
             productCode: string;
             /** @enum {string} */
-            purpose: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT";
+            purpose: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT" | "OTHER";
             amount: number;
             /** Format: int32 */
             termMonths: number;
@@ -2458,7 +2458,7 @@ export interface components {
             agentName: string;
             productCode: string;
             /** @enum {string} */
-            purpose: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT";
+            purpose: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT" | "OTHER";
             amount: number;
             /** Format: int32 */
             termMonths: number;
@@ -4263,6 +4263,7 @@ export interface operations {
         parameters: {
             query: {
                 inn: string;
+                refreshRepresentative?: boolean;
             };
             header?: never;
             path?: never;

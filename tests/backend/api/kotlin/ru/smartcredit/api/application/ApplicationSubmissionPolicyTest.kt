@@ -36,6 +36,17 @@ class ApplicationSubmissionPolicyTest {
         submittedAt = null, decidedAt = null, assigneeId = null, version = 0, createdAt = now, updatedAt = now,
     )
 
+    @Test
+    fun `при подаче заявки с другой целью требуется её описание`() {
+        val other = app.copy(purpose = Purpose.OTHER)
+        val supported = product.copy(purposes = product.purposes + Purpose.OTHER)
+        for (blank in listOf(null, "", " \t")) {
+            assertThat(policy.validate(other.copy(purposeDescription = blank), supported, form()))
+                .containsExactly(FieldProblem("purposeDescription", "Опишите, на что нужны деньги"))
+        }
+        assertThat(policy.validate(other.copy(purposeDescription = "Установить систему вентиляции"), supported, form())).isEmpty()
+    }
+
     @ParameterizedTest
     @CsvSource("300000,3", "300000,36", "10000000,3", "10000000,36")
     fun `границы суммы и срока включены в допустимые условия`(amount: String, term: Int) {

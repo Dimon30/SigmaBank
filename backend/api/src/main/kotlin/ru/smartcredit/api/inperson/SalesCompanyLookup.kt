@@ -36,9 +36,15 @@ class SalesCompanyLookup internal constructor(
 ) {
     @GetMapping("/api/v1/sales/company-lookup")
     @Operation(operationId = "lookupSalesCompany", summary = "Сведения ЕГРЮЛ/ЕГРИП для очной сверки")
-    fun lookup(@AuthenticationPrincipal jwt: Jwt, @RequestParam inn: String): ResponseEntity<SalesCompanyCard> {
+    fun lookup(
+        @AuthenticationPrincipal jwt: Jwt,
+        @RequestParam inn: String,
+        @RequestParam(defaultValue = "false") refreshRepresentative: Boolean,
+    ): ResponseEntity<SalesCompanyCard> {
         access.requireAgent(CurrentUser.from(jwt))
-        val e = registry.recentExtract(CompanyRegistry.checkedInn(inn))
+        val e = registry.recentExtract(CompanyRegistry.checkedInn(inn)) { cached ->
+            !refreshRepresentative || cached.status != EntityStatus.ACTIVE || cached.head.forPassportComparison() != null
+        }
         val card = SalesCompanyCard(e.inn, e.shortName ?: e.fullName, e.kind, e.ogrn, e.head.forPassportComparison(), e.status == EntityStatus.ACTIVE)
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(card)
     }

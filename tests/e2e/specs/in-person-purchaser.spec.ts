@@ -22,7 +22,7 @@ async function openTermsFor(agent: Page, inn: string) {
   await agent.getByRole('button', { name: 'Перейти к условиям' }).click();
 }
 
-async function prepareOrder(agent: Page) {
+async function prepareOrder(agent: Page, otherPurpose?: string) {
   const subject = 'Закупка расходных материалов ' + randomUUID();
   await agent.goto(clientUrl + '/sales/login');
   await agent.getByRole('button', { name: /Анна Орлова/ }).click();
@@ -32,17 +32,28 @@ async function prepareOrder(agent: Page) {
   await agent.getByRole('textbox', { name: 'Предмет заказа' }).fill(subject);
   await agent.getByRole('textbox', { name: 'Стоимость заказа' }).fill('1800000,75');
   await agent.getByRole('textbox', { name: 'Собственные средства' }).fill('300000,50');
-  await agent.getByRole('combobox', { name: 'Кредитный продукт' }).selectOption('EXPRESS');
-  await agent.getByRole('combobox', { name: 'Цель кредита' }).selectOption('WORKING_CAPITAL');
-  await agent.getByRole('combobox', { name: 'Срок кредита' }).selectOption('24');
+  await agent.getByLabel('Кредитный продукт', { exact: true }).click();
+  await agent.getByRole('option', { name: 'Экспресс-кредит', exact: true }).click();
+  await agent.getByLabel('Цель кредита', { exact: true }).click();
+  await agent.getByRole('option', { name: otherPurpose ? 'Другое' : 'Пополнить оборотные средства', exact: true }).click();
+  await agent.getByLabel('Срок кредита', { exact: true }).click();
+  await agent.getByRole('option', { name: '24 месяца', exact: true }).click();
+  const customGoal = agent.getByRole('textbox', { name: 'Укажите свою цель кредита' });
+  if (otherPurpose) {
+    await customGoal.fill('   ');
+    await expect(agent.getByRole('button', { name: 'Сохранить заказ для директора' })).toBeDisabled();
+    await customGoal.fill(otherPurpose);
+  } else {
+    await expect(customGoal).toHaveCount(0);
+  }
   await expect(agent.getByText('Сумма финансирования', { exact: true })).toBeVisible();
   await expect(agent.getByText(/^1\s*500\s*000,25\s*₽$/)).toBeVisible();
 
   return subject;
 }
 
-async function saveOrder(agent: Page) {
-  const subject = await prepareOrder(agent);
+async function saveOrder(agent: Page, otherPurpose?: string) {
+  const subject = await prepareOrder(agent, otherPurpose);
   const saved = agent.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/sales/in-person-drafts'));
   await agent.getByRole('button', { name: 'Сохранить заказ для директора' }).click();
   const order = await saved;
@@ -51,6 +62,7 @@ async function saveOrder(agent: Page) {
   expect(order.request().postDataJSON()).toMatchObject({ inn: companyInn, amount: financing, passportChecked: false, purchaseOrder });
   const data = await order.json();
   expect(data).toMatchObject({ id: expect.any(String), inn: companyInn, amount: financing, status: 'PENDING', purchaseOrder });
+  if (otherPurpose) expect(data).toMatchObject({ purpose: 'OTHER', description: otherPurpose });
   await expect(agent.getByText('Заказ сохранён для директора.', { exact: true })).toBeVisible();
   return { id: data.id as string, subject };
 }
@@ -72,10 +84,12 @@ async function openPossibleOrders(page: Page, account: RegExp) {
 test('заказ закупщика без личного кабинета принимает и отправляет в банк директор компании', async ({ page: director, browser }) => {
   const agent = await browser.newPage();
   try {
-    const { id, subject } = await saveOrder(agent);
+    const otherPurpose = 'Испытания опытного образца';
+    const { id, subject } = await saveOrder(agent, otherPurpose);
     const orders = await openPossibleOrders(director, /Профиль-М/);
     expect(orders).toContainEqual(expect.objectContaining({ id }));
     const order = director.getByRole('listitem').filter({ hasText: subject });
+    await expect(order).toContainText(otherPurpose);
     await expect(order.getByText('Заказ для вашей компании', { exact: true })).toBeVisible();
     await expect(order).toContainText(/Агент\s*Анна Орлова/);
     await expect(order).toContainText(/Стоимость заказа\s*1\s*800\s*000,75\s*₽/);
@@ -91,6 +105,7 @@ test('заказ закупщика без личного кабинета пр�
       form: { amount: financing }, lifecycle: { submittedAt: null },
     });
     await expect(director.getByRole('heading', { name: /^Заявка КЗ-/ })).toBeVisible();
+    await expect(director.getByRole('textbox', { name: 'Укажите свою цель кредита' })).toHaveValue(new RegExp(otherPurpose));
     await expect(director.getByRole('textbox', { name: 'Сумма', exact: true })).toHaveValue(/^1\s*500\s*000,25$/);
 
     const next = director.getByRole('button', { name: 'Далее', exact: true });

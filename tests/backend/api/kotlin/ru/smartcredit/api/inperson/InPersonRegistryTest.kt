@@ -44,6 +44,37 @@ class InPersonRegistryTest : ApiTest() {
     }
 
     @Test
+    fun `only an explicit refresh queries an incomplete representative and the verified name is reused on save`() {
+        val inn = company("770610052")
+        val complete = FakeRegistry.extract(inn)
+        Mockito.`when`(source.extract(inn))
+            .thenReturn(complete.copy(head = PersonName("Тестов", " ")))
+            .thenThrow(SourceUnavailableException("EGRUL", "timeout"))
+            .thenReturn(complete)
+
+        val first = lookup(inn).andExpect { status { isOk() } }.andReturn().response
+        assertThat(mapper.readTree(first.contentAsByteArray)["representativeName"].isNull).isTrue()
+        lookup(inn, refreshRepresentative = true).andExpect { status { isServiceUnavailable() } }
+        val cached = lookup(inn).andExpect { status { isOk() } }.andReturn().response
+        assertThat(cached.contentAsByteArray).isEqualTo(first.contentAsByteArray)
+        lookup(inn, refreshRepresentative = true).andExpect { jsonPath("$.representativeName") { value(complete.head!!.full) } }
+        lookup(inn, refreshRepresentative = true).andExpect { jsonPath("$.representativeName") { value(complete.head!!.full) } }
+        create(inn).andExpect { status { isOk() } }
+        Mockito.verify(source, Mockito.times(3)).extract(inn)
+    }
+
+    @Test
+    fun `registry absence on refresh invalidates the previously active company`() {
+        val inn = company("770610053")
+        Mockito.`when`(source.extract(inn)).thenReturn(FakeRegistry.extract(inn).copy(head = null))
+            .thenThrow(RegistryNotFoundException("EGRUL", inn))
+        lookup(inn).andExpect { status { isOk() } }
+        lookup(inn, refreshRepresentative = true).andExpect { jsonPath("$.code") { value("REGISTRY_NOT_FOUND") } }
+        lookup(inn).andExpect { jsonPath("$.code") { value("REGISTRY_NOT_FOUND") } }
+        Mockito.verify(source, Mockito.times(3)).extract(inn)
+    }
+
+    @Test
     fun `missing or incomplete name cannot be compared and a direct POST is blocked`() {
         val heads = listOf(null, PersonName("Тестов", " "), PersonName("—", "Иван"), PersonName("  ", "  ", "Иванович"))
         for ((index, head) in heads.withIndex()) {
@@ -188,10 +219,38 @@ class InPersonRegistryTest : ApiTest() {
         assertThat(saved(inn)).isZero()
         Mockito.verifyNoInteractions(source)
         Mockito.`when`(source.extract(inn)).thenReturn(FakeRegistry.extract(inn).copy(head = null))
+        lookup(inn).andExpect { status { isOk() } }
         create(inn, key, checked = false, order = order).andExpect {
             status { isOk() }; jsonPath("$.purchaseOrder.item") { value(order.item) }
         }
+        Mockito.verify(source).extract(inn)
         assertThat(saved(inn)).isOne()
+    }
+
+    @Test
+    fun `both meeting roles must describe a custom purpose and its text leads the accepted application`() {
+        val inn = "0199100220"
+        val buyerOrder = InPersonPurchaseOrder("Холодильная витрина", 1_000_000.toBigDecimal(), 0.toBigDecimal())
+        val client = tokenFor("demo-metal")
+        Mockito.`when`(source.extract(inn)).thenReturn(FakeRegistry.extract(inn))
+        for (order in listOf(null, buyerOrder)) {
+            val checked = order == null
+            create(inn, checked = checked, order = order, purpose = Purpose.OTHER, description = "  ").andExpect {
+                status { isBadRequest() }; jsonPath("$.code") { value("PURPOSE_DESCRIPTION_REQUIRED") }
+            }
+            val text = "Переоборудовать лабораторию\nи установить вентиляцию"
+            val response = create(inn, checked = checked, order = order, purpose = Purpose.OTHER, description = text)
+                .andExpect { status { isOk() }; jsonPath("$.description") { value(text) } }.andReturn().response
+            val draftId = mapper.readTree(response.contentAsByteArray)["id"].asString()
+            val accepted = mvc.post("/api/v1/client/possible-applications/$draftId/accept") {
+                header("Authorization", "Bearer $client")
+            }.andExpect { status { isOk() } }.andReturn().response
+            val applicationId = UUID.fromString(mapper.readTree(accepted.contentAsByteArray)["applicationId"].asString())
+            val description = jdbc.sql("select purpose_description from applications where id=:id and purpose='OTHER'")
+                .param("id", applicationId).query(String::class.java).single()
+            if (order == null) assertThat(description).isEqualTo(text)
+            else assertThat(description).startsWith("$text\n").contains(order.item, "1000000.00 ₽", "0.00 ₽")
+        }
     }
 
     @Test
@@ -211,17 +270,22 @@ class InPersonRegistryTest : ApiTest() {
         assertThat(saved(inn)).isZero()
     }
 
-    private fun lookup(inn: String, token: String = tokenFor("demo-agent")) =
-        mvc.get("/api/v1/sales/company-lookup") { param("inn", inn); header("Authorization", "Bearer $token") }
+    private fun lookup(inn: String, token: String = tokenFor("demo-agent"), refreshRepresentative: Boolean = false) =
+        mvc.get("/api/v1/sales/company-lookup") {
+            param("inn", inn)
+            if (refreshRepresentative) param("refreshRepresentative", "true")
+            header("Authorization", "Bearer $token")
+        }
 
     private fun create(inn: String, key: UUID = UUID.randomUUID(), token: String = tokenFor("demo-agent"),
-                       checked: Boolean = true, order: InPersonPurchaseOrder? = null) =
+                       checked: Boolean = true, order: InPersonPurchaseOrder? = null,
+                       purpose: Purpose = Purpose.WORKING_CAPITAL, description: String? = null) =
         mvc.post("/api/v1/sales/in-person-drafts") {
             header("Authorization", "Bearer $token")
             header("Idempotency-Key", key.toString())
             contentType = MediaType.APPLICATION_JSON
-            content = mapper.writeValueAsString(InPersonDraftRequest(inn, checked, "EXPRESS", Purpose.WORKING_CAPITAL,
-                1_000_000.toBigDecimal(), 24, purchaseOrder = order))
+            content = mapper.writeValueAsString(InPersonDraftRequest(inn, checked, "EXPRESS", purpose,
+                1_000_000.toBigDecimal(), 24, description = description, purchaseOrder = order))
         }
 
     private fun saved(inn: String) = jdbc.sql("select count(*) from in_person_drafts where inn=:inn")

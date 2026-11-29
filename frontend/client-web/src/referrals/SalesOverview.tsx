@@ -47,7 +47,6 @@ export function SalesOverview({ active, portfolio, orders, drafts, children }: {
   return <>
     {active && <nav className='sales-nav' aria-label='Быстрые действия'>
       <a href='#sales-deals' onClick={navigateToSection}>Мои сделки</a>
-      <a href='#sales-invite' onClick={navigateToSection}>Пригласить клиента <span aria-hidden='true'>↗</span></a>
       <a href='#sales-order' onClick={navigateToSection}>Создать заказ <span aria-hidden='true'>↗</span></a>
     </nav>}
     <div className='sc-stack'>

@@ -25,7 +25,7 @@ class SalesDemo(private val users: UserRepository, private val jdbc: JdbcClient,
 
     private fun agent(login: String, name: String, program: ReferralProgram, order: Int, passwordHash: String): CurrentUser {
         val position = if (program == ReferralProgram.INTERNAL) "Сотрудник банка" else "Внешний партнёр"
-        val scenario = "Персональные приглашения клиентов и вознаграждения по подписанным договорам"
+        val scenario = "Очные встречи, заказы и вознаграждения по подписанным договорам"
         users.insert(User(UUID.randomUUID(), login, passwordHash, Role.SALES_AGENT, name, position, null, scenario, order))
         val user = requireNotNull(users.findByLogin(login))
         check(user.role == Role.SALES_AGENT && user.demoOrder != null) { "Демо-логин $login занят другой учётной записью" }

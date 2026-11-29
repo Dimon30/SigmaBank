@@ -34,9 +34,9 @@ test('реестр не нашёл ИНН: агент видит причину 
 });
 
 test('реестр временно недоступен: повтор для того же ИНН возвращает карточку', async ({ page }) => {
-  const requested: (string | null)[] = [];
+  const requested: URLSearchParams[] = [];
   await page.route(lookupPath, route => {
-    requested.push(new URL(route.request().url()).searchParams.get('inn'));
+    requested.push(new URL(route.request().url()).searchParams);
     if (requested.length === 1) return route.fulfill({
       status: 503, json: { code: 'REGISTRY_UNAVAILABLE', message: 'Реестр временно недоступен' },
     });
@@ -54,7 +54,8 @@ test('реестр временно недоступен: повтор для т
   await expect(next).toBeDisabled();
   await passport.check();
   await expect(next).toBeEnabled();
-  expect(requested).toEqual([company.inn, company.inn]);
+  expect(requested.map(params => params.get('inn'))).toEqual([company.inn, company.inn]);
+  expect(requested.map(params => params.get('refreshRepresentative'))).toEqual([null, null]);
 });
 
 test('действующий статус не подтверждён: сведения видны, сверка паспорта и переход к условиям заблокированы', async ({ page }) => {
@@ -67,14 +68,64 @@ test('действующий статус не подтверждён: свед�
   await expect(next).toBeDisabled();
 });
 
-test('активный бизнес без ФИО в реестре: очная сверка недоступна', async ({ page }) => {
-  await page.route(lookupPath, route => route.fulfill({ json: { ...company, representativeName: null } }));
+test('агент обновляет неполную карточку по тому же ИНН и вручную подтверждает появившееся ФИО', async ({ page }) => {
+  const requested: URLSearchParams[] = [];
+  await page.route(lookupPath, route => {
+    requested.push(new URL(route.request().url()).searchParams);
+    return route.fulfill({ json: requested.length === 1 ? { ...company, representativeName: null } : company });
+  });
   const { inn, card, passport, next } = await openMeeting(page);
   await inn.fill(company.inn);
   await expect(card).toContainText(company.name);
   await expect(card).toContainText('ФИО в реестре не указано');
   await expect(passport).toBeDisabled();
   await expect(next).toBeDisabled();
+  await card.getByRole('button', { name: 'Обновить сведения по ИНН' }).click();
+  await expect(card).toContainText(company.representativeName);
+  await expect(passport).toBeEnabled();
+  await expect(passport).not.toBeChecked();
+  await expect(next).toBeDisabled();
+  await page.getByText('ФИО в паспорте совпадает с ФИО из реестра', { exact: true }).click();
+  await expect(passport).toBeChecked();
+  await expect(next).toBeEnabled();
+  expect(requested.map(params => params.get('inn'))).toEqual([company.inn, company.inn]);
+  expect(requested.map(params => params.get('refreshRepresentative'))).toEqual([null, 'true']);
+});
+
+test('возврат к очной встрече сохраняет отметку только для того же представителя', async ({ page }) => {
+  let representativeName = company.representativeName;
+  await page.route(lookupPath, route => route.fulfill({ json: { ...company, representativeName } }));
+  const { inn, card, passport, next } = await openMeeting(page);
+  await inn.fill(company.inn);
+  await passport.check();
+  const returnToMeeting = async () => {
+    await page.getByRole('link', { name: 'Очные черновики', exact: true }).click();
+    const reloaded = page.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/sales/company-lookup');
+    await page.getByRole('link', { name: 'Очная встреча', exact: true }).click();
+    await reloaded;
+    await expect(card).toContainText(representativeName);
+  };
+  await returnToMeeting();
+  await expect(passport).toBeChecked();
+  await expect(next).toBeEnabled();
+  representativeName = 'Марина Тестова';
+  await returnToMeeting();
+  await expect(passport).not.toBeChecked();
+  await expect(next).toBeDisabled();
+});
+
+test('карточка очной встречи расположена по центру на компьютере и телефоне', async ({ page }) => {
+  await openMeeting(page);
+  const panel = page.locator('.agent-meeting');
+  for (const width of [1440, 360]) {
+    await page.setViewportSize({ width, height: 900 });
+    const { left, right, viewport } = await panel.evaluate(el => ({
+      left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right,
+      viewport: document.documentElement.clientWidth,
+    }));
+    expect(left).toBeGreaterThan(0);
+    expect(Math.abs(left - (viewport - right))).toBeLessThanOrEqual(1);
+  }
 });
 
 test('запоздалый ответ на предыдущий ИНН не меняет выбранный бизнес и сверку паспорта', async ({ page }) => {
@@ -119,10 +170,13 @@ test('при сохранении бизнес утратил действующ
   await inn.fill(company.inn);
   await passport.check();
   await next.click();
-  await page.getByRole('combobox', { name: 'Кредитный продукт' }).selectOption('EXPRESS');
-  await page.getByRole('combobox', { name: 'Цель кредита' }).selectOption('WORKING_CAPITAL');
+  await page.getByLabel('Кредитный продукт', { exact: true }).click();
+  await page.getByRole('option', { name: 'Экспресс-кредит', exact: true }).click();
+  await page.getByLabel('Цель кредита', { exact: true }).click();
+  await page.getByRole('option', { name: 'Пополнить оборотные средства', exact: true }).click();
   await page.getByRole('textbox', { name: 'Сумма кредита' }).fill('1000000');
-  await page.getByRole('combobox', { name: 'Срок кредита' }).selectOption('24');
+  await page.getByLabel('Срок кредита', { exact: true }).click();
+  await page.getByRole('option', { name: '24 месяца', exact: true }).click();
   const description = page.getByRole('textbox', { name: 'Описание покупки или задачи' });
   await description.fill('Покупка сырья');
   const save = page.getByRole('button', { name: 'Создать очный черновик' });

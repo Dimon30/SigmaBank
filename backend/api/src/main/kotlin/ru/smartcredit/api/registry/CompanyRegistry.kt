@@ -26,13 +26,16 @@ class CompanyRegistry(private val source: RegistryClient) {
     }
 
     /** Очная сверка и последующее сохранение используют одну и ту же недавнюю выписку. */
-    fun recentExtract(inn: String): RegistryExtract {
-        synchronized(cache) {
-            cache[inn]?.let { if (System.nanoTime() - it.createdAt < TTL_NANOS) return it.extract }
-            cache.remove(inn)
+    fun recentExtract(inn: String, reuseCached: (RegistryExtract) -> Boolean = { true }): RegistryExtract {
+        val cached = synchronized(cache) { cache[inn] }
+        if (cached != null && System.nanoTime() - cached.createdAt < TTL_NANOS && reuseCached(cached.extract)) {
+            return cached.extract
         }
         val extract = try {
             fetch(inn)
+        } catch (e: UnprocessableException) {
+            synchronized(cache) { cache.remove(inn, cached) }
+            throw e
         } catch (e: SourceDataException) {
             throw unavailable()
         }

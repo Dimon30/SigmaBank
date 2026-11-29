@@ -10,8 +10,9 @@ function Reward({ item }: { item: Referral }) {
 }
 
 export function Portfolio({ data }: { data: ReferralPortfolio }) {
-  return <Card title='Мои приглашения' aside={<span className='sales-count'>{data.items.length}</span>}>
-    {data.items.length ? <ul className='referral-list'>{data.items.map((item) => <li key={item.id}>
+  if (data.items.length === 0) return null;
+  return <Card title='Ранее выданные приглашения' aside={<span className='sales-count'>{data.items.length}</span>}>
+    <ul className='referral-list'>{data.items.map((item) => <li key={item.id}>
       <div className='sales-deal-heading'><strong>Приглашение № {referralNumber(item.id)}</strong>
         <span className={'sales-stage sales-stage--' + item.stage.toLowerCase()}>{stages[item.stage].title}</span></div>
       <div className='sales-caption'>Создано {formatDateTime(item.createdAt)}</div>
@@ -20,6 +21,6 @@ export function Portfolio({ data }: { data: ReferralPortfolio }) {
         <Fact label='Вознаграждение'><Reward item={item} /></Fact>
         {item.stage === 'INVITED' && <Fact label='Ссылка действует до'>{formatDateTime(item.expiresAt)}</Fact>}
       </div>
-    </li>)}</ul> : <p className='sc-muted'>Приглашений нет. Создайте ссылку для клиента или измените фильтры.</p>}
+    </li>)}</ul>
   </Card>;
 }

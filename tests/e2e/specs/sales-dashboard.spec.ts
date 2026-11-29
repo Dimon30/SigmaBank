@@ -79,8 +79,10 @@ test('мобильный экран и тёмная тема сохраняют 
   await openDashboard(page);
   await expect(page.getByRole('region', { name: 'Начислено вознаграждений' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole('link', { name: 'Пригласить клиента' }).click();
-  await expect(page.getByRole('button', { name: 'Создать приглашение', exact: true })).toBeInViewport();
+  await page.getByRole('link', { name: 'Создать заказ' }).click();
+  const orderHeading = page.getByRole('heading', { name: 'Предложить покупку клиенту' });
+  await expect(orderHeading).toBeInViewport();
+  await expect(orderHeading).toBeFocused();
   await expect(page).toHaveURL(url + '/sales');
   await page.screenshot({ path: testInfo.outputPath('mobile.png'), fullPage: true, animations: 'disabled' });
   await page.getByRole('button', { name: 'Включить тёмную тему' }).click();
@@ -93,8 +95,8 @@ test('пустой портфель показывает нулевое начи
   await openDashboard(page, 'empty');
   await expect(page.getByRole('region', { name: 'Начислено вознаграждений' })).toContainText(/0\s₽/);
   await expect(page.getByRole('region', { name: 'Конверсия в договор', exact: true })).toContainText('—');
-  await expect(page.getByText('Создайте первое приглашение', { exact: false })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Создать приглашение', exact: true })).toBeVisible();
+  await expect(page.getByText('Начните очную встречу или создайте заказ для клиента.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ранее выданные приглашения' })).toHaveCount(0);
 });
 
 test('сбой заказов не скрывает начисления и приглашения', async ({ page }) => {
@@ -121,16 +123,17 @@ test('принятый очный черновик учитывается оди
   await expect(page.getByRole('listitem').filter({ hasText: 'Черновик № A0000002' })).toBeVisible();
 });
 
-test('агент сохраняет созданную ссылку при переходе между сводкой и приглашениями', async ({ page }) => {
+test('старый адрес приглашений открывает сводку, а создание приглашения недоступно во всех разделах', async ({ page }) => {
   await openDashboard(page);
-  await page.route('**/api/v1/sales/referrals', route => route.request().method() === 'POST'
-    ? route.fulfill({ json: { ...items[0], expiresAt: '2099-01-01T00:00:00Z', token: 'overview-invitation' } })
-    : route.fallback());
-  await page.getByRole('button', { name: 'Создать приглашение', exact: true }).click();
-  const link = page.getByRole('textbox', { name: 'Ссылка для клиента' });
-  await expect(link).toHaveValue(url + '/referral/overview-invitation');
-  await page.getByRole('link', { name: 'Приглашения', exact: true }).click();
-  await expect(link).toHaveValue(url + '/referral/overview-invitation');
-  await page.getByRole('link', { name: 'Обзор результатов', exact: true }).click();
-  await expect(link).toHaveValue(url + '/referral/overview-invitation');
+  await page.goto(url + '/sales?section=invitations');
+  await expect(page).toHaveURL(url + '/sales');
+  await expect(page.getByRole('link', { name: 'Обзор результатов' })).toHaveAttribute('aria-current', 'page');
+  const nav = page.getByRole('navigation', { name: 'Разделы кабинета агента' });
+  for (const section of ['Обзор результатов', 'Очная встреча', 'Очные черновики', 'Заказы магазина']) {
+    await nav.getByRole('link', { name: section, exact: true }).click();
+    await expect(nav.getByRole('link', { name: section, exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: 'Приглашения', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Пригласить клиента' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Создать приглашение' })).toHaveCount(0);
+  }
 });

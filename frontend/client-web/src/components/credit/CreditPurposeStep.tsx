@@ -5,6 +5,8 @@ import type { CreditSelection } from '../../hooks/useCreditSelection';
 
 export function CreditPurposeStep({ selection }: { selection: CreditSelection }) {
   const { purposes, purpose, setPurpose, description, setDescription, parse, understand } = selection;
+  const customPurpose = purpose === 'OTHER';
+  const descriptionLabel = customPurpose ? 'Укажите свою цель кредита' : 'Опишите задачу своими словами (необязательно)';
   return (
         <Card title='1. На что нужны деньги?'>
           {purposes.isLoading && <Loading />}
@@ -29,8 +31,9 @@ export function CreditPurposeStep({ selection }: { selection: CreditSelection })
             ))}
           </div>
           <Textarea
-            label='Опишите задачу своими словами (необязательно)'
-            aria-label='Опишите задачу своими словами (необязательно)'
+            label={descriptionLabel}
+            aria-label={descriptionLabel}
+            required={customPurpose}
             block
             minRows={2}
             maxLength={2000}

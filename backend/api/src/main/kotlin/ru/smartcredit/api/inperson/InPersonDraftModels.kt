@@ -43,8 +43,15 @@ internal data class InPersonDraftRecord(
     val applicationId: UUID?,
     val acceptedBy: UUID?,
 ) {
-    fun applicationTerms() = CreateDraftRequest(view.productCode, view.amount, view.termMonths, view.purpose,
-        view.purchaseOrder?.purposeDescription(view.description) ?: view.description)
+    fun applicationTerms(): CreateDraftRequest {
+        val order = view.purchaseOrder
+        val description = when {
+            order == null -> view.description
+            view.purpose == Purpose.OTHER -> listOfNotNull(view.description, order.purposeDescription(null)).joinToString("\n")
+            else -> order.purposeDescription(view.description)
+        }
+        return CreateDraftRequest(view.productCode, view.amount, view.termMonths, view.purpose, description)
+    }
 
     fun matches(r: InPersonDraftRequest) = view.inn == r.inn && view.productCode == r.productCode &&
         view.purpose == r.purpose && view.amount.compareTo(r.amount) == 0 &&

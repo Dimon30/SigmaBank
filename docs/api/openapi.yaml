@@ -1637,6 +1637,12 @@ paths:
         required: true
         schema:
           type: string
+      - name: refreshRepresentative
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
       responses:
         "200":
           description: OK
@@ -1984,6 +1990,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - OTHER
         amount:
           type: number
           maximum: 500000000
@@ -2068,6 +2075,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - OTHER
         title:
           type: string
         hint:
@@ -2357,6 +2365,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - OTHER
           - null
         purposeTitle:
           type:
@@ -2402,6 +2411,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - OTHER
           - null
         purposeDescription:
           type:
@@ -3791,6 +3801,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - OTHER
           - null
         purposeDescription:
           type:
@@ -4480,6 +4491,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - OTHER
         amount:
           type: number
         termMonths:
@@ -4522,6 +4534,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - OTHER
         amount:
           type: number
         termMonths:

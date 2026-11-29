@@ -15,6 +15,7 @@ import ru.smartcredit.api.common.NotFoundException
 import ru.smartcredit.api.common.UnprocessableException
 import ru.smartcredit.api.company.CompanyRepository
 import ru.smartcredit.api.product.ProductService
+import ru.smartcredit.api.product.Purpose
 import ru.smartcredit.api.registry.CompanyRegistry
 import ru.smartcredit.api.salesagent.AcceptedReferral
 import ru.smartcredit.api.salesagent.DirectReferralAttribution
@@ -44,6 +45,8 @@ class InPersonDrafts internal constructor(
         repository.byRequest(agent.id, requestId)?.let { return sameRequest(it, r) }
         val p = products.find(r.productCode)
         if (r.purpose !in p.purposes) throw BadRequestException("BAD_PURPOSE", "Цель не подходит выбранному продукту")
+        if (r.purpose == Purpose.OTHER && r.description == null)
+            throw BadRequestException("PURPOSE_DESCRIPTION_REQUIRED", "Опишите, на что нужны деньги")
         if (r.amount !in p.minAmount..p.maxAmount || r.amount.stripTrailingZeros().scale() > 2)
             throw BadRequestException("BAD_AMOUNT", "Проверьте сумму кредита для этого продукта")
         if (r.termMonths !in p.minTermMonths..p.maxTermMonths) throw BadRequestException("BAD_TERM", "Проверьте срок кредита")

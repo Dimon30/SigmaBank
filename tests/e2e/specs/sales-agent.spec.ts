@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../fixtures';
+import { seedInvitation } from './legacy-invitation';
 import { openDecisionForm } from './underwriting';
 
 const clientUrl = process.env.CLIENT_URL ?? 'http://localhost:3000';
@@ -6,30 +7,22 @@ const bankUrl = process.env.BANK_URL ?? 'http://localhost:3001';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
 
-test('приглашение продавца → собственная заявка клиента с ИИ → договор → начисление', async ({ page: agent, browser }) => {
+test('приглашение продавца → собственная заявка клиента с ИИ → договор → начисление', async ({ page: agent, browser, request }) => {
   test.setTimeout(210_000);
   const clientContext = await browser.newContext();
   const bankContext = await browser.newContext();
   try {
+    const { id, url: invitation } = await seedInvitation(request);
+    const other = await seedInvitation(request);
     await agent.goto(clientUrl + '/sales/login');
     await agent.getByRole('button', { name: /Анна Орлова/ }).click();
-    await agent.getByRole('link', { name: 'Приглашения', exact: true }).click();
-    const created = agent.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/sales/referrals'));
-    await button(agent, 'Создать приглашение').click();
-    const { id } = await (await created).json() as { id: string };
+    await agent.getByRole('link', { name: 'Обзор результатов', exact: true }).click();
     const item = agent.getByRole('listitem').filter({ hasText: id.slice(0, 8).toUpperCase() });
+    const secondItem = agent.getByRole('listitem').filter({ hasText: other.id.slice(0, 8).toUpperCase() });
     await expect(item).toContainText('Приглашение создано');
+    await expect(secondItem).toContainText('Приглашение создано');
     const tariff = /0,5\s*% от суммы кредита по договору, максимум 100\s000\s₽/;
     await expect(item).toContainText(tariff);
-    const shareCard = agent.locator('section.sc-card').filter({ has: agent.getByRole('heading', { name: 'Пригласить клиента' }) });
-    await expect(shareCard).toContainText(tariff);
-    const invitation = await field(agent, 'Ссылка для клиента').inputValue();
-    const nextCreated = agent.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/sales/referrals'));
-    await button(agent, 'Создать ещё одно приглашение').click();
-    const other = await (await nextCreated).json() as { id: string };
-    expect(other.id).not.toBe(id);
-    const secondItem = agent.getByRole('listitem').filter({ hasText: other.id.slice(0, 8).toUpperCase() });
-    await expect(secondItem).toContainText('Приглашение создано');
 
     const client = await clientContext.newPage();
     await client.goto(invitation);

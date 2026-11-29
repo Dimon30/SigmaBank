@@ -11,20 +11,22 @@ type Props = {
   onRoleChange: (next: MeetingRole) => void;
   onCancel: () => void;
   inn: string;
-  checked: boolean;
+  passportName: string | null;
   onInnChange: (value: string) => void;
-  onCheck: (value: boolean) => void;
+  onCheck: (name: string | null) => void;
   onContinue: () => void;
 };
 
-export function PassportStep({ role, onRoleChange, inn, checked, onInnChange, onCheck, onContinue, onCancel }: Props) {
+export function PassportStep({ role, onRoleChange, inn, passportName, onInnChange, onCheck, onContinue, onCancel }: Props) {
   const [focused, setFocused] = useState(false);
   const { state, search, reset } = useCompanyLookup(findSalesCompany);
   const valid = validBusinessInn(inn);
   const current = state.status !== 'idle' && state.inn === inn ? state : { status: 'idle' as const };
-  const canCheck = current.status === 'found' && current.company.active && Boolean(current.company.representativeName?.trim());
+  const representativeName = current.status === 'found' && current.company.active
+    ? current.company.representativeName?.trim() || null : null;
+  const checked = representativeName !== null && representativeName === passportName;
   const director = role === 'director';
-  const canContinue = director ? canCheck && checked : current.status === 'found' && current.company.active;
+  const canContinue = director ? checked : current.status === 'found' && current.company.active;
   const showError = !valid && inn.length > 0 && (!focused || inn.length >= 12);
   const hint = inn.length === 10 || inn.length === 12
     ? 'Проверьте ИНН: одна или несколько цифр указаны неверно.'
@@ -32,11 +34,14 @@ export function PassportStep({ role, onRoleChange, inn, checked, onInnChange, on
 
   useEffect(() => {
     reset();
-    onCheck(false);
     if (!valid) return;
     const timer = window.setTimeout(() => void search(inn), 350);
     return () => window.clearTimeout(timer);
-  }, [inn, valid, search, reset, onCheck]);
+  }, [inn, valid, search, reset]);
+
+  useEffect(() => {
+    if (current.status === 'found' && passportName !== null && representativeName !== passportName) onCheck(null);
+  }, [current.status, passportName, representativeName, onCheck]);
 
   return <form className='sc-stack' onSubmit={event => {
     event.preventDefault();
@@ -60,12 +65,13 @@ export function PassportStep({ role, onRoleChange, inn, checked, onInnChange, on
       onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
       hint='Спросите ИНН бизнеса, для которого нужен кредит.'
       error={showError ? hint : undefined} />
-    <CompanyLookupPreview state={current} valid={valid} showRepresentative={director} onRetry={() => void search(inn)} />
+    <CompanyLookupPreview state={current} valid={valid} showRepresentative={director}
+      onRetry={() => void search(inn, current.status === 'found')} />
     {director && <fieldset className='in-person-check'>
       <legend>Сверка ФИО</legend>
       <p>Сравните ФИО в карточке по ИНН с ФИО в паспорте клиента.</p>
-      <label className='in-person-checkline'><input type='checkbox' checked={canCheck && checked} disabled={!canCheck}
-        onChange={e => onCheck(e.target.checked)} />ФИО в паспорте совпадает с ФИО из реестра</label>
+      <label className='in-person-checkline'><input type='checkbox' checked={checked} disabled={representativeName === null}
+        onChange={e => onCheck(e.target.checked ? representativeName : null)} />ФИО в паспорте совпадает с ФИО из реестра</label>
       <small>Если ФИО различаются, завершите встречу без создания черновика.</small>
     </fieldset>}
     <div className='sc-row'>

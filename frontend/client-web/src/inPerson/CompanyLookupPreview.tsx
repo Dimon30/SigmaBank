@@ -33,7 +33,10 @@ function RegistryResult({ state, valid, showRepresentative, onRetry }: Props) {
         {company.representativeName?.trim() || 'ФИО в реестре не указано'}
       </Fact>}
     </div>
-    {showRepresentative && company.active && !company.representativeName?.trim() && <p>Для оформления очного черновика нужно ФИО из реестра.</p>}
+    {showRepresentative && company.active && !company.representativeName?.trim() && <>
+      <p>Пока в реестре нет ФИО, сверить паспорт нельзя. Попробуйте обновить сведения через несколько минут.</p>
+      <Button type='button' view='secondary' size={32} onClick={onRetry}>Обновить сведения по ИНН</Button>
+    </>}
     {!company.active && <p>Оформление доступно только для действующего бизнеса.</p>}
   </>;
 }

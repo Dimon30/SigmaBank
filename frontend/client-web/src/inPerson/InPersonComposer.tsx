@@ -18,7 +18,7 @@ function MeetingForm({ onNext }: { onNext: () => void }) {
   const products = useProducts(step === 'terms');
   const create = useCreateAgentDraft();
   const [inn, setInn] = useState('');
-  const [checked, setChecked] = useState(false);
+  const [passportName, setPassportName] = useState<string | null>(null);
   const termsInn = useRef('');
   const [loan, setLoan] = useState(emptyLoan);
   const [order, setOrder] = useState(emptyOrder);
@@ -33,8 +33,11 @@ function MeetingForm({ onNext }: { onNext: () => void }) {
   const validTerm = loan.termMonths !== null && product?.termOptions.includes(loan.termMonths);
   const recheckInn = create.error instanceof ApiError &&
     ['COMPANY_NOT_ACTIVE', 'REGISTRY_NOT_FOUND', 'REPRESENTATIVE_NAME_MISSING'].includes(create.error.code);
-  const validIdentity = purchaser ? purchase !== null : checked;
-  const ready = validIdentity && !recheckInn && validAmount && validTerm && product?.purposes.some(p => p.code === loan.purpose);
+  const validIdentity = purchaser ? purchase !== null : passportName !== null;
+  const otherPurpose = loan.purpose === 'OTHER';
+  const purposeDescription = (otherPurpose ? loan.otherPurpose : description).trim();
+  const validPurpose = product?.purposes.some(p => p.code === loan.purpose) && (!otherPurpose || purposeDescription.length > 0);
+  const ready = validIdentity && !recheckInn && validAmount && validTerm && validPurpose;
 
   const clearTerms = () => {
     pendingRequest.current = null;
@@ -47,8 +50,8 @@ function MeetingForm({ onNext }: { onNext: () => void }) {
     event.preventDefault();
     if (!ready || create.isPending || !loan.purpose || amount === null || loan.termMonths === null) return;
     const body: InPersonDraftRequest = {
-      inn, passportChecked: !purchaser && checked, productCode: loan.productCode, purpose: loan.purpose,
-      amount, termMonths: loan.termMonths, description: description.trim() || null, purchaseOrder: purchase,
+      inn, passportChecked: !purchaser && passportName !== null, productCode: loan.productCode, purpose: loan.purpose,
+      amount, termMonths: loan.termMonths, description: purposeDescription || null, purchaseOrder: purchase,
     };
     const signature = JSON.stringify(body);
     if (pendingRequest.current?.signature !== signature) pendingRequest.current = { signature, key: requestId() };
@@ -57,9 +60,9 @@ function MeetingForm({ onNext }: { onNext: () => void }) {
 
   if (create.isSuccess) return <MeetingInstructions role={role} onNext={onNext} />;
   if (step === 'identity') return <Card title='Очная встреча' aside={<span className='in-person-step'>Шаг 1 из 2</span>}>
-    <PassportStep inn={inn} role={role} checked={checked} onCheck={setChecked}
-      onInnChange={next => { setChecked(false); setInn(next); }}
-      onRoleChange={next => { clearTerms(); setChecked(false); setRole(next); }}
+    <PassportStep inn={inn} role={role} passportName={passportName} onCheck={setPassportName}
+      onInnChange={next => { setPassportName(null); setInn(next); }}
+      onRoleChange={next => { clearTerms(); setPassportName(null); setRole(next); }}
       onContinue={() => {
         if (termsInn.current !== inn) clearTerms();
         termsInn.current = inn;
@@ -71,7 +74,7 @@ function MeetingForm({ onNext }: { onNext: () => void }) {
     <form onSubmit={submit}>
       <fieldset disabled={create.isPending} className='in-person-form sc-stack'>
         <div className='in-person-verified'><strong>ИНН {inn}</strong>
-          <Button type='button' size={32} view='secondary' onClick={() => { create.reset(); setChecked(false); setStep('identity'); }}>Изменить ИНН</Button>
+          <Button type='button' size={32} view='secondary' onClick={() => { create.reset(); setPassportName(null); setStep('identity'); }}>Изменить ИНН</Button>
         </div>
         {purchaser && <PurchaseOrderFields value={order} product={product} onChange={setOrder} />}
         {products.isPending && <Loading text='Загружаем кредитные продукты…' />}
@@ -80,7 +83,7 @@ function MeetingForm({ onNext }: { onNext: () => void }) {
         {products.data && <LoanFields products={products.data} value={loan} onChange={setLoan} showAmount={!purchaser} />}
         {purchaser && validAmount && validTerm && loan.termMonths !== null &&
           <PaymentEstimate code={loan.productCode} amount={amount} termMonths={loan.termMonths} />}
-        {!purchaser && <Textarea label='Описание покупки или задачи' aria-label='Описание покупки или задачи' block maxLength={1000}
+        {!purchaser && !otherPurpose && <Textarea label='Описание покупки или задачи' aria-label='Описание покупки или задачи' block maxLength={1000}
           value={description} hint='Необязательно. Здесь указывают только сведения о покупке или задаче бизнеса.'
           onChange={(_, { value }) => setDescription(value)} />}
         {create.error && <ErrorPlate error={create.error} title={purchaser ? 'Не удалось сохранить заказ' : 'Не удалось подтвердить создание черновика'} />}

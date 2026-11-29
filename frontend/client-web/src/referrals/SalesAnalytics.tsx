@@ -29,7 +29,7 @@ export function SalesAnalytics({ portfolio, onShowAccrued, onShowActionRequired 
       </section>
       <section className='sales-metric' aria-label='Конверсия в договор'>
         <span>Конверсия в договор</span><strong>{summary.conversion == null ? '—' : percent.format(summary.conversion)}</strong>
-        <small>Договоры / все приглашения ({summary.total})</small>
+        <small>Договоры / все привлечения ({summary.total})</small>
       </section>
     </div>
 
@@ -47,7 +47,7 @@ export function SalesAnalytics({ portfolio, onShowAccrued, onShowActionRequired 
           <strong>Ожидают ответа клиента: {summary.actionRequired}</strong>
           <span>Посмотреть заявки <span aria-hidden='true'>→</span></span>
         </button>}
-        {!summary.total && <p className='sc-muted'>Создайте первое приглашение — здесь появятся этапы ваших сделок.</p>}
+        {!summary.total && <p className='sc-muted'>Начните очную встречу или создайте заказ для клиента.</p>}
       </Card>
       <Card title='Ваше вознаграждение'>
         <dl className='sales-reward-facts'>
@@ -55,11 +55,11 @@ export function SalesAnalytics({ portfolio, onShowAccrued, onShowActionRequired 
           <div><dt>Перечислено на счёт</dt><dd>Нет данных о выплатах</dd></div>
         </dl>
         <p className='sales-caption'>Начисление фиксируется после подписания кредитного договора. Оно не подтверждает перечисление денег на ваш счёт.</p>
-        <div className='sales-tariff'><strong>Тариф новых приглашений</strong><span>{tariffText(portfolio)}</span></div>
+        <div className='sales-tariff'><strong>Тариф вознаграждения</strong><span>{tariffText(portfolio)}</span></div>
         <details className='sales-rewards'>
           <summary>Все начисления <span>{summary.accrued.length}</span></summary>
           {summary.accrued.length ? <ul>{[...summary.accrued].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((item) => <li key={item.id}>
-            <div><strong>Приглашение № {referralNumber(item.id)}</strong><small>Создано {formatDateTime(item.createdAt)}</small></div>
+            <div><strong>Сделка № {referralNumber(item.id)}</strong><small>Создано {formatDateTime(item.createdAt)}</small></div>
             <strong>{item.rewardRub == null ? 'Сумма уточняется' : formatCommission(item.rewardRub)}</strong>
           </li>)}</ul> : <p className='sc-muted'>Начислений пока нет. После заключения первого договора сумма появится здесь.</p>}
         </details>
