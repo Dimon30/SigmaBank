@@ -68,7 +68,7 @@ export function InvitationPage() {
       subtitle='Войдите в кабинет компании, чтобы продолжить по приглашению.'
       roles={['CLIENT']} demoTitle='Вход в демо-кабинет клиента'
       register={<p>Нет учётной записи? <Link to={registerPath}>Зарегистрироваться в SigmaBank</Link></p>} />;
-    if (query.get('step') === 'register') return <RegisterPage loginPath={loginPath} />;
+    if (query.get('step') === 'register') return <RegisterPage successPath={path} loginPath={loginPath} />;
     return <GuestInvitation token={token} />;
   }
   if (user.role !== 'CLIENT') return <GuestInvitation token={token} />;

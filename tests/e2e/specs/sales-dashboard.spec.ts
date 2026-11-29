@@ -21,6 +21,7 @@ async function openDashboard(page: Page, mode: 'populated' | 'empty' | 'orders-e
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/v1/auth/me') return route.fulfill({ json: user });
+    if (path === '/api/v1/sales/in-person-drafts') return route.fulfill({ json: [] });
     if (path === '/api/v1/sales/referrals') {
       if (mode === 'portfolio-error') return route.fulfill({ status: 503, json: { message: 'Сервис временно недоступен' } });
       return route.fulfill({ json: { ...portfolio, items: mode === 'empty' ? [] : items } });

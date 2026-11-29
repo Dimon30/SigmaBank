@@ -2,40 +2,64 @@ package ru.smartcredit.api
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
-import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.web.servlet.get
-import org.springframework.test.web.servlet.multipart
 import org.springframework.test.web.servlet.post
+import ru.smartcredit.api.auth.UserRepository
 import ru.smartcredit.fns.TaxpayerId
 import tools.jackson.databind.JsonNode
-import java.awt.image.BufferedImage
-import java.io.ByteArrayOutputStream
-import javax.imageio.ImageIO
+import java.util.concurrent.Callable
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class RegistrationTest : ApiTest() {
+    @Autowired private lateinit var users: UserRepository
 
-    private fun body(inn: String, login: String, email: String, extra: String = "") = """
-        {"inn":"$inn","lastName":"воронов","firstName":"Алексей","middleName":"Иванович","position":"Генеральный директор",
+    private fun body(inn: String, login: String, email: String, position: String = "Генеральный директор") = """
+        {"inn":"$inn","lastName":"воронов","firstName":"Алексей","middleName":"Иванович","position":"$position",
          "phone":"8 (912) 345-67-89","email":"$email","login":"$login","password":"Vorona2026",
-         "personalDataConsent":true,"authorityConfirmed":true $extra}
+         "personalDataConsent":true,"authorityConfirmed":true}
     """.trimIndent()
-
-    private fun register(json: String) = mvc.multipart("/api/v1/auth/register") {
-        file(MockMultipartFile("request", "request.json", MediaType.APPLICATION_JSON_VALUE, json.toByteArray()))
-        file(MockMultipartFile("passportSpread", "spread.png", MediaType.IMAGE_PNG_VALUE, passportPhoto()))
-    }
 
     private fun json(s: String): JsonNode = apiJson(s)
 
-    private fun passportPhoto(): ByteArray = ByteArrayOutputStream().use { output ->
-        ImageIO.write(BufferedImage(640, 480, BufferedImage.TYPE_INT_RGB), "png", output)
-        output.toByteArray()
+    @Test
+    fun `параллельное одобрение двух заявок на один ИНН создаёт одну учётную запись`() {
+        val inn = TaxpayerId.completeCompany("019917879")
+        val logins = listOf("race-first", "race-second")
+        val ids = logins.map { login ->
+            val response = mvc.submitRegistration(body(inn, login, "$login@example.org")).andExpect {
+                status { isAccepted() }
+                jsonPath("$.status") { value("PENDING") }
+            }.andReturn().response
+            assertThat(users.findByLogin(login)).isNull()
+            json(response.contentAsString).get("id").asString()
+        }
+        val reviewer = tokenFor("analyst")
+        val start = CyclicBarrier(ids.size)
+        val pool = Executors.newFixedThreadPool(ids.size)
+        try {
+            val futures = ids.map { id ->
+                pool.submit(Callable {
+                    start.await(10, TimeUnit.SECONDS)
+                    mvc.approveRegistration(id, reviewer).andReturn().response
+                })
+            }
+            val responses = futures.map { it.get(20, TimeUnit.SECONDS) }
+            assertThat(responses.map { it.status }).containsExactlyInAnyOrder(204, 409)
+            val conflict = responses.single { it.status == 409 }
+            assertThat(json(conflict.contentAsString).get("code").asString()).isEqualTo("COMPANY_ALREADY_REGISTERED")
+            assertThat(logins.mapNotNull(users::findByLogin)).hasSize(1)
+        } finally {
+            pool.shutdownNow()
+        }
     }
 
     @Test
-    fun `регистрация — заявка ожидает проверки, после одобрения создаётся учётка`() {
-        val inn = TaxpayerId.completeCompany("019910099")
+    fun `регистрация компании из ЕГРЮЛ открывает кабинет после одобрения банком`() {
+        val inn = TaxpayerId.completeCompany("019923456")
         mvc.get("/api/v1/auth/registration/company") { param("inn", inn) }.andExpect {
             status { isOk() }
             jsonPath("$.kind") { value("UL") }
@@ -45,24 +69,19 @@ class RegistrationTest : ApiTest() {
             jsonPath("$.positions[0]") { value("Генеральный директор") }
         }
 
-        val response = register(body(inn, "a.voronov", "a.voronov@example.com").replace("Генеральный директор", "Руководитель отдела закупок")).andExpect { status { isAccepted() } }
-            .andReturn().response.contentAsString
-        val id = json(response).get("id").asString()
-        val accessToken = json(response).get("accessToken").asString()
-        assertThat(json(response).get("status").asString()).isEqualTo("PENDING")
-
-        mvc.post("/api/v1/auth/registration-requests/$id/status") {
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"accessToken":"$accessToken"}"""
-        }.andExpect {
-            status { isOk() }
+        val submitted = mvc.submitRegistration(body(inn, "a.voronov", "a.voronov@example.com", "Руководитель отдела закупок")).andExpect {
+            status { isAccepted() }
             jsonPath("$.status") { value("PENDING") }
-        }
-
-        mvc.post("/api/v1/auth/login") {
+        }.andReturn().response.contentAsString.let(::json)
+        val id = submitted.get("id").asString()
+        val trackingToken = submitted.get("accessToken").asString()
+        fun track() = mvc.post("/api/v1/auth/registration-requests/$id/status") {
             contentType = MediaType.APPLICATION_JSON
-            content = """{"login":"a.voronov","password":"Vorona2026"}"""
-        }.andExpect { status { isUnauthorized() } }
+            content = """{"accessToken":"$trackingToken"}"""
+        }
+        track().andExpect { status { isOk() }; jsonPath("$.status") { value("PENDING") } }
+        assertThat(users.findByLogin("a.voronov")).isNull()
+        mvc.registrationLogin("a.voronov", "Vorona2026").andExpect { status { isUnauthorized() } }
 
         val bankToken = tokenFor("analyst")
         val queueResponse = mvc.get("/api/v1/bank/registration-requests") {
@@ -84,35 +103,26 @@ class RegistrationTest : ApiTest() {
             content { contentType(MediaType.IMAGE_JPEG) }
         }
 
-        mvc.post("/api/v1/bank/registration-requests/$id/decision") {
-            header("Authorization", "Bearer $bankToken")
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"approved":true,"rejectionMessage":null}"""
-        }.andExpect { status { isNoContent() } }
-
-        mvc.post("/api/v1/auth/registration-requests/$id/status") {
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"accessToken":"$accessToken"}"""
-        }.andExpect { jsonPath("$.status") { value("APPROVED") } }
-
+        mvc.approveRegistration(id, bankToken).andExpect { status { isNoContent() } }
+        track().andExpect { status { isOk() }; jsonPath("$.status") { value("APPROVED") } }
         mvc.get("/api/v1/bank/registration-requests/$id/passport/2") {
             header("Authorization", "Bearer $bankToken")
         }.andExpect { status { isNotFound() } }
 
-        val token = mvc.post("/api/v1/auth/login") {
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"login":"A.Voronov","password":"Vorona2026"}"""
-        }.andExpect { status { isOk() } }.andReturn().response.contentAsString.let { json(it).get("accessToken").asString() }
+        val session = mvc.registrationLogin("A.Voronov", "Vorona2026").andExpect {
+            status { isOk() }
+            jsonPath("$.user.fullName") { value("Воронов Алексей Иванович") }
+        }.andReturn().response.contentAsString
+        val token = json(session).get("accessToken").asString()
 
         mvc.get("/api/v1/client/company") { header("Authorization", "Bearer $token") }.andExpect {
             status { isOk() }
             jsonPath("$.inn") { value(inn) }
             jsonPath("$.headName") { exists() }
         }
-
-        // После одобрения повторно подключить компанию нельзя — нужно войти
+        // Повторно подключить ту же компанию нельзя — нужно войти
         mvc.get("/api/v1/auth/registration/company") { param("inn", inn) }.andExpect { jsonPath("$.alreadyRegistered") { value(true) } }
-        register(body(inn, "a.voronov2", "other@example.com")).andExpect {
+        mvc.submitRegistration(body(inn, "a.voronov2", "other@example.com")).andExpect {
             status { isConflict() }
             jsonPath("$.code") { value("COMPANY_ALREADY_REGISTERED") }
         }
@@ -120,7 +130,7 @@ class RegistrationTest : ApiTest() {
 
     @Test
     fun `ошибки по каждому полю, ИНН с неверной контрольной суммой`() {
-        val response = register("{}").andExpect {
+        val response = mvc.submitRegistration("{}").andExpect {
             status { isBadRequest() }
             jsonPath("$.code") { value("VALIDATION_ERROR") }
         }.andReturn().response.contentAsString
@@ -128,7 +138,7 @@ class RegistrationTest : ApiTest() {
         assertThat(fields).contains("inn", "lastName", "firstName", "position", "phone", "email", "login", "password",
             "personalDataConsent", "authorityConfirmed")
 
-        val valid = TaxpayerId.completeCompany("770765432")
+        val valid = TaxpayerId.completeCompany("019965432")
         val broken = valid.dropLast(1) + ((valid.last().digitToInt() + 1) % 10)
         mvc.get("/api/v1/auth/registration/company") { param("inn", broken) }.andExpect {
             status { isBadRequest() }
@@ -138,11 +148,11 @@ class RegistrationTest : ApiTest() {
 
     @Test
     fun `занятый логин и уже подключённая демо-компания`() {
-        register(body(TaxpayerId.completeCompany("019910088"), "analyst", "new@example.com")).andExpect {
+        mvc.submitRegistration(body(TaxpayerId.completeCompany("019922333"), "analyst", "new@example.com")).andExpect {
             status { isConflict() }
             jsonPath("$.code") { value("LOGIN_TAKEN") }
         }
-        register(body("0199100220", "metal.owner", "metal@example.com")).andExpect {
+        mvc.submitRegistration(body("0199100220", "metal.owner", "metal@example.com")).andExpect {
             status { isConflict() }
             jsonPath("$.code") { value("COMPANY_ALREADY_REGISTERED") }
         }

@@ -63,7 +63,7 @@ export function RegistrationReviewPage() {
                     className={`sc-registration-review__item ${selected.id === item.id ? 'is-active' : ''}`} onClick={() => setSelectedId(item.id)}>
                     <strong>{item.companyName}</strong>
                     <span>{item.applicantName}</span>
-                    <small>{formatDateTime(item.submittedAt)}</small>
+                    <small>{item.inn} · {formatDateTime(item.submittedAt)}</small>
                   </button>
                 ))}
               </div>

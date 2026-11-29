@@ -88,7 +88,7 @@ export function OrderCheckoutPage() {
   if (!user && query.get('step') === 'login') return <LoginScreen product='Кредит на покупку' title='Вход в SigmaBank'
     subtitle='После входа вы вернётесь к расчёту своего заказа.' roles={['CLIENT']} demoTitle='Кабинет компании'
     register={<p>Нет учётной записи? <Link to={registerPath}>Зарегистрироваться в SigmaBank</Link></p>} />;
-  if (!user && query.get('step') === 'register') return <RegisterPage loginPath={loginPath} />;
+  if (!user && query.get('step') === 'register') return <RegisterPage successPath={path} loginPath={loginPath} />;
   if (query.has('step')) return <Navigate replace to={path} />;
   return <OrderLanding key={token} token={token} />;
 }

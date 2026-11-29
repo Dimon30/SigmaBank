@@ -35,7 +35,7 @@ class ClientAssistantTest {
     private val companyId = UUID.randomUUID()
     private val user = CurrentUser(UUID.randomUUID(), Role.CLIENT, companyId, "Клиент")
     private val applications = mockk<ApplicationRepository>()
-    private val access = ApplicationAccess(applications)
+    private val access = ApplicationAccess(applications, mockk(relaxUnitFun = true))
     private val parser = mockk<AssistantService>()
     private val service = ClientAssistantService(access, parser)
     private val now = OffsetDateTime.now()

@@ -150,6 +150,7 @@ test('заказ агента → предложение банка → выда
   try {
     await agent.goto(clientUrl + '/sales/login');
     await agent.getByRole('button', { name: /Анна Орлова/ }).click();
+    await agent.getByRole('link', { name: 'Заказы магазина', exact: true }).click();
     const moduleQuantity = agent.getByRole('group', { name: 'Модуль автоматической подачи' }).getByRole('combobox');
     await moduleQuantity.click();
     await agent.getByRole('option', { name: 'Не включать' }).click();
@@ -224,6 +225,7 @@ test('оплата покупки своими средствами закрыв
   try {
     await agent.goto(clientUrl + '/sales/login');
     await agent.getByRole('button', { name: /Анна Орлова/ }).click();
+    await agent.getByRole('link', { name: 'Заказы магазина', exact: true }).click();
     const orderCard = agent.getByRole('listitem').filter({ hasText: number });
     await expect(orderCard).toContainText('Заказ создан');
     await expect(orderCard).not.toContainText(/приглаш/i);

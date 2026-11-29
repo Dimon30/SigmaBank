@@ -52,7 +52,7 @@ export function CreateReferral({ portfolio }: { portfolio: ReferralPortfolio | u
     mutationFn: (requestKey: string) => unwrap(api.POST('/api/v1/sales/referrals', {
       params: { header: { 'Idempotency-Key': requestKey } },
     })),
-    onSuccess: () => void cache.invalidateQueries({ queryKey: referralsKey }),
+    onSuccess: () => void cache.invalidateQueries({ queryKey: referralsKey(user), exact: true }),
   });
   const run = (requestKey: string) => {
     setKey(requestKey);

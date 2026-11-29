@@ -6,6 +6,7 @@ import ru.smartcredit.api.common.UnprocessableException
 import ru.smartcredit.api.company.CompanyRepository
 import ru.smartcredit.fns.EntityStatus
 import ru.smartcredit.fns.RegistryExtract
+import java.util.UUID
 
 @Service
 internal class RegistrationEligibility(private val companies: CompanyRepository, private val users: UserRepository) {
@@ -13,11 +14,11 @@ internal class RegistrationEligibility(private val companies: CompanyRepository,
         if (extract.status != EntityStatus.ACTIVE) {
             throw UnprocessableException("COMPANY_NOT_ACTIVE", "По данным реестра компания не действует — подключить её к кабинету нельзя")
         }
-        companies.findByInn(inn)?.let {
-            if (users.countClients(it.id) > 0) {
-                throw ConflictException("COMPANY_ALREADY_REGISTERED",
-                    "Компания уже подключена к кабинету — войдите под учётной записью, созданной при подключении")
-            }
-        }
+        companies.findByInn(inn)?.let { users.requireCompanyAvailable(it.id) }
     }
+}
+
+internal fun UserRepository.requireCompanyAvailable(companyId: UUID) {
+    if (countClients(companyId) > 0) throw ConflictException("COMPANY_ALREADY_REGISTERED",
+        "Компания уже подключена к кабинету — войдите под учётной записью, созданной при подключении")
 }

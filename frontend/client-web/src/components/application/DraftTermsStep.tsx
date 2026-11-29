@@ -50,6 +50,7 @@ export function DraftTermsStep({
         />
         <MoneyField
           label='Сумма'
+          precision={2}
           value={draft.amount}
           error={problemFor('amount')}
           onValidationChange={(message) => onInputProblem('amount', message)}

@@ -20,7 +20,7 @@ class EventStreamCapacityTest {
     private val events = mockk<EventRepository> {
         every { listSince(any(), any(), any()) } returns emptyList()
     }
-    private fun stream(total: Int = 16, perUser: Int = 2) = EventStream(events, mockk(), mockk(), mockk(),
+    private fun stream(total: Int = 16, perUser: Int = 2) = EventStream(events, mockk(), mockk(), mockk(), mockk(),
         AppProperties(events = AppProperties.Events(total, perUser)))
     private fun user() = CurrentUser(UUID.randomUUID(), Role.CLIENT, UUID.randomUUID(), "Тест")
 

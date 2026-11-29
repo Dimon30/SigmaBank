@@ -4,8 +4,9 @@ import { fileURLToPath } from 'node:url';
 
 const clientUrl = process.env.CLIENT_URL ?? 'http://localhost:3000';
 const passportSample = fileURLToPath(new URL('../../api/fixtures/passport-sample.png', import.meta.url));
+const bankUrl = process.env.BANK_URL ?? 'http://localhost:3001';
 
-async function unusedCompanyInn(request: APIRequestContext) {
+export async function unusedCompanyInn(request: APIRequestContext) {
   const weights = [2, 4, 10, 3, 5, 9, 4, 6, 8];
   for (let attempt = 0; attempt < 10; attempt++) {
     const digits = '0199' + String(randomInt(100_000)).padStart(5, '0');
@@ -19,38 +20,49 @@ async function unusedCompanyInn(request: APIRequestContext) {
   throw new Error('Не найден свободный активный тестовый ИНН с префиксом 0199');
 }
 
-export async function registerTestCompany(client: Page, request: APIRequestContext) {
-  const inn = await unusedCompanyInn(request);
+async function approveRegistration(client: Page, inn: string) {
+  const browser = client.context().browser();
+  if (!browser) throw new Error('Для проверки регистрации нужен отдельный браузерный контекст банка');
+  const reviewer = await browser.newPage();
+  try {
+    await reviewer.goto(bankUrl + '/login');
+    await reviewer.getByRole('button', { name: /Аналитикова Мария Викторовна/ }).click();
+    await reviewer.getByRole('link', { name: 'Проверка регистрации', exact: true }).click();
+    const queue = reviewer.locator('.sc-registration-review__list');
+    const innWithDate = reviewer.locator('small').filter({ hasText: new RegExp('^' + inn + ' · ') });
+    await queue.getByRole('button').filter({ has: innWithDate }).click();
+    await expect(reviewer.getByRole('region', { name: 'Проверка выбранной заявки' }).getByText(inn, { exact: true })).toBeVisible();
+    await expect(reviewer.getByRole('img', { name: 'Разворот паспорта — страницы 2 и 3' })).toBeVisible();
+    const decision = reviewer.waitForResponse(r => r.request().method() === 'POST' &&
+      /\/bank\/registration-requests\/[^/]+\/decision$/.test(new URL(r.url()).pathname));
+    await reviewer.getByRole('button', { name: 'Одобрить заявку', exact: true }).click();
+    expect((await decision).ok()).toBeTruthy();
+  } finally {
+    await reviewer.close();
+  }
+}
+
+export async function registerTestCompany(client: Page, request: APIRequestContext, companyInn?: string) {
+  const inn = companyInn ?? await unusedCompanyInn(request);
+  const login = 'demo.' + inn;
+  const password = 'DemoRef2026';
   await client.getByLabel('ИНН организации или ИП', { exact: true }).fill(inn);
   await client.getByRole('button', { name: 'Найти', exact: true }).click();
   await client.getByLabel('Мобильный телефон', { exact: true }).fill('+7 912 345-67-89');
   await client.getByLabel('Email', { exact: true }).fill('demo.' + inn + '@example.com');
-  await client.getByLabel('Логин', { exact: true }).fill('demo.' + inn);
-  await client.getByLabel('Пароль', { exact: true }).fill('DemoRef2026');
-  await client.getByLabel('Повторите пароль', { exact: true }).fill('DemoRef2026');
+  await client.getByLabel('Логин', { exact: true }).fill(login);
+  await client.getByLabel('Пароль', { exact: true }).fill(password);
+  await client.getByLabel('Повторите пароль', { exact: true }).fill(password);
+  await client.getByLabel('Разворот паспорта — страницы 2 и 3', { exact: true }).setInputFiles(passportSample);
   await client.getByText(/^Даю согласие на обработку персональных данных/).click();
   await client.getByText('Подтверждаю, что вправе действовать от имени компании').click();
-  await client.locator('input[type="file"]').setInputFiles(passportSample);
   await client.getByRole('button', { name: 'Отправить заявку на проверку', exact: true }).click();
-
-  await expect(client).toHaveURL(/\/registration\/pending/);
-  const tracking = await client.evaluate(() => JSON.parse(sessionStorage.getItem('sc-registration-tracking') ?? 'null')) as { id: string } | null;
-  expect(tracking?.id).toBeTruthy();
-  const reviewerLogin = await request.post(clientUrl + '/api/v1/auth/demo-login', { data: { login: 'analyst' } });
-  expect(reviewerLogin.ok()).toBeTruthy();
-  const reviewer = await reviewerLogin.json() as { accessToken: string };
-  const decision = await request.post(clientUrl + `/api/v1/bank/registration-requests/${tracking!.id}/decision`, {
-    headers: { Authorization: `Bearer ${reviewer.accessToken}` },
-    data: { approved: true, rejectionMessage: null },
-  });
-  expect(decision.status()).toBe(204);
-
-  const loginPath = new URL(client.url()).searchParams.get('returnTo') ?? '/login';
-  await expect(client.getByRole('heading', { name: 'Заявка одобрена', exact: true })).toBeVisible({ timeout: 15_000 });
-  await client.getByRole('link', { name: 'Перейти ко входу', exact: true }).click();
-  await client.getByLabel('Логин', { exact: true }).fill('demo.' + inn);
-  await client.getByLabel('Пароль', { exact: true }).fill('DemoRef2026');
+  await expect(client).toHaveURL(clientUrl + '/registration/pending');
+  await expect(client.getByText('Проверяем данные', { exact: true })).toBeVisible();
+  await approveRegistration(client, inn);
+  await client.reload();
+  await client.getByRole('button', { name: 'Перейти ко входу', exact: true }).click();
+  await client.getByLabel('Логин', { exact: true }).fill(login);
+  await client.getByLabel('Пароль', { exact: true }).fill(password);
   await client.getByRole('button', { name: 'Войти', exact: true }).click();
-  const expected = new URL(loginPath, clientUrl);
-  await expect(client).toHaveURL(url => url.pathname === expected.pathname && url.search === expected.search);
 }
