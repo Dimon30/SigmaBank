@@ -14,14 +14,19 @@ const orders = [{ id: items[7]!.id, number: 'ЗК-00042', source: 'AGENT', merch
   totalRub: 5000000, expiresAt: '2026-12-20T10:00:00Z', paymentStatus: 'PAID',
   paymentReference: 'test', paymentAccount: '', paymentBic: '', paymentBank: '' }];
 
-async function openDashboard(page: Page, mode: 'populated' | 'empty' | 'orders-error' | 'portfolio-error' = 'populated') {
+async function openDashboard(page: Page, mode: 'populated' | 'empty' | 'orders-error' | 'portfolio-error' | 'in-person' = 'populated') {
   await page.addInitScript((user) => sessionStorage.setItem('sc-client-session', JSON.stringify({
     user, accessToken: 'dashboard-test-token', expiresAt: '2099-01-01T00:00:00Z',
   })), user);
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/v1/auth/me') return route.fulfill({ json: user });
-    if (path === '/api/v1/sales/in-person-drafts') return route.fulfill({ json: [] });
+    if (path === '/api/v1/products') return route.fulfill({ json: [] });
+    if (path === '/api/v1/sales/in-person-drafts') {
+      const draft = { id: items[2]!.id, status: 'ACCEPTED', inn: '0199100220', createdAt: '2026-11-20T10:00:00Z',
+        productCode: 'EXPRESS', purpose: 'WORKING_CAPITAL', amount: 500000, termMonths: 12, description: 'Покупка двигателя' };
+      return route.fulfill({ json: mode === 'in-person' ? [draft] : [] });
+    }
     if (path === '/api/v1/sales/referrals') {
       if (mode === 'portfolio-error') return route.fulfill({ status: 503, json: { message: 'Сервис временно недоступен' } });
       return route.fulfill({ json: { ...portfolio, items: mode === 'empty' ? [] : items } });
@@ -101,4 +106,28 @@ test('сбой портфеля не подменяет финансовую с�
   await expect(page.getByText('Не удалось обновить результаты.', { exact: false })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Начислено вознаграждений' })).toHaveCount(0);
   await expect(page.getByRole('listitem').filter({ hasText: 'ЗК-00042' })).toBeVisible();
+});
+
+test('принятый очный черновик учитывается один раз и доступен по ИНН на сводке', async ({ page }) => {
+  await openDashboard(page, 'in-person');
+  await expect(page.getByRole('status')).toContainText('Найдено: 9');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Черновик № A0000002' })).toContainText('Покупка двигателя');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Приглашение № A0000002' })).toHaveCount(0);
+  await page.getByLabel('Поиск по сделкам').fill('0199100220');
+  await expect(page.getByRole('status')).toContainText('Найдено: 1');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Черновик № A0000002' })).toBeVisible();
+});
+
+test('агент сохраняет созданную ссылку при переходе между сводкой и приглашениями', async ({ page }) => {
+  await openDashboard(page);
+  await page.route('**/api/v1/sales/referrals', route => route.request().method() === 'POST'
+    ? route.fulfill({ json: { ...items[0], expiresAt: '2099-01-01T00:00:00Z', token: 'overview-invitation' } })
+    : route.fallback());
+  await page.getByRole('button', { name: 'Создать приглашение', exact: true }).click();
+  const link = page.getByRole('textbox', { name: 'Ссылка для клиента' });
+  await expect(link).toHaveValue(url + '/referral/overview-invitation');
+  await page.getByRole('link', { name: 'Приглашения', exact: true }).click();
+  await expect(link).toHaveValue(url + '/referral/overview-invitation');
+  await page.getByRole('link', { name: 'Обзор результатов', exact: true }).click();
+  await expect(link).toHaveValue(url + '/referral/overview-invitation');
 });
