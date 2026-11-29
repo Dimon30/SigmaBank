@@ -70,3 +70,5 @@ export type DashboardData = S['Dashboard'];
 export type ParsedTask = S['ParsedTask'];
 export type Explanation = S['Explanation'];
 export type DossierSummary = S['DossierSummary'];
+
+export type CompanyProfileUpdate = components['schemas']['CompanyProfileUpdate'];

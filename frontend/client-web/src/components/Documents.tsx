@@ -1,7 +1,7 @@
 import { Button } from '@alfalab/core-components-button';
 import { useState, type DragEvent } from 'react';
 import { DocumentItem, ErrorPlate, formatMoney, type ApplicationView, type DocumentView } from '@smartcredit/shared';
-import { useAccountingDocuments, useDeleteDocument, useDownloadDocument } from '../api';
+import { useAccountingDocuments, useDeleteDocument, useDownloadDocument, useDownloadSampleRevenue } from '../api';
 import { useDocumentUpload } from '../hooks/useDocumentUpload';
 
 const ACCEPT = '.pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg';
@@ -9,6 +9,8 @@ const ACCEPT = '.pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg';
 /** Загрузка документов: перетаскиванием, выбором файла или из бухгалтерии клиента. */
 export function DocumentUpload({ appId, onUploaded }: { appId: string; onUploaded?: (doc: DocumentView) => void }) {
   const accounting = useAccountingDocuments();
+  const sample = useDownloadSampleRevenue();
+  const sources = accounting.data?.filter(document => document.form !== 'TEST_REVENUE') ?? [];
   const { busy, error, uploadFiles, attachDocument } = useDocumentUpload(appId, onUploaded);
   const [over, setOver] = useState(false);
   const drop = (e: DragEvent) => {
@@ -45,10 +47,18 @@ export function DocumentUpload({ appId, onUploaded }: { appId: string; onUploade
           Отчёт о финансовых результатах или декларация по УСН · PDF, PNG или JPEG до 10 МБ · подойдёт и фото страницы
         </span>
       </label>
-      {(accounting.data?.length ?? 0) > 0 && (
+      {accounting.data?.some(document => document.form === 'TEST_REVENUE') && <div className='sc-upload__sample'>
+        <span className='sc-muted'>Для проверки загрузки: PDF с тестовой выручкой и ИНН вашей компании.</span>
+        <div className='sc-row'>
+          <Button view='secondary' size={40} loading={sample.isPending} onClick={() => sample.mutate()}>Скачать тестовый файл с выручкой</Button>
+          <Button view='text' size={40} disabled={busy} onClick={() => void attachDocument({ form: 'TEST_REVENUE', format: 'pdf' })}>Прикрепить тестовый файл</Button>
+        </div>
+      </div>}
+      {sample.error && <ErrorPlate error={sample.error} title='Не удалось скачать тестовый файл' />}
+      {sources.length > 0 && (
         <div className='sc-upload__accounting'>
           <span className='sc-muted'>Из вашей бухгалтерии:</span>
-          {accounting.data?.map((d) => (
+          {sources.map((d) => (
             <span key={d.form} className='sc-upload__source'>
               <Button
                 view='secondary'

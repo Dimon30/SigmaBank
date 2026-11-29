@@ -11,6 +11,7 @@ import {
   ApiError,
   API_AVAILABLE,
   Fact,
+  MobilePhoneInput,
   apiFetch,
   formatDate,
   fieldProblems,
@@ -53,8 +54,8 @@ export function RegisterPage({ loginPath = '/login' }: { loginPath?: string }) {
   const [form, setForm] = useState<RegistrationRequest>(EMPTY);
   const [repeat, setRepeat] = useState('');
   const [company, setCompany] = useState<RegistrationCompany | null>(null);
-  const [passportPage2, setPassportPage2] = useState<File | null>(null);
-  const [passportPage3, setPassportPage3] = useState<File | null>(null);
+  const [passportSpread, setPassportSpread] = useState<File | null>(null);
+  const [otherPosition, setOtherPosition] = useState(false);
   const [problems, setProblems] = useState<FieldProblem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'lookup' | 'submit' | null>(null);
@@ -85,6 +86,7 @@ export function RegisterPage({ loginPath = '/login' }: { loginPath?: string }) {
       const found = await unwrap(api.GET('/api/v1/auth/registration/company', { params: { query: { inn } } }));
       if (generation !== lookupGeneration.current) return;
       setCompany(found);
+      setOtherPosition(false);
       set({ position: found.positions[0] ?? '' });
       prefillHead(found, found.positions[0] ?? '');
     } catch (e) {
@@ -107,12 +109,8 @@ export function RegisterPage({ loginPath = '/login' }: { loginPath?: string }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!API_AVAILABLE || submitting.current) return;
-    if (!passportPage2 || !passportPage3) {
-      setProblems((ps) => [
-        ...ps.filter((p) => p.field !== 'passportPage2' && p.field !== 'passportPage3'),
-        ...(!passportPage2 ? [{ field: 'passportPage2', message: 'Загрузите фото 2-й страницы паспорта' }] : []),
-        ...(!passportPage3 ? [{ field: 'passportPage3', message: 'Загрузите фото 3-й страницы паспорта' }] : []),
-      ]);
+    if (!passportSpread) {
+      setProblems((ps) => [...ps.filter((p) => p.field !== 'passportSpread'), { field: 'passportSpread', message: 'Загрузите одно фото разворота паспорта со страницами 2 и 3' }]);
       return;
     }
     if (form.password !== repeat) {
@@ -125,8 +123,7 @@ export function RegisterPage({ loginPath = '/login' }: { loginPath?: string }) {
     try {
       const body = new FormData();
       body.append('request', new Blob([JSON.stringify(form)], { type: 'application/json' }), 'request.json');
-      body.append('passportPage2', passportPage2, passportPage2.name);
-      body.append('passportPage3', passportPage3, passportPage3.name);
+      body.append('passportSpread', passportSpread, passportSpread.name);
       const response = await apiFetch('/auth/register', registrationSubmission, { method: 'POST', body });
       sessionStorage.setItem(REGISTRATION_TRACKING_KEY, JSON.stringify({ id: response.id, accessToken: response.accessToken }));
       const pendingPath = '/registration/pending' + (loginPath === '/login' ? '' : `?returnTo=${encodeURIComponent(loginPath)}`);
@@ -227,28 +224,30 @@ export function RegisterPage({ loginPath = '/login' }: { loginPath?: string }) {
                   label='Должность'
                   block
                   disabled={busy === 'submit'}
-                  options={company.positions.map((p) => ({ key: p, content: p }))}
-                  selected={form.position || null}
+                  options={[...company.positions.map((p) => ({ key: p, content: p })), { key: '__other', content: 'Другое' }]}
+                  selected={otherPosition ? '__other' : form.position || null}
                   {...(problem('position') ? { error: problem('position') } : {})}
                   onChange={({ selected }) => {
                     if (!selected) return;
-                    set({ position: selected.key });
-                    prefillHead(company, selected.key);
+                    const other = selected.key === '__other';
+                    setOtherPosition(other);
+                    set({ position: other ? '' : selected.key });
+                    if (!other) prefillHead(company, selected.key);
                   }}
                 />
-                <Input
+                <MobilePhoneInput
                   label='Мобильный телефон'
-                  hint='+7 9XX XXX-XX-XX'
+                  hint='+7 (900) 253-34-43'
                   block
                   disabled={busy === 'submit'}
-                  inputMode='tel'
                   value={form.phone}
                   error={problem('phone')}
                   autoComplete='tel'
-                  onChange={(_, { value }) => set({ phone: value })}
+                  onChange={(value) => set({ phone: value })}
                 />
                 <Input label='Email' block disabled={busy === 'submit'} inputMode='email' value={form.email} error={problem('email')} autoComplete='email' onChange={(_, { value }) => set({ email: value })} />
               </div>
+              {otherPosition && <Input label='Укажите должность' block disabled={busy === 'submit'} value={form.position} maxLength={100} error={problem('position')} autoComplete='organization-title' onChange={(_, { value }) => set({ position: value })} />}
             </section>
 
             <section className='sc-register__section'>
@@ -256,32 +255,22 @@ export function RegisterPage({ loginPath = '/login' }: { loginPath?: string }) {
                 3. Фото паспорта
               </Typography.Title>
               <Typography.Text view='primary-small' color='secondary' tag='p'>
-                Загрузите чёткие фото страниц 2 и 3. Они будут зашифрованы и удалены после решения банка.
+                Загрузите одно чёткое фото разворота паспорта: страницы 2 и 3 должны быть целиком видны на одном снимке.
               </Typography.Text>
-              <div className='sc-grid sc-grid--2 sc-passport-upload'>
+              <div className='sc-passport-upload'>
                 <label className='sc-passport-upload__field'>
-                  <span>Страница 2</span>
+                  <span>Разворот паспорта — страницы 2 и 3</span>
                   <input type='file' accept='image/jpeg,image/png' capture='environment' disabled={busy === 'submit'} onChange={(event) => {
                     const file = event.currentTarget.files?.[0] ?? null;
-                    setPassportPage2(file);
-                    setProblems((ps) => ps.filter((p) => p.field !== 'passportPage2'));
+                    setPassportSpread(file);
+                    setProblems((ps) => ps.filter((p) => p.field !== 'passportSpread'));
                   }} />
-                  {passportPage2 && <small>{passportPage2.name}</small>}
-                  {problem('passportPage2') && <small className='sc-passport-upload__error'>{problem('passportPage2')}</small>}
-                </label>
-                <label className='sc-passport-upload__field'>
-                  <span>Страница 3</span>
-                  <input type='file' accept='image/jpeg,image/png' capture='environment' disabled={busy === 'submit'} onChange={(event) => {
-                    const file = event.currentTarget.files?.[0] ?? null;
-                    setPassportPage3(file);
-                    setProblems((ps) => ps.filter((p) => p.field !== 'passportPage3'));
-                  }} />
-                  {passportPage3 && <small>{passportPage3.name}</small>}
-                  {problem('passportPage3') && <small className='sc-passport-upload__error'>{problem('passportPage3')}</small>}
+                  {passportSpread && <small>{passportSpread.name}</small>}
+                  {problem('passportSpread') && <small className='sc-passport-upload__error'>{problem('passportSpread')}</small>}
                 </label>
               </div>
               <Typography.Text view='secondary-small' color='secondary' tag='p'>
-                JPG или PNG, до 5 МБ на фото. Проверьте, чтобы текст и фотография были хорошо видны.
+                JPG или PNG, до 5 МБ. Проверьте, чтобы текст и фотография были хорошо видны.
               </Typography.Text>
             </section>
 
@@ -330,7 +319,7 @@ export function RegisterPage({ loginPath = '/login' }: { loginPath?: string }) {
 
             <section className='sc-register__section'>
               <Checkbox
-                label='Даю согласие на обработку персональных данных для проверки заявки. Фото страниц паспорта хранятся в зашифрованном виде и удаляются после решения банка.'
+                label='Даю согласие на обработку персональных данных для проверки заявки. Фото паспорта хранится в зашифрованном виде.'
                 disabled={busy === 'submit'}
                 checked={form.personalDataConsent}
                 error={problem('personalDataConsent')}
@@ -350,7 +339,7 @@ export function RegisterPage({ loginPath = '/login' }: { loginPath?: string }) {
                 {error}
               </Plate>
             )}
-            <Button type='submit' view='accent' block loading={busy === 'submit'} disabled={busy === 'submit' || !passportPage2 || !passportPage3}>
+            <Button type='submit' view='accent' block loading={busy === 'submit'} disabled={busy === 'submit' || !passportSpread}>
               Отправить заявку на проверку
             </Button>
           </>

@@ -146,6 +146,23 @@ class ApplicationSubmissionPolicyTest {
         )
     }
 
+    @Test
+    fun `необязательные финансы проверяются при заполнении и убыток допустим`() {
+        val valid = mapper.readTree("""{"finance":{"annualRevenue":12000000,"monthlyLoanPayments":0,"netProfit":-100000,"employees":0},"confirmations":{"dataAccurate":true}}""")
+        assertThat(policy.validate(app, product, valid)).isEmpty()
+        val invalid = mapper.readTree("""{"finance":{"annualRevenue":12000000,"monthlyLoanPayments":0,"netProfit":"abc","employees":1.5},"confirmations":{"dataAccurate":true}}""")
+        assertThat(policy.validate(app, product, invalid).map { it.field }).containsExactly("form.finance.netProfit", "form.finance.employees")
+    }
+
+    @Test
+    fun `частичный необязательный залог и неизвестный тип не проходят отправку`() {
+        val optional = product.copy(collateral = Collateral.OPTIONAL)
+        assertThat(policy.validate(app, optional, form(collateral = """{"type":"EQUIPMENT"}""")).map { it.field })
+            .containsExactly("form.collateral.value")
+        assertThat(policy.validate(app, optional, form(collateral = """{"type":"UNKNOWN","value":100000}""")).map { it.field })
+            .containsExactly("form.collateral.type")
+    }
+
     private fun form(
         revenue: String = "9600000", payments: String = "0", collateral: String = "{}",
         guarantee: String = "false", accurate: String = "true",

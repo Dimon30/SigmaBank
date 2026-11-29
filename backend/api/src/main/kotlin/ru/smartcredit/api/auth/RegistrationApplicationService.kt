@@ -38,6 +38,7 @@ data class RegistrationReviewItem(
     val phone: String,
     val email: String,
     val submittedAt: OffsetDateTime,
+    val hasSeparatePassportPages: Boolean,
 )
 
 private data class StoredRegistrationApplicant(
@@ -58,10 +59,9 @@ class RegistrationApplicationService internal constructor(
     private val eligibility: RegistrationEligibility,
     private val writer: RegistrationWriter,
 ) {
-    fun submit(request: RegistrationRequest, passportPage2: MultipartFile, passportPage3: MultipartFile): RegistrationSubmitted {
+    fun submit(request: RegistrationRequest, passportSpread: MultipartFile): RegistrationSubmitted {
         val prepared = preparation.prepare(request)
-        val page2 = imageProcessor.process(passportPage2.bytes, 2)
-        val page3 = imageProcessor.process(passportPage3.bytes, 3)
+        val spread = imageProcessor.process(passportSpread.bytes)
         val normalized = request.copy(
             inn = prepared.extract.inn,
             login = prepared.login,
@@ -75,8 +75,7 @@ class RegistrationApplicationService internal constructor(
             extract = prepared.extract,
         )
         val sealedApplicant = documents.seal(json.write(applicant).encodeToByteArray())
-        val sealedPage2 = documents.seal(page2)
-        val sealedPage3 = documents.seal(page3)
+        val sealedSpread = documents.seal(spread)
         val id = UUID.randomUUID()
         val token = ByteArray(TOKEN_BYTES).also(random::nextBytes)
         val accessToken = Base64.getUrlEncoder().withoutPadding().encodeToString(token)
@@ -88,10 +87,10 @@ class RegistrationApplicationService internal constructor(
                 statusTokenHash = sha256(accessToken.encodeToByteArray()),
                 applicantCiphertext = sealedApplicant.ciphertext,
                 applicantWrappedKey = sealedApplicant.wrappedKey,
-                passportPage2 = sealedPage2.ciphertext,
-                passportPage2WrappedKey = sealedPage2.wrappedKey,
-                passportPage3 = sealedPage3.ciphertext,
-                passportPage3WrappedKey = sealedPage3.wrappedKey,
+                passportPage2 = sealedSpread.ciphertext,
+                passportPage2WrappedKey = sealedSpread.wrappedKey,
+                passportPage3 = null,
+                passportPage3WrappedKey = null,
                 submittedAt = now,
                 reviewedAt = null,
                 reviewedBy = null,
@@ -131,6 +130,7 @@ class RegistrationApplicationService internal constructor(
             phone = applicant.request.phone,
             email = applicant.request.email,
             submittedAt = row.submittedAt,
+            hasSeparatePassportPages = row.passportPage3 != null,
         )
     }
 

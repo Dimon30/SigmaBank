@@ -57,7 +57,7 @@ export function RegistrationPendingPage() {
         <Typography.Title tag='h1' view='small' font='system' weight='bold'>
           {status?.statusTitle ?? 'Заявка отправлена'}
         </Typography.Title>
-        {status?.status === 'PENDING' && <Plate view='attention' title='Проверяем данные'>Сотрудники банка проверяют заявку и фотографии паспорта. Статус на этой странице обновляется автоматически. Фото будут удалены после решения.</Plate>}
+        {status?.status === 'PENDING' && <Plate view='attention' title='Проверяем данные'>Сотрудники банка проверяют заявку и фото разворота паспорта. Статус на этой странице обновляется автоматически.</Plate>}
         {status?.status === 'APPROVED' && <Plate view='positive' title='Теперь можно войти'>Заявка одобрена. Войдите в кабинет, используя логин и пароль, указанные при регистрации.</Plate>}
         {status?.status === 'REJECTED' && <Plate view='negative' title='Нужно исправить данные'>{status.message || 'Сотрудники банка не смогли подтвердить заявку.'}</Plate>}
         {!status && <Plate view='attention' title='Получаем статус заявки'>Номер заявки сохранён только в этой вкладке. Обновляем информацию автоматически.</Plate>}

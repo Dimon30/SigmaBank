@@ -875,7 +875,7 @@ paths:
     post:
       tags:
       - auth
-      summary: Отправить заявку на подключение кабинета с фото страниц паспорта
+      summary: Отправить заявку на подключение кабинета с фото разворота паспорта
       operationId: register
       requestBody:
         content:
@@ -1197,7 +1197,7 @@ paths:
     get:
       tags:
       - client-documents
-      summary: Документы из бухгалтерии клиента для проверки загрузки (только в демо-режиме)
+      summary: Документы из бухгалтерии и TEST_REVENUE с тестовой выручкой для текущего клиента (только в демо-режиме)
       operationId: list_3
       responses:
         "200":
@@ -1241,6 +1241,24 @@ paths:
       - client-company
       summary: Сведения о компании (при первом обращении — из ЕГРЮЛ/ЕГРИП)
       operationId: get_3
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CompanyView"
+    put:
+      tags:
+      - client-company
+      summary: Обновить название, контакты и описание своей компании
+      operationId: updateCompanyProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyProfileUpdate"
       responses:
         "200":
           description: OK
@@ -1988,6 +2006,21 @@ components:
           type:
           - string
           - "null"
+    CompanyProfileUpdate:
+      type: object
+      properties:
+        brand:
+          type: string
+        contactPhone:
+          type: string
+        contactEmail:
+          type: string
+        website:
+          type: string
+        actualAddress:
+          type: string
+        description:
+          type: string
     CompanyView:
       type: object
       properties:
@@ -2084,6 +2117,26 @@ components:
           - "null"
         source:
           $ref: "#/components/schemas/RegistrySource"
+        contactPhone:
+          type:
+          - string
+          - "null"
+        contactEmail:
+          type:
+          - string
+          - "null"
+        website:
+          type:
+          - string
+          - "null"
+        actualAddress:
+          type:
+          - string
+          - "null"
+        description:
+          type:
+          - string
+          - "null"
     Founder:
       type: object
       properties:
@@ -3375,15 +3428,11 @@ components:
       type: object
       required:
       - request
-      - passportPage2
-      - passportPage3
+      - passportSpread
       properties:
         request:
           $ref: "#/components/schemas/RegistrationRequest"
-        passportPage2:
-          type: string
-          format: binary
-        passportPage3:
+        passportSpread:
           type: string
           format: binary
     RegistrationApplicationStatus:
@@ -3454,6 +3503,8 @@ components:
         submittedAt:
           type: string
           format: date-time
+        hasSeparatePassportPages:
+          type: boolean
     RegistrationDecisionRequest:
       type: object
       properties:

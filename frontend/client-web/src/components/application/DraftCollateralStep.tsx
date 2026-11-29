@@ -19,11 +19,12 @@ interface Props {
   problemFor: (field: string) => string | undefined;
   onCollateralChange: (collateral: NonNullable<ApplicationForm['collateral']>) => void;
   onGuaranteeChange: (checked: boolean) => void;
+  onInputProblem: (field: string, message: string | undefined) => void;
 }
 
 export function DraftCollateralStep({
   productName, showNoSecurity, showCollateral, showGuarantee, collateralDescription, collateral, ownerGuarantee,
-  problemFor, onCollateralChange, onGuaranteeChange,
+  problemFor, onCollateralChange, onGuaranteeChange, onInputProblem,
 }: Props) {
   return (
     <Card title='Обеспечение'>
@@ -52,6 +53,7 @@ export function DraftCollateralStep({
               label='Примерная стоимость'
               value={collateral?.value}
               error={problemFor('form.collateral.value')}
+              onValidationChange={(message) => onInputProblem('form.collateral.value', message)}
               onChange={(value) => onCollateralChange({ value })}
             />
           </div>
@@ -60,6 +62,8 @@ export function DraftCollateralStep({
             aria-label='Описание (марка, модель, адрес)'
             block
             minRows={2}
+            maxLength={2000}
+            error={problemFor('form.collateral.description')}
             value={collateral?.description ?? ''}
             onChange={(_, { value }) => onCollateralChange({ description: value })}
           />

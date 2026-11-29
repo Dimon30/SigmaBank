@@ -21,6 +21,7 @@ class ApplicationSubmissionPolicy {
         }
         checkFinance(form, problems)
         checkSecurity(product, form, problems)
+        if ((app.purposeDescription?.length ?: 0) > 2000) problems += FieldProblem("purposeDescription", "Описание — не длиннее 2000 символов")
         if (app.bkiConsentAt == null) {
             problems += FieldProblem("bkiConsent", "Нужно согласие на запрос в бюро кредитных историй")
         }
@@ -32,29 +33,45 @@ class ApplicationSubmissionPolicy {
 
     private fun checkFinance(form: JsonNode, problems: MutableList<FieldProblem>) {
         val revenue = form.at("/finance/annualRevenue")
-        if (!revenue.isNumber || revenue.decimalValue() <= BigDecimal.ZERO) {
+        if (!validMoney(revenue) || revenue.decimalValue() <= BigDecimal.ZERO) {
             problems += FieldProblem("form.finance.annualRevenue", "Укажите выручку за последний год")
         }
         val payments = form.at("/finance/monthlyLoanPayments")
-        if (!payments.isNumber || payments.decimalValue() < BigDecimal.ZERO) {
+        if (!validMoney(payments) || payments.decimalValue() < BigDecimal.ZERO) {
             problems += FieldProblem("form.finance.monthlyLoanPayments", "Укажите платежи по текущим кредитам (0, если их нет)")
+        }
+        val profit = form.at("/finance/netProfit")
+        if (!profit.isMissingNode && !profit.isNull && !validMoney(profit)) problems += FieldProblem("form.finance.netProfit", "Укажите прибыль или убыток числом")
+        val employees = form.at("/finance/employees")
+        if (!employees.isMissingNode && !employees.isNull && (!employees.isIntegralNumber || !employees.canConvertToInt() || employees.intValue() < 0)) {
+            problems += FieldProblem("form.finance.employees", "Число сотрудников — целое неотрицательное число")
         }
     }
 
     private fun checkSecurity(product: Product?, form: JsonNode, problems: MutableList<FieldProblem>) {
-        if (product?.collateral == Collateral.REQUIRED) {
-            if (form.at("/collateral/type").asString("").isBlank()) {
+        val collateral = form.at("/collateral")
+        val hasCollateral = !collateral.at("/type").isNull && !collateral.at("/type").isMissingNode ||
+            !collateral.at("/value").isNull && !collateral.at("/value").isMissingNode || collateral.at("/description").asString("").isNotBlank()
+        if (product?.collateral == Collateral.REQUIRED || (product?.collateral == Collateral.OPTIONAL && hasCollateral)) {
+            if (form.at("/collateral/type").asString("") !in setOf("EQUIPMENT", "VEHICLE", "REAL_ESTATE")) {
                 problems += FieldProblem("form.collateral.type", "Выберите, что будет в залоге")
             }
             val value = form.at("/collateral/value")
-            if (!value.isNumber || value.decimalValue() <= BigDecimal.ZERO) {
+            if (!validMoney(value) || value.decimalValue() <= BigDecimal.ZERO) {
                 problems += FieldProblem("form.collateral.value", "Укажите примерную стоимость залога")
             }
+        }
+        if (product?.collateral != Collateral.NONE && collateral.at("/description").asString("").length > 2000) {
+            problems += FieldProblem("form.collateral.description", "Описание залога — не длиннее 2000 символов")
         }
         if (product?.guaranteeRequired == true && !form.at("/guarantee/ownerGuarantee").asBoolean(false)) {
             problems += FieldProblem("form.guarantee.ownerGuarantee", "Для этого продукта нужно поручительство собственника")
         }
     }
+
+    private fun validMoney(value: JsonNode): Boolean = value.isNumber && value.decimalValue().abs() <= MAX_MONEY
+
+    companion object { private val MAX_MONEY = BigDecimal("9007199254740991") }
 
     private fun checkTerms(product: Product, app: Application, problems: MutableList<FieldProblem>) {
         val amount = app.amount

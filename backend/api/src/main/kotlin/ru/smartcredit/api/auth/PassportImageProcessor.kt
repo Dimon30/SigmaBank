@@ -13,18 +13,18 @@ import javax.imageio.stream.MemoryCacheImageInputStream
 /** Validates and downsizes passport photos; re-encoding removes embedded EXIF metadata. */
 @Component
 class PassportImageProcessor {
-    fun process(bytes: ByteArray, pageNumber: Int): ByteArray {
-        if (bytes.isEmpty()) throw BadRequestException("PASSPORT_PHOTO_REQUIRED", "Загрузите фото $pageNumber-й страницы паспорта")
-        if (bytes.size > MAX_UPLOAD_BYTES) throw BadRequestException("PASSPORT_PHOTO_TOO_LARGE", "Фото страницы $pageNumber не должно превышать 5 МБ")
+    fun process(bytes: ByteArray): ByteArray {
+        if (bytes.isEmpty()) throw BadRequestException("PASSPORT_PHOTO_REQUIRED", "Загрузите одно фото разворота паспорта со страницами 2 и 3")
+        if (bytes.size > MAX_UPLOAD_BYTES) throw BadRequestException("PASSPORT_PHOTO_TOO_LARGE", "Фото разворота паспорта не должно превышать 5 МБ")
 
         val image = try {
             readImage(bytes)
         } catch (_: Exception) {
-            throw BadRequestException("PASSPORT_PHOTO_INVALID", "Загрузите чёткое фото $pageNumber-й страницы паспорта в формате JPG или PNG")
+            throw BadRequestException("PASSPORT_PHOTO_INVALID", "Загрузите чёткое фото разворота паспорта со страницами 2 и 3 в формате JPG или PNG")
         }
         val width = image.width
         val height = image.height
-        if (width < MIN_EDGE || height < MIN_EDGE) throw BadRequestException("PASSPORT_PHOTO_TOO_SMALL", "Фото страницы паспорта слишком маленькое")
+        if (width < MIN_EDGE || height < MIN_EDGE) throw BadRequestException("PASSPORT_PHOTO_TOO_SMALL", "Фото разворота паспорта слишком маленькое")
         if (width.toLong() * height > MAX_PIXELS) throw BadRequestException("PASSPORT_PHOTO_DIMENSIONS", "Размер изображения превышает допустимый")
 
         val scale = minOf(1.0, MAX_EDGE.toDouble() / maxOf(width, height))

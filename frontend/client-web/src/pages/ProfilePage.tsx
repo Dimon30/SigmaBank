@@ -3,7 +3,8 @@ import { Input } from '@alfalab/core-components-input';
 import { Plate } from '@alfalab/core-components-plate';
 import { Typography } from '@alfalab/core-components-typography';
 import { useEffect, useState, type FormEvent } from 'react';
-import { ApiError, Page, fieldProblems, useAuth, unwrap, type FieldProblem, type TokenResponse } from '@smartcredit/shared';
+import { ApiError, Card, MobilePhoneInput, Page, fieldProblems, useAuth, unwrap, type FieldProblem, type TokenResponse } from '@smartcredit/shared';
+import { CompanyProfile } from '../components/CompanyProfile';
 
 export function ProfilePage() {
   const { api, user, startSession } = useAuth();
@@ -50,18 +51,23 @@ export function ProfilePage() {
     }
   };
 
-  return <Page title='Мой профиль' subtitle='Контактные данные учётной записи'>
-    <form className='sc-stack' onSubmit={submit}>
-      <div className='sc-grid sc-grid--2'>
-        <Input label='Фамилия, имя и отчество' block autoComplete='name' disabled={saving} value={fullName} error={problem('fullName')} onChange={(_, { value }) => setFullName(value)} />
-        <Input label='Должность' block autoComplete='organization-title' disabled={saving} value={position} error={problem('position')} onChange={(_, { value }) => setPosition(value)} />
-        <Input label='Мобильный телефон' hint='+7 9XX XXX-XX-XX' block inputMode='tel' autoComplete='tel' disabled={saving} value={phone} error={problem('phone')} onChange={(_, { value }) => setPhone(value)} />
-        <Input label='Email' block inputMode='email' autoComplete='email' disabled={saving} value={email} error={problem('email')} onChange={(_, { value }) => setEmail(value)} />
-      </div>
-      {error && <Plate view='negative' title='Не удалось сохранить профиль'>{error}</Plate>}
-      {saved && <Plate view='positive' title='Изменения сохранены'>Данные профиля обновлены.</Plate>}
-      <Typography.Text view='primary-small' color='secondary'>Логин изменить нельзя. Для смены адреса email он должен быть свободен.</Typography.Text>
-      <Button type='submit' view='accent' loading={saving} disabled={saving}>Сохранить изменения</Button>
-    </form>
+  return <Page title='Мой профиль' subtitle='Личные данные и информация о компании'>
+    <div className='sc-stack'>
+      <Card title='Личные данные'>
+      <form className='sc-stack' onSubmit={submit}>
+        <div className='sc-grid sc-grid--2'>
+          <Input label='Фамилия, имя и отчество' block autoComplete='name' disabled={saving} value={fullName} error={problem('fullName')} onChange={(_, { value }) => setFullName(value)} />
+          <Input label='Должность' block autoComplete='organization-title' disabled={saving} value={position} error={problem('position')} onChange={(_, { value }) => setPosition(value)} />
+          <MobilePhoneInput label='Мобильный телефон' hint='+7 (900) 253-34-43' block autoComplete='tel' disabled={saving} value={phone} error={problem('phone')} onChange={setPhone} />
+          <Input label='Email' block inputMode='email' autoComplete='email' disabled={saving} value={email} error={problem('email')} onChange={(_, { value }) => setEmail(value)} />
+        </div>
+        {error && <Plate view='negative' title='Не удалось сохранить профиль'>{error}</Plate>}
+        {saved && <Plate view='positive' title='Изменения сохранены'>Данные профиля обновлены.</Plate>}
+        <Typography.Text view='primary-small' color='secondary'>Логин изменить нельзя. Для смены адреса email он должен быть свободен.</Typography.Text>
+        <Button type='submit' view='accent' loading={saving} disabled={saving}>Сохранить изменения</Button>
+      </form>
+      </Card>
+    <CompanyProfile />
+    </div>
   </Page>;
 }

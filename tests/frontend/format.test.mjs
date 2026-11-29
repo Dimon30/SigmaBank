@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseMoney, formatAge, formatMonths, formatMoney, formatNumber, formatDate, formatDateTime, formatSize, plural } from '../../frontend/shared/src/format.ts';
+import { parseMoney, formatMobilePhone, formatAge, formatMonths, formatMoney, formatNumber, formatDate, formatDateTime, formatSize, plural } from '../../frontend/shared/src/format.ts';
 
 test('financial input accepts supported amounts and rejects incomplete or negative data', () => {
   for (const [input, value] of [['1 500 000 ₽', 1500000], ['1,5 млн', 1500000], ['2м', 2000000], ['500 тыс', 500000], ['3т', 3000], ['3к', 3000], ['0', 0], ['1.49', 1], ['1.5 руб.', 2]]) {
@@ -32,4 +32,16 @@ test('age, file sizes and dates handle displayed boundaries', () => {
   assert.equal(formatSize(1.5 * 1024 * 1024), '1,5 МБ');
   assert.match(formatDate('2026-11-28T12:00:00Z'), /28 ноября 2026/);
   assert.match(formatDateTime('2026-11-28T12:00:00Z'), /28 ноября/);
+});
+
+
+test('mobile phone formatting accepts typing and pasted Russian phone numbers', () => {
+  for (const input of ['9002533443', '+79002533443', '8 (900) 253-34-43', '+7 (900) 253-34-43']) {
+    assert.equal(formatMobilePhone(input), '+7 (900) 253-34-43');
+  }
+  for (const [input, expected] of [['', '+7'], ['+7', '+7'], ['+79', '+7 (9'], ['+7900', '+7 (900)'], ['+79002', '+7 (900) 2'], ['+79002533', '+7 (900) 253-3']]) {
+    assert.equal(formatMobilePhone(input), expected);
+    assert.equal(formatMobilePhone(expected), expected);
+  }
+  assert.equal(formatMobilePhone('+79002533443999'), '+7 (900) 253-34-43');
 });

@@ -30,9 +30,7 @@ export async function registerTestCompany(client: Page, request: APIRequestConte
   await client.getByLabel('Повторите пароль', { exact: true }).fill('DemoRef2026');
   await client.getByText(/^Даю согласие на обработку персональных данных/).click();
   await client.getByText('Подтверждаю, что вправе действовать от имени компании').click();
-  const passportPages = client.locator('input[type="file"]');
-  await passportPages.nth(0).setInputFiles(passportSample);
-  await passportPages.nth(1).setInputFiles(passportSample);
+  await client.locator('input[type="file"]').setInputFiles(passportSample);
   await client.getByRole('button', { name: 'Отправить заявку на проверку', exact: true }).click();
 
   await expect(client).toHaveURL(/\/registration\/pending/);

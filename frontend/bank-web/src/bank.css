@@ -110,82 +110,94 @@
   color: #d0281c;
 }
 
-.sc-registration-review {
-  display: grid;
-  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
+/* Registration review: queue, passport and decision share one workspace. */
+.sc-registration-page .sc-page { padding-top: 32px; }
+.sc-registration-page .sc-page__head { margin-bottom: 24px; }
+.sc-registration-page .sc-page__subtitle { margin-top: 8px; }
+.sc-registration-review { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 20px; align-items: start; }
+.sc-registration-review h2, .sc-registration-review h3, .sc-registration-review p, .sc-registration-review dl, .sc-registration-review dd { margin: 0; }
+.sc-registration-review h3 { font-size: 15px; font-weight: 650; line-height: 1.4; }
+.sc-registration-review__queue.sc-card { padding: 18px 12px; box-shadow: none; }
+.sc-registration-review__queue-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 16px; }
+.sc-registration-review__queue-head h2 { font-size: 14px; line-height: 1.4; font-weight: 600; }
+.sc-registration-review__queue-head > span { display: grid; place-items: center; min-width: 26px; height: 26px; border-radius: 8px; background: var(--sc-bg); font-size: 13px; font-variant-numeric: tabular-nums; }
+.sc-registration-review__list { display: grid; gap: 6px; max-height: calc(100dvh - 300px); overflow: auto; scrollbar-width: thin; }
+.sc-registration-review__item { display: grid; gap: 5px; width: 100%; padding: 14px 12px; text-align: left; border: 1px solid transparent; border-radius: 10px; background: transparent; color: inherit; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.sc-registration-review__item strong { font-size: 14px; font-weight: 600; line-height: 1.45; }
+.sc-registration-review__item > span { font-size: 13px; line-height: 1.5; color: var(--sc-text-secondary); }
+.sc-registration-review__item small { font-size: 12px; color: var(--sc-text-secondary); }
+.sc-registration-review__item:hover { background: var(--sc-bg); }
+.sc-registration-review__item.is-active { background: var(--sc-bg); border-color: var(--sc-border); box-shadow: inset 3px 0 0 var(--sc-accent); }
+.sc-registration-review__item:focus-visible { outline: 2px solid var(--sc-accent); outline-offset: -2px; }
+.sc-registration-review__item:disabled { cursor: default; }
+.sc-registration-review__workspace.sc-card { display: flex; flex-direction: column; height: calc(100dvh - 270px); min-height: 430px; max-height: 850px; padding: 0; overflow: hidden; }
+.sc-registration-review__workspace.sc-card::before { display: none; }
+.sc-registration-review__head { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px; border-bottom: 1px solid var(--sc-border); }
+.sc-registration-review__eyebrow { display: block; margin-bottom: 5px; font-size: 12px; color: var(--sc-text-secondary); }
+.sc-registration-review__head h2 { font-size: 22px; line-height: 1.35; font-weight: 600; letter-spacing: -.4px; overflow-wrap: anywhere; }
+.sc-registration-review__status { flex-shrink: 0; padding: 6px 10px; border-radius: 8px; font-size: 12px; background: color-mix(in srgb, var(--sc-accent) 10%, transparent); color: var(--sc-text); }
+.sc-registration-review__body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(285px, 330px); }
+.sc-registration-review__passport { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 20px; background: color-mix(in srgb, var(--sc-bg) 60%, transparent); }
+.sc-registration-review__passport-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.sc-registration-review__passport-head span { display: block; margin-top: 3px; font-size: 12px; color: var(--sc-text-secondary); }
+.sc-registration-review__viewer { flex: 1; min-height: 0; display: grid; align-items: center; border: 1px solid var(--sc-border); border-radius: 12px; background: var(--sc-bg); overflow: auto; }
+.sc-registration-review__photos { display: grid; gap: 12px; padding: 12px; }
+.sc-registration-review__photos figure { min-width: 0; margin: 0; }
+.sc-registration-review__photos img { display: block; width: 100%; max-height: clamp(220px, calc(100dvh - 490px), 600px); object-fit: contain; border-radius: 6px; }
+.sc-registration-review__photos figcaption { margin-top: 6px; text-align: center; font-size: 12px; color: var(--sc-text-secondary); }
+.sc-registration-review__inspector { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--sc-border); }
+.sc-registration-review__inspector-data { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.sc-registration-review__details { padding: 16px 20px; }
+.sc-registration-review__details + .sc-registration-review__details { border-top: 1px solid var(--sc-border); }
+.sc-registration-review__details dl { display: grid; gap: 10px; margin-top: 12px; }
+.sc-registration-review__details dt { margin-bottom: 3px; font-size: 12px; color: var(--sc-text-secondary); }
+.sc-registration-review__details dd { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.sc-registration-review__company { margin-top: 12px !important; font-size: 14px; line-height: 1.5 !important; font-weight: 600; overflow-wrap: anywhere; }
+.sc-registration-review__company small { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; color: var(--sc-text-secondary); }
+.sc-registration-review__details .sc-registration-review__requisites { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sc-registration-review__decision { flex-shrink: 0; display: grid; gap: 10px; padding: 16px 20px; margin-top: auto; border-top: 1px solid var(--sc-border); }
+.sc-registration-review__decision p { font-size: 13px; line-height: 1.5; color: var(--sc-text-secondary); }
+.sc-registration-review__decision form { display: grid; gap: 8px; }
+.sc-registration-review__reason { display: grid; gap: 8px; font-size: 14px; }
+.sc-registration-review__reason small { font-size: 12px; line-height: 1.5; color: var(--sc-text-secondary); }
+.sc-registration-review__reason textarea { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid var(--sc-border); border-radius: 10px; background: var(--sc-bg); color: var(--sc-text); font: inherit; line-height: 1.5; resize: vertical; }
+.sc-registration-review__reason textarea:focus { outline: 2px solid var(--sc-accent); outline-offset: 1px; }
+.sc-registration-review__foot { flex-shrink: 0; padding: 10px 24px; border-top: 1px solid var(--sc-border); font-size: 12px; color: var(--sc-text-secondary); }
+.sc-registration-review__preview { display: grid; gap: 16px; padding-bottom: 24px; }
+.sc-registration-review__preview img { display: block; max-width: 100%; height: auto; margin: auto; }
+.sc-registration-empty { display: grid; justify-items: center; gap: 12px; padding: 64px 24px; text-align: center; }
+.sc-registration-empty h2, .sc-registration-empty p { margin: 0; }
+.sc-registration-empty h2 { font-size: 24px; }
+.sc-registration-empty p { color: var(--sc-text-secondary); font-size: 15px; }
+.sc-registration-empty__icon { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 6px; border-radius: 50%; color: var(--sc-accent); background: color-mix(in srgb, var(--sc-accent) 10%, transparent); font-size: 26px; }
+@media (max-width: 1200px) {
+  .sc-registration-review { grid-template-columns: 205px minmax(0, 1fr); gap: 16px; }
+  .sc-registration-review__body { grid-template-columns: minmax(0, 1fr) 275px; }
+  .sc-registration-review__head { padding: 18px; }
+  .sc-registration-review__details, .sc-registration-review__decision { padding: 18px; }
+  .sc-registration-review__passport { padding: 16px; }
+  .sc-registration-review__passport-head { align-items: start; flex-wrap: wrap; }
 }
-.sc-registration-review__list {
-  display: grid;
-  gap: 6px;
-  max-height: calc(100vh - 230px);
-  overflow: auto;
+@media (max-width: 1000px) {
+  .sc-registration-review { grid-template-columns: minmax(0, 1fr); }
+  .sc-registration-review__list { display: flex; max-height: none; overflow-x: auto; }
+  .sc-registration-review__item { flex: 0 0 230px; }
+  .sc-registration-review__queue.sc-card { padding: 14px; }
+  .sc-registration-review__queue-head { padding-bottom: 10px; }
+  .sc-registration-review__workspace.sc-card { height: auto; min-height: 0; max-height: none; }
+  .sc-registration-review__viewer { min-height: 360px; }
+  .sc-registration-review__inspector-data { overflow: visible; }
 }
-.sc-registration-review__item {
-  display: grid;
-  gap: 4px;
-  text-align: left;
-  padding: 12px;
-  border: 1px solid var(--sc-border);
-  border-radius: 10px;
-  background: var(--sc-surface);
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.sc-registration-review__item:hover,
-.sc-registration-review__item.is-active {
-  border-color: var(--sc-text);
-  background: var(--sc-bg);
-}
-.sc-registration-review__item small,
-.sc-registration-review__photos figcaption {
-  color: var(--sc-text-secondary);
-  font-size: 12px;
-}
-.sc-registration-review__photos {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.sc-registration-review__photos figure {
-  margin: 0;
-}
-.sc-registration-review__photos img {
-  display: block;
-  width: 100%;
-  max-height: 560px;
-  object-fit: contain;
-  background: var(--sc-bg);
-  border-radius: 8px;
-}
-.sc-registration-review__reason {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.sc-registration-review__reason textarea {
-  width: 100%;
-  padding: 10px;
-  color: var(--sc-text);
-  background: var(--sc-surface);
-  border: 1px solid var(--sc-border);
-  border-radius: 8px;
-  font: inherit;
-  resize: vertical;
-}
-.sc-registration-review__actions {
-  flex-wrap: wrap;
-}
-
-@media (max-width: 820px) {
-  .sc-registration-review {
-    grid-template-columns: 1fr;
-  }
-  .sc-registration-review__list {
-    max-height: 280px;
-  }
+@media (max-width: 640px) {
+  .sc-registration-review__body { grid-template-columns: minmax(0, 1fr); }
+  .sc-registration-review__head { align-items: start; padding: 16px; }
+  .sc-registration-review__head h2 { font-size: 18px; }
+  .sc-registration-review__inspector { border-left: 0; border-top: 1px solid var(--sc-border); }
+  .sc-registration-review__viewer { min-height: 230px; height: 280px; }
+  .sc-registration-review__details dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sc-registration-review__details dl > div:first-child { grid-column: 1 / -1; }
+  .sc-registration-review__details .sc-registration-review__requisites > div:first-child { grid-column: auto; }
+  .sc-registration-review__foot { padding-inline: 18px; }
 }
 
 /* Досье */

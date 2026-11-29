@@ -23,8 +23,7 @@ class RegistrationTest : ApiTest() {
 
     private fun register(json: String) = mvc.multipart("/api/v1/auth/register") {
         file(MockMultipartFile("request", "request.json", MediaType.APPLICATION_JSON_VALUE, json.toByteArray()))
-        file(MockMultipartFile("passportPage2", "page2.png", MediaType.IMAGE_PNG_VALUE, passportPhoto()))
-        file(MockMultipartFile("passportPage3", "page3.png", MediaType.IMAGE_PNG_VALUE, passportPhoto()))
+        file(MockMultipartFile("passportSpread", "spread.png", MediaType.IMAGE_PNG_VALUE, passportPhoto()))
     }
 
     private fun json(s: String): JsonNode = apiJson(s)
@@ -46,7 +45,7 @@ class RegistrationTest : ApiTest() {
             jsonPath("$.positions[0]") { value("Генеральный директор") }
         }
 
-        val response = register(body(inn, "a.voronov", "a.voronov@example.com")).andExpect { status { isAccepted() } }
+        val response = register(body(inn, "a.voronov", "a.voronov@example.com").replace("Генеральный директор", "Руководитель отдела закупок")).andExpect { status { isAccepted() } }
             .andReturn().response.contentAsString
         val id = json(response).get("id").asString()
         val accessToken = json(response).get("accessToken").asString()
@@ -71,6 +70,12 @@ class RegistrationTest : ApiTest() {
         }.andExpect { status { isOk() } }.andReturn().response.contentAsString
         val queue = mapper.readTree(queueResponse)
         assertThat((0 until queue.size()).map { queue.get(it).get("id").asString() }).contains(id)
+        val item = (0 until queue.size()).map { queue.get(it) }.single { it.get("id").asString() == id }
+        assertThat(item.get("position").asString()).isEqualTo("Руководитель отдела закупок")
+        assertThat(item.get("hasSeparatePassportPages").asBoolean()).isFalse()
+        mvc.get("/api/v1/bank/registration-requests/$id/passport/3") {
+            header("Authorization", "Bearer $bankToken")
+        }.andExpect { status { isNotFound() } }
 
         mvc.get("/api/v1/bank/registration-requests/$id/passport/2") {
             header("Authorization", "Bearer $bankToken")
@@ -146,6 +151,7 @@ class RegistrationTest : ApiTest() {
     @Test
     fun `мобильный номер приводится к виду +79XXXXXXXXX`() {
         assertThat(ru.smartcredit.api.auth.RegistrationValidation.phone("8 (912) 345-67-89")).isEqualTo("+79123456789")
+        assertThat(ru.smartcredit.api.auth.RegistrationValidation.phone("+7 (900) 253-34-43")).isEqualTo("+79002533443")
         assertThat(ru.smartcredit.api.auth.RegistrationValidation.phone("+7 912 345 67 89")).isEqualTo("+79123456789")
         assertThat(ru.smartcredit.api.auth.RegistrationValidation.phone("9123456789")).isEqualTo("+79123456789")
         assertThat(ru.smartcredit.api.auth.RegistrationValidation.phone("+7 495 123 45 67")).isNull()

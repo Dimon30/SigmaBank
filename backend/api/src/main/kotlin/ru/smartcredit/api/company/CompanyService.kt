@@ -50,6 +50,11 @@ data class CompanyView(
     val extraActivities: List<ActivityView>,
     val taxAuthority: String?,
     val source: RegistrySource,
+    val contactPhone: String?,
+    val contactEmail: String?,
+    val website: String?,
+    val actualAddress: String?,
+    val description: String?,
 )
 
 @Service
@@ -60,6 +65,12 @@ class CompanyService(
     private val log = LoggerFactory.getLogger(javaClass)
 
     fun get(id: UUID): Company = companies.findById(id) ?: throw NotFoundException("Компания не найдена")
+
+    fun updateProfile(id: UUID, request: CompanyProfileUpdate): CompanyView {
+        val value = request.validated()
+        if (companies.updateProfile(id, value) != 1) throw NotFoundException("Компания не найдена")
+        return CompanyViews.toView(get(id))
+    }
 
     /** Сведения о компании; при первом обращении подтягиваются из ЕГРЮЛ/ЕГРИП. */
     fun view(id: UUID): CompanyView {

@@ -19,12 +19,11 @@ import org.springframework.web.multipart.MultipartFile
 class RegistrationController(private val applications: RegistrationApplicationService) {
     @PostMapping("/register", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
     @ResponseStatus(HttpStatus.ACCEPTED)
-    @Operation(summary = "Отправить заявку на подключение кабинета с фото страниц паспорта", security = [])
+    @Operation(summary = "Отправить заявку на подключение кабинета с фото разворота паспорта", security = [])
     fun register(
         @RequestPart("request") request: RegistrationRequest,
-        @RequestPart("passportPage2") passportPage2: MultipartFile,
-        @RequestPart("passportPage3") passportPage3: MultipartFile,
-    ) = applications.submit(request, passportPage2, passportPage3)
+        @RequestPart("passportSpread") passportSpread: MultipartFile,
+    ) = applications.submit(request, passportSpread)
 }
 
 @RestController

@@ -575,7 +575,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Отправить заявку на подключение кабинета с фото страниц паспорта */
+        /** Отправить заявку на подключение кабинета с фото разворота паспорта */
         post: operations["register"];
         delete?: never;
         options?: never;
@@ -882,7 +882,8 @@ export interface paths {
         };
         /** Сведения о компании (при первом обращении — из ЕГРЮЛ/ЕГРИП) */
         get: operations["get_3"];
-        put?: never;
+        /** Обновить название, контакты и описание своей компании */
+        put: operations["updateCompanyProfile"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1353,6 +1354,14 @@ export interface components {
             section: string | null;
             sectionName: string | null;
         };
+        CompanyProfileUpdate: {
+            brand: string;
+            contactPhone: string;
+            contactEmail: string;
+            website: string;
+            actualAddress: string;
+            description: string;
+        };
         CompanyView: {
             /** Format: uuid */
             id: string;
@@ -1383,6 +1392,11 @@ export interface components {
             extraActivities: components["schemas"]["ActivityView"][];
             taxAuthority: string | null;
             source: components["schemas"]["RegistrySource"];
+            contactPhone: string | null;
+            contactEmail: string | null;
+            website: string | null;
+            actualAddress: string | null;
+            description: string | null;
         };
         Founder: {
             name: string;
@@ -1934,9 +1948,7 @@ export interface components {
         RegistrationApplicationUpload: {
             request: components["schemas"]["RegistrationRequest"];
             /** Format: binary */
-            passportPage2: string;
-            /** Format: binary */
-            passportPage3: string;
+            passportSpread: string;
         };
         /** @enum {string} */
         RegistrationApplicationStatus: "PENDING" | "APPROVED" | "REJECTED";
@@ -1973,6 +1985,7 @@ export interface components {
             email: string;
             /** Format: date-time */
             submittedAt: string;
+            hasSeparatePassportPages: boolean;
         };
         RegistrationDecisionRequest: {
             approved: boolean;
@@ -3641,6 +3654,30 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CompanyView"];
+                };
+            };
+        };
+    };
+    updateCompanyProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyProfileUpdate"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
