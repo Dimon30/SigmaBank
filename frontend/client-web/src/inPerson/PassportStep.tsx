@@ -18,7 +18,7 @@ export function PassportStep({ inn, checked, onInnChange, onCheck, onContinue }:
   const { state, search, reset } = useCompanyLookup(findSalesCompany);
   const valid = validBusinessInn(inn);
   const current = state.status !== 'idle' && state.inn === inn ? state : { status: 'idle' as const };
-  const canCheck = current.status === 'found' && current.company.active;
+  const canCheck = current.status === 'found' && current.company.active && Boolean(current.company.representativeName?.trim());
   const showError = !valid && inn.length > 0 && (!focused || inn.length >= 12);
   const hint = inn.length === 10 || inn.length === 12
     ? 'Проверьте ИНН: одна или несколько цифр указаны неверно.'
@@ -48,15 +48,11 @@ export function PassportStep({ inn, checked, onInnChange, onCheck, onContinue }:
       error={showError ? hint : undefined} />
     <CompanyLookupPreview state={current} valid={valid} onRetry={() => void search(inn)} />
     <fieldset className='in-person-check'>
-      <legend>Сверьте паспорт при встрече</legend>
-      <ol>
-        <li>Уточните, для какого бизнеса нужен кредит. Сверьте название и ИНН с реквизитами клиента.</li>
-        <li>Попросите клиента назвать ФИО и дату рождения. Сверьте их с паспортом, а фотографию — с человеком перед вами.</li>
-        <li>Если клиент представился руководителем или ИП и в реестре есть ФИО, сравните его с паспортом.</li>
-      </ol>
+      <legend>Сверка ФИО</legend>
+      <p>Сравните ФИО в карточке по ИНН с ФИО в паспорте клиента.</p>
       <label className='in-person-checkline'><input type='checkbox' checked={canCheck && checked} disabled={!canCheck}
-        onChange={e => onCheck(e.target.checked)} />Паспорт сверен, данные совпадают</label>
-      <small>При расхождении уточните данные. Полномочия представителя проверит банк.</small>
+        onChange={e => onCheck(e.target.checked)} />ФИО в паспорте совпадает с ФИО из реестра</label>
+      <small>Если ФИО различаются, завершите встречу без создания черновика.</small>
     </fieldset>
     <div><Button type='submit' view='accent' disabled={!canCheck || !checked}>Перейти к условиям</Button></div>
   </form>;

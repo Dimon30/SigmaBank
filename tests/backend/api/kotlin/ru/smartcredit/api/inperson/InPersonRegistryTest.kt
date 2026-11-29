@@ -18,6 +18,7 @@ import ru.smartcredit.api.integration.RegistryNotFoundException
 import ru.smartcredit.api.integration.SourceUnavailableException
 import ru.smartcredit.api.registry.CompanyRegistry
 import ru.smartcredit.fns.EntityStatus
+import ru.smartcredit.fns.PersonName
 import ru.smartcredit.fns.TaxpayerId
 import java.util.UUID
 
@@ -39,6 +40,44 @@ class InPersonRegistryTest : ApiTest() {
         assertThat(card["representativeName"].isNull).isTrue()
         assertThat(card["active"].asBoolean()).isTrue()
         assertThat(result.getHeader("Cache-Control")).contains("no-store")
+    }
+
+    @Test
+    fun `missing or incomplete name cannot be compared and a direct POST is blocked`() {
+        val heads = listOf(null, PersonName("Тестов", " "), PersonName("—", "Иван"), PersonName("  ", "  ", "Иванович"))
+        for ((index, head) in heads.withIndex()) {
+            val inn = company("77061002$index")
+            Mockito.`when`(source.extract(inn)).thenReturn(FakeRegistry.extract(inn).copy(head = head))
+            create(inn).andExpect {
+                status { isUnprocessableContent() }
+                jsonPath("$.code") { value("REPRESENTATIVE_NAME_MISSING") }
+            }
+            val card = lookup(inn).andExpect { status { isOk() } }.andReturn().response
+            assertThat(mapper.readTree(card.contentAsByteArray)["representativeName"].isNull).isTrue()
+            assertThat(saved(inn)).isZero()
+        }
+    }
+
+    @Test
+    fun `agent confirms only the name match and a patronymic is optional`() {
+        val inn = company("770610030")
+        val key = UUID.randomUUID()
+        create(inn, key, checked = false).andExpect {
+            status { isBadRequest() }
+            jsonPath("$.code") { value("PASSPORT_CHECK_REQUIRED") }
+            jsonPath("$.message") { value("Подтвердите, что ФИО из реестра совпадает с ФИО в паспорте клиента") }
+        }
+        Mockito.verifyNoInteractions(source)
+        assertThat(saved(inn)).isZero()
+        val entry = FakeRegistry.extract(inn).copy(head = PersonName(" Тестов ", "Иван"))
+        Mockito.`when`(source.extract(inn)).thenReturn(entry)
+        lookup(inn).andExpect { jsonPath("$.representativeName") { value("Тестов Иван") } }
+        val created = create(inn, key).andExpect { status { isOk() } }.andReturn().response
+        Mockito.doReturn(entry.copy(head = null)).`when`(registry).recentExtract(inn)
+        val replay = create(inn, key).andExpect { status { isOk() } }.andReturn().response
+        assertThat(mapper.readTree(replay.contentAsByteArray)["id"]).isEqualTo(mapper.readTree(created.contentAsByteArray)["id"])
+        create(inn).andExpect { status { isUnprocessableContent() }; jsonPath("$.code") { value("REPRESENTATIVE_NAME_MISSING") } }
+        assertThat(saved(inn)).isOne()
     }
 
     @Test
@@ -127,12 +166,12 @@ class InPersonRegistryTest : ApiTest() {
     private fun lookup(inn: String, token: String = tokenFor("demo-agent")) =
         mvc.get("/api/v1/sales/company-lookup") { param("inn", inn); header("Authorization", "Bearer $token") }
 
-    private fun create(inn: String, key: UUID = UUID.randomUUID(), token: String = tokenFor("demo-agent")) =
+    private fun create(inn: String, key: UUID = UUID.randomUUID(), token: String = tokenFor("demo-agent"), checked: Boolean = true) =
         mvc.post("/api/v1/sales/in-person-drafts") {
             header("Authorization", "Bearer $token")
             header("Idempotency-Key", key.toString())
             contentType = MediaType.APPLICATION_JSON
-            content = """{"inn":"$inn","passportChecked":true,"productCode":"EXPRESS",
+            content = """{"inn":"$inn","passportChecked":$checked,"productCode":"EXPRESS",
                 "purpose":"WORKING_CAPITAL","amount":1000000,"termMonths":24}"""
         }
 

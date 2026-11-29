@@ -29,9 +29,10 @@ function RegistryResult({ state, valid, onRetry }: Props) {
       <Fact label='ИНН'>{company.inn}</Fact>
       <Fact label={company.kind === 'UL' ? 'ОГРН' : 'ОГРНИП'}>{company.ogrn}</Fact>
       <Fact label={company.kind === 'UL' ? 'Руководитель по реестру' : 'Предприниматель по реестру'}>
-        {company.representativeName || 'ФИО в реестре не указано'}
+        {company.representativeName?.trim() || 'ФИО в реестре не указано'}
       </Fact>
     </div>
+    {company.active && !company.representativeName?.trim() && <p>Для оформления очного черновика нужно ФИО из реестра.</p>}
     {!company.active && <p>Оформление доступно только для действующего бизнеса.</p>}
   </>;
 }

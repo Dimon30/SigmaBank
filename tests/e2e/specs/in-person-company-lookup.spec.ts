@@ -16,7 +16,7 @@ async function openMeeting(page: Page) {
   await page.getByRole('button', { name: /Анна Орлова/ }).click();
   return {
     inn: page.getByRole('textbox', { name: 'ИНН организации или ИП' }),
-    passport: page.getByRole('checkbox', { name: 'Паспорт сверен, данные совпадают' }),
+    passport: page.getByRole('checkbox', { name: 'ФИО в паспорте совпадает с ФИО из реестра' }),
     next: page.getByRole('button', { name: 'Перейти к условиям' }),
     card: page.getByRole('region', { name: 'Сведения о бизнесе' }),
   };
@@ -63,6 +63,16 @@ test('действующий статус не подтверждён: свед�
   await inn.fill(company.inn);
   await expect(card).toContainText(company.name);
   await expect(page.getByText('Действующий статус не подтверждён', { exact: true })).toBeVisible();
+  await expect(passport).toBeDisabled();
+  await expect(next).toBeDisabled();
+});
+
+test('активный бизнес без ФИО в реестре: очная сверка недоступна', async ({ page }) => {
+  await page.route(lookupPath, route => route.fulfill({ json: { ...company, representativeName: null } }));
+  const { inn, card, passport, next } = await openMeeting(page);
+  await inn.fill(company.inn);
+  await expect(card).toContainText(company.name);
+  await expect(card).toContainText('ФИО в реестре не указано');
   await expect(passport).toBeDisabled();
   await expect(next).toBeDisabled();
 });

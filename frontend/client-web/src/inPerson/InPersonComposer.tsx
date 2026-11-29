@@ -31,7 +31,7 @@ function MeetingForm({ onNext }: { onNext: () => void }) {
   const pendingRequest = useRef<{ signature: string; key: string } | null>(null);
   const product = products.data?.find(p => p.code === loan.productCode);
   const recheckInn = create.error instanceof ApiError &&
-    (create.error.code === 'COMPANY_NOT_ACTIVE' || create.error.code === 'REGISTRY_NOT_FOUND');
+    ['COMPANY_NOT_ACTIVE', 'REGISTRY_NOT_FOUND', 'REPRESENTATIVE_NAME_MISSING'].includes(create.error.code);
   const ready = checked && !recheckInn && product && loan.amount != null && loan.amount >= product.minAmount &&
     loan.amount <= product.maxAmount && loan.termMonths != null && product.termOptions.includes(loan.termMonths) &&
     product.purposes.some(item => item.code === loan.purpose);

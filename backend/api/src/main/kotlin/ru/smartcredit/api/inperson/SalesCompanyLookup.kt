@@ -13,6 +13,7 @@ import ru.smartcredit.api.registry.CompanyRegistry
 import ru.smartcredit.api.salesagent.DirectReferralAttribution
 import ru.smartcredit.fns.EntityKind
 import ru.smartcredit.fns.EntityStatus
+import ru.smartcredit.fns.PersonName
 
 data class SalesCompanyCard(
     val inn: String,
@@ -22,6 +23,11 @@ data class SalesCompanyCard(
     val representativeName: String?,
     val active: Boolean,
 )
+
+internal fun PersonName?.forPassportComparison(): String? {
+    if (this == null || !lastName.any(Char::isLetter) || !firstName.any(Char::isLetter)) return null
+    return listOfNotNull(lastName.trim(), firstName.trim(), middleName?.trim()?.takeIf(String::isNotEmpty)).joinToString(" ")
+}
 
 @RestController
 class SalesCompanyLookup internal constructor(
@@ -33,7 +39,7 @@ class SalesCompanyLookup internal constructor(
     fun lookup(@AuthenticationPrincipal jwt: Jwt, @RequestParam inn: String): ResponseEntity<SalesCompanyCard> {
         access.requireAgent(CurrentUser.from(jwt))
         val e = registry.recentExtract(CompanyRegistry.checkedInn(inn))
-        val card = SalesCompanyCard(e.inn, e.shortName ?: e.fullName, e.kind, e.ogrn, e.head?.full, e.status == EntityStatus.ACTIVE)
+        val card = SalesCompanyCard(e.inn, e.shortName ?: e.fullName, e.kind, e.ogrn, e.head.forPassportComparison(), e.status == EntityStatus.ACTIVE)
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(card)
     }
 }

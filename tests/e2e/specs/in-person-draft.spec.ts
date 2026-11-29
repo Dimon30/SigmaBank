@@ -23,7 +23,7 @@ async function createAtMeeting(agent: Page, inn: string, description: string) {
   await expect(card).toContainText(company.representativeName);
   const next = agent.getByRole('button', { name: 'Перейти к условиям' });
   await expect(next).toBeDisabled();
-  await agent.getByRole('checkbox', { name: 'Паспорт сверен, данные совпадают' }).check();
+  await agent.getByRole('checkbox', { name: 'ФИО в паспорте совпадает с ФИО из реестра' }).check();
   await next.click();
   await agent.getByRole('combobox', { name: 'Кредитный продукт' }).selectOption('EXPRESS');
   await agent.getByRole('combobox', { name: 'Цель кредита' }).selectOption('WORKING_CAPITAL');
@@ -44,7 +44,7 @@ test('очная заявка до регистрации: клиент нахо
     await createAtMeeting(agent, inn, description);
     await agent.getByRole('button', { name: 'Начать следующую встречу' }).click();
     await expect(agent.getByRole('textbox', { name: 'ИНН организации или ИП' })).toHaveValue('');
-    await expect(agent.getByRole('checkbox', { name: 'Паспорт сверен, данные совпадают' })).not.toBeChecked();
+    await expect(agent.getByRole('checkbox', { name: 'ФИО в паспорте совпадает с ФИО из реестра' })).not.toBeChecked();
 
     await client.goto(clientUrl + '/register');
     await registerTestCompany(client, request, inn);
@@ -136,7 +136,7 @@ test('очная встреча на телефоне: проверка ИНН �
   await agent.goto(clientUrl + '/sales/login');
   await agent.getByRole('button', { name: /Анна Орлова/ }).click();
   const inn = agent.getByRole('textbox', { name: 'ИНН организации или ИП' });
-  const checked = agent.getByRole('checkbox', { name: 'Паспорт сверен, данные совпадают' });
+  const checked = agent.getByRole('checkbox', { name: 'ФИО в паспорте совпадает с ФИО из реестра' });
   const next = agent.getByRole('button', { name: 'Перейти к условиям' });
   await inn.fill('0199100221');
   await expect(next).toBeDisabled();
