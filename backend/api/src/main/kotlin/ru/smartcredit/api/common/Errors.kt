@@ -1,5 +1,6 @@
 package ru.smartcredit.api.common
 
+import jakarta.servlet.http.HttpServletResponse
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -9,6 +10,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.MissingRequestHeaderException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.context.request.async.AsyncRequestTimeoutException
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.multipart.MaxUploadSizeExceededException
 import org.springframework.web.multipart.MultipartException
@@ -81,6 +83,11 @@ class GlobalExceptionHandler {
     // A closed SSE socket cannot receive an error response; it is normal client lifecycle.
     @ExceptionHandler(org.springframework.web.context.request.async.AsyncRequestNotUsableException::class)
     fun disconnected() = Unit
+
+    @ExceptionHandler(AsyncRequestTimeoutException::class)
+    fun asyncTimeout(e: AsyncRequestTimeoutException, response: HttpServletResponse) {
+        if (!response.isCommitted) response.status = e.statusCode.value()
+    }
 
     @ExceptionHandler(Exception::class)
     fun unexpected(e: Exception): ResponseEntity<ErrorResponse> {

@@ -6,6 +6,7 @@ run=${2:?run id required}
 [[ "$commit" =~ ^[0-9a-f]{40}$ && "$run" =~ ^[0-9]+-[0-9]+$ ]] || { echo 'Invalid release identifier' >&2; exit 1; }
 app_builds=${4:-all}
 monitoring_builds=${5:-all}
+push_base=${6:-}
 root="$HOME/sigmabank"
 archive="/tmp/sigmabank-${run}.tar"
 secrets_tmp="/tmp/sigmabank-${run}"
@@ -17,8 +18,14 @@ mkdir -p "$root/releases"
 # Блокировка действует и для ручных запусков, и после обрыва SSH-клиента.
 exec 9>"$root/deploy.lock"
 flock -w 3600 9 || { echo 'Timed out waiting for another deployment' >&2; exit 1; }
-first_release=0
-[[ -e "$root/current" ]] || first_release=1
+# Список образов CI покрывает только изменения после push_base. Если доставка
+# отстала, существующие теги тоже могут указывать на старые сборки.
+current_release=$(readlink "$root/current" || true)
+if [[ ! -d "$root/current" || ! "$push_base" =~ ^[0-9a-f]{40}$ || "${current_release##*/}" != "$push_base"-* ]]; then
+  echo 'Building all images because the deployed release does not match the push base.'
+  app_builds=all
+  monitoring_builds=all
+fi
 # Сохраняем только публичный адрес. Серверный .env с паролями имеет приоритет.
 public_env="$root/shared/public-ip.env"
 if [[ -n "${3:-}" ]]; then
@@ -71,8 +78,6 @@ diagnostics() {
 trap diagnostics EXIT
 export APP_COMMIT="$commit"
 "${compose[@]}" config --quiet
-# Собираем только образы изменённых сервисов; первая установка всегда строит полный комплект.
-if (( first_release )); then app_builds=all; fi
 if [[ "$app_builds" == all ]]; then
   "${compose[@]}" build
 elif [[ "$app_builds" != none ]]; then
@@ -147,7 +152,6 @@ chmod 600 "$monitoring_env_tmp"
 mv "$monitoring_env_tmp" "$monitoring_env"
 monitoring_compose=(docker compose --project-name sigma-metrics --env-file "$monitoring_env" -f "$release/monitoring/compose.yml")
 "${monitoring_compose[@]}" config --quiet
-if (( first_release )); then monitoring_builds=all; fi
 if [[ "$monitoring_builds" == all ]]; then
   "${monitoring_compose[@]}" build
 elif [[ "$monitoring_builds" == history ]]; then

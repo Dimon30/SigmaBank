@@ -1,5 +1,6 @@
 package ru.smartcredit.api.common
 
+import jakarta.servlet.http.HttpServletResponse
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.context.request.async.AsyncRequestTimeoutException
 import org.springframework.web.multipart.MaxUploadSizeExceededException
 import org.springframework.web.multipart.MultipartException
 import org.springframework.web.multipart.MultipartFile
@@ -91,11 +93,37 @@ class GlobalExceptionHandlerTest {
         mvc.get("/error/disconnect").andExpect { content { string("") } }
     }
 
+    @Test
+    fun `тайм-аут сохраняет отправленные события и статус открытого потока`() {
+        mvc.get("/stream-timeout") { param("started", "true") }.andExpect {
+            status { isOk() }
+            content { string(":ping\n\n") }
+        }
+    }
+
+    @Test
+    fun `тайм-аут до начала ответа возвращает 503`() {
+        mvc.get("/stream-timeout") { param("started", "false") }.andExpect {
+            status { isServiceUnavailable() }
+            content { string("") }
+        }
+    }
+
     data class Input(val name: String)
 
     @TestComponent
     @RestController
     class ErrorProbe {
+        @GetMapping("/stream-timeout")
+        fun streamTimeout(@RequestParam started: Boolean, response: HttpServletResponse) {
+            if (started) {
+                response.contentType = MediaType.TEXT_EVENT_STREAM_VALUE
+                response.writer.write(":ping\n\n")
+                response.flushBuffer()
+            }
+            throw AsyncRequestTimeoutException()
+        }
+
         @GetMapping("/error/{kind}")
         fun error(@PathVariable kind: String): String = when (kind) {
             "business" -> throw ConflictException("ALREADY_DONE", "Операция уже выполнена", mapOf("currentVersion" to 3))

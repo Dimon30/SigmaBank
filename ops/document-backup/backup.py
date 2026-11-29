@@ -38,10 +38,14 @@ def run_backup():
     if len(key_lines) < 2:
         raise RuntimeError("Backup key must contain separate encryption and HMAC keys")
     now = datetime.now(TIMEZONE)
-    stamp = now.strftime("%Y%m%d-%H%M%S-%z")
+    stamp = now.strftime("%Y%m%d-%H%M%S-%f-%z")
     final = BACKUP_DIR / f"sigmabank-{stamp}.tar.gz.enc"
-    with tempfile.TemporaryDirectory(prefix="sigmabank-backup-") as tmp:
+    with (
+        tempfile.TemporaryDirectory(prefix="sigmabank-backup-") as tmp,
+        tempfile.TemporaryDirectory(dir=BACKUP_DIR, prefix=".pending-") as staging,
+    ):
         work = Path(tmp)
+        encrypted_path = Path(staging) / "snapshot.enc"
         with psycopg.connect(**db_config(), autocommit=True) as connection:
             connection.execute("select pg_advisory_lock(%s)", (LOCK_ID,))
             try:
@@ -55,20 +59,25 @@ def run_backup():
                     archive.add(DOCS_DIR, arcname="documents", filter=lambda item: None if Path(item.name).name == ".tmp" else item)
                 subprocess.run([
                     "openssl", "enc", "-aes-256-cbc", "-salt", "-pbkdf2", "-iter", "310000",
-                    "-pass", f"file:{KEY_FILE}", "-in", str(work / "snapshot.tar.gz"), "-out", str(work / "snapshot.enc"),
+                    "-pass", f"file:{KEY_FILE}", "-in", str(work / "snapshot.tar.gz"), "-out", str(encrypted_path),
                 ], check=True)
             finally:
                 connection.execute("select pg_advisory_unlock(%s)", (LOCK_ID,))
         digest = hmac.new(key_lines[1], digestmod=hashlib.sha256)
-        with (work / "snapshot.enc").open("rb") as encrypted:
+        with encrypted_path.open("rb") as encrypted:
             for chunk in iter(lambda: encrypted.read(1024 * 1024), b""):
                 digest.update(chunk)
-        mac = digest.hexdigest() + "\n"
-        os.replace(work / "snapshot.enc", final)
-        os.chmod(final, 0o600)
+        staged_mac = Path(staging) / "snapshot.hmac"
+        staged_mac.write_text(digest.hexdigest() + "\n", encoding="ascii")
+        encrypted_path.chmod(0o600)
+        staged_mac.chmod(0o600)
         mac_path = final.with_suffix(final.suffix + ".hmac")
-        mac_path.write_text(mac, encoding="ascii")
-        os.chmod(mac_path, 0o600)
+        os.replace(staged_mac, mac_path)
+        try:
+            os.replace(encrypted_path, final)
+        except OSError:
+            mac_path.unlink()
+            raise
     cutoff = time.time() - RETENTION_DAYS * 86400
     for path in BACKUP_DIR.glob("sigmabank-*"):
         if path.stat().st_mtime < cutoff:

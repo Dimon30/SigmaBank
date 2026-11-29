@@ -21,8 +21,9 @@ class ReleaseTests(unittest.TestCase):
         self.root = self.home / 'sigmabank'
         (self.root / 'shared').mkdir(parents=True)
         (self.root / 'shared/.env').write_text('PUBLIC_IP=192.0.2.40\nDB_PASSWORD=test\nJWT_SECRET=test-secret-at-least-32-bytes-long\n')
-        self.previous = self.root / 'previous'
-        self.previous.mkdir()
+        self.previous_sha = 'b' * 40
+        self.previous = self.root / 'releases' / f'{self.previous_sha}-123-1'
+        self.previous.mkdir(parents=True)
         (self.root / 'current').symlink_to(self.previous)
         self.commit = 'a' * 40
         self.run_id = f'{os.getpid()}-1'
@@ -181,7 +182,7 @@ printf '%s\\n' '{"schemaVersion":"1"}'
         self.assertFalse(self.archive.exists())
 
     def test_release_builds_only_requested_application_images(self):
-        result = self.release('', 'api', 'none')
+        result = self.release('', 'api', 'none', self.previous_sha)
         self.assertEqual(result.returncode, 0, result.stderr)
         commands = self.commands()
         app_build = next(command for command in commands if 'smart-credit' in command and 'build' in command)
@@ -189,7 +190,7 @@ printf '%s\\n' '{"schemaVersion":"1"}'
         self.assertFalse(any('build' in command and 'sigma-metrics' in command for command in commands))
 
     def test_docs_only_release_builds_and_starts_documentation(self):
-        result = self.release('', 'docs', 'none')
+        result = self.release('', 'docs', 'none', self.previous_sha)
         self.assertEqual(result.returncode, 0, result.stderr)
         commands = self.commands()
         build = next(cmd for cmd in commands if 'smart-credit' in cmd and 'build' in cmd)
@@ -197,8 +198,17 @@ printf '%s\\n' '{"schemaVersion":"1"}'
         start = next(cmd for cmd in commands if 'smart-credit' in cmd and 'up' in cmd)
         self.assertIn('docs', start)
 
+    def test_skipped_release_rebuilds_all_images_before_selective_update(self):
+        result = self.release('', 'client-web,bank-web', 'none', 'c' * 40)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for project in ('smart-credit', 'sigma-metrics'):
+            commands = [cmd for cmd in self.commands() if project in cmd]
+            build = next(i for i, cmd in enumerate(commands) if cmd[-1] == 'build')
+            start = next(i for i, cmd in enumerate(commands) if 'up' in cmd)
+            self.assertLess(build, start)
+
     def test_release_rejects_unknown_build_target(self):
-        result = self.release('', 'api;gateway', 'none')
+        result = self.release('', 'api;gateway', 'none', self.previous_sha)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Invalid image build target', result.stderr)
         self.assertFalse(any('up' in command for command in self.commands()))

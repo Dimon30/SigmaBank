@@ -126,6 +126,7 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
           PUBLIC_IP: ${{ vars.PUBLIC_IP }}
+          PUSH_BASE_SHA: ${{ github.event.before }}
         run: |
           for name in DEPLOY_HOST DEPLOY_USER; do
             if [[ -z "${!name}" ]]; then
@@ -148,7 +149,9 @@ jobs:
           PYTHON
             )
           fi
-          release_args+=("${public_ip:-}" "${{ steps.paths.outputs.service_images }}" "${{ steps.paths.outputs.monitoring_images }}")
+          release_args+=("${public_ip:-}" "${{ steps.paths.outputs.service_images }}" "${{ steps.paths.outputs.monitoring_images }}" "$PUSH_BASE_SHA")
+          # SSH запускает строку через удалённую оболочку. Сохраняем и пустые аргументы.
+          printf -v release_command ' %q' bash -s -- "${release_args[@]}"
           ssh_options=(-i "$HOME/.ssh/deploy_key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
           cleanup_remote_secrets() {
             ssh "${ssh_options[@]}" -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" "rm -rf /tmp/sigmabank-$run_id" || true
@@ -158,7 +161,7 @@ jobs:
           scp "${ssh_options[@]}" -P "$DEPLOY_PORT" "$RUNNER_TEMP/monitoring-secrets.tar" "$DEPLOY_USER@$DEPLOY_HOST:/tmp/sigmabank-${run_id}/monitoring-secrets.tar"
           git archive --format=tar "$GITHUB_SHA" > "$RUNNER_TEMP/release.tar"
           scp "${ssh_options[@]}" -P "$DEPLOY_PORT" "$RUNNER_TEMP/release.tar" "$DEPLOY_USER@$DEPLOY_HOST:/tmp/sigmabank-${run_id}.tar"
-          ssh "${ssh_options[@]}" -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" bash -s -- "${release_args[@]}" < deploy/scripts/release.sh
+          ssh "${ssh_options[@]}" -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" "$release_command" < deploy/scripts/release.sh
       - name: Удалить временный SSH-ключ
         if: always()
         run: rm -f "$HOME/.ssh/deploy_key" "$RUNNER_TEMP/monitoring-secrets.tar"; rm -rf "$RUNNER_TEMP/monitoring-secrets"
