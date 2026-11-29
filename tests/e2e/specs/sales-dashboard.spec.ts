@@ -14,6 +14,9 @@ const orders = [{ id: items[7]!.id, number: 'ЗК-00042', source: 'AGENT', merch
   totalRub: 5000000, expiresAt: '2026-12-20T10:00:00Z', paymentStatus: 'PAID',
   paymentReference: 'test', paymentAccount: '', paymentBic: '', paymentBank: '' }];
 
+const dealCount = (page: Page) => page.getByRole('region', { name: 'Мои сделки', exact: true })
+  .getByRole('status').filter({ hasText: 'Найдено:' });
+
 async function openDashboard(page: Page, mode: 'populated' | 'empty' | 'orders-error' | 'portfolio-error' | 'in-person' = 'populated') {
   await page.addInitScript((user) => sessionStorage.setItem('sc-client-session', JSON.stringify({
     user, accessToken: 'dashboard-test-token', expiresAt: '2099-01-01T00:00:00Z',
@@ -48,20 +51,20 @@ test('финансовая сводка, фильтры и поиск счита
   await expect(page.getByRole('region', { name: 'Начислено вознаграждений' })).toContainText(/125\s000,55\s₽/);
   await expect(page.getByRole('region', { name: 'Активные заявки', exact: true })).toContainText('4');
   await expect(page.getByRole('region', { name: 'Конверсия в договор', exact: true })).toContainText('22,2');
-  await expect(page.getByRole('status')).toContainText('Найдено: 9');
+  await expect(dealCount(page)).toContainText('Найдено: 9');
   const invite = page.getByRole('listitem').filter({ hasText: 'Приглашение № A0000007' });
   await expect(invite).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('desktop.png'), fullPage: true, animations: 'disabled' });
 
   await page.getByRole('button', { name: 'Посмотреть сделки' }).click();
   await expect(page.getByLabel('Показать', { exact: true })).toHaveValue('ACCRUED');
-  await expect(page.getByRole('status')).toContainText('Найдено: 2');
+  await expect(dealCount(page)).toContainText('Найдено: 2');
   await page.getByLabel('Поиск по сделкам').fill('токарный');
-  await expect(page.getByRole('status')).toContainText('Найдено: 1');
+  await expect(dealCount(page)).toContainText('Найдено: 1');
   await expect(page.getByRole('listitem').filter({ hasText: 'ЗК-00042' })).toBeVisible();
   await page.getByRole('button', { name: 'Сбросить' }).click();
   await page.getByRole('button', { name: /Ожидают ответа клиента: 1/ }).click();
-  await expect(page.getByRole('status')).toContainText('Найдено: 1');
+  await expect(dealCount(page)).toContainText('Найдено: 1');
   await expect(page.getByRole('listitem').filter({ hasText: 'A0000004' })).toBeVisible();
   await page.getByRole('button', { name: 'Сбросить' }).click();
   await page.getByText('Все начисления', { exact: false }).click();
@@ -98,7 +101,7 @@ test('сбой заказов не скрывает начисления и пр
   await openDashboard(page, 'orders-error');
   await expect(page.getByText('Не удалось обновить заказы', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Начислено вознаграждений' })).toContainText(/125\s000,55\s₽/);
-  await expect(page.getByRole('status')).toContainText('Найдено: 9 · заказы пока недоступны');
+  await expect(dealCount(page)).toContainText('Найдено: 9 · заказы пока недоступны');
 });
 
 test('сбой портфеля не подменяет финансовую сводку нулями', async ({ page }) => {
@@ -110,11 +113,11 @@ test('сбой портфеля не подменяет финансовую с�
 
 test('принятый очный черновик учитывается один раз и доступен по ИНН на сводке', async ({ page }) => {
   await openDashboard(page, 'in-person');
-  await expect(page.getByRole('status')).toContainText('Найдено: 9');
+  await expect(dealCount(page)).toContainText('Найдено: 9');
   await expect(page.getByRole('listitem').filter({ hasText: 'Черновик № A0000002' })).toContainText('Покупка двигателя');
   await expect(page.getByRole('listitem').filter({ hasText: 'Приглашение № A0000002' })).toHaveCount(0);
   await page.getByLabel('Поиск по сделкам').fill('0199100220');
-  await expect(page.getByRole('status')).toContainText('Найдено: 1');
+  await expect(dealCount(page)).toContainText('Найдено: 1');
   await expect(page.getByRole('listitem').filter({ hasText: 'Черновик № A0000002' })).toBeVisible();
 });
 
