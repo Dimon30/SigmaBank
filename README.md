@@ -298,15 +298,17 @@ LLM_BASE_URL=http://host.docker.internal:11434 LLM_MODEL=<модель из olla
 
 </details>
 
+На сервере с HTTPS доступны четыре отдельных входа: клиент `https://<PUBLIC_IP>/login`, банк `https://<PUBLIC_IP>:8444/login`, агент `https://<PUBLIC_IP>:8445/`, магазин `https://<PUBLIC_IP>:8446/`. Последние два используют клиентскую сборку с разными начальными маршрутами. Настройка портов и сертификата — в [инструкции по деплою](docs/server-deployment.md).
+
 Для раздельного режима `DB_POOL_SIZE` в Compose зафиксирован на 6 соединениях на процесс; изменение `.env` само по себе его не переопределяет. `LLM_BASE_URL` там также задан в Compose. Подробнее — [настройка раздельного режима](docs/scalable-deployment.md).
 
 ## 📦 Компоненты
 
 | Компонент | Технологии | Назначение |
 |---|---|---|
-| `frontend/client-web` | React 19, TypeScript, Vite, дизайн-система Альфа-Банка `@alfalab/core-components` (MIT) | Кабинет клиента |
+| `frontend/client-web` | React 19, TypeScript, Vite, дизайн-система Альфа-Банка `@alfalab/core-components` (MIT) | Кабинет клиента, агентский интерфейс и магазин |
 | `frontend/bank-web` | то же | Рабочее место сотрудника банка |
-| `frontend/shared` | TypeScript | Общий API-клиент, форматирование, темы, стили и визуальные компоненты обоих кабинетов |
+| `frontend/shared` | TypeScript | Общий API-клиент, форматирование, темы, стили и визуальные компоненты интерфейсов |
 | `backend/api` | Kotlin 2.3, Spring Boot 4.1, Spring JDBC, PostgreSQL 17, Flyway, springdoc-openapi | API и бизнес-модули: кредитные заявки, скоринг, документы и оформление, а также приглашения, партнёрские начисления и заказ оборудования |
 | `backend/fns-common` | Kotlin | Форматы ФНС: реквизиты, ОКВЭД, выписки ЕГРЮЛ/ЕГРИП и официальные XSD |
 | `backend/integration-mocks` | Kotlin, Spring Boot 4.1 | Симулятор внешних систем по официальным форматам ([docs/sources.md](docs/sources.md)) |
@@ -384,7 +386,9 @@ LLM_BASE_URL=http://host.docker.internal:11434 LLM_MODEL=<модель из olla
 | [docs/architecture.md](docs/architecture.md) | Базовая архитектура, модули, конвейер, безопасность |
 | [docs/target-architecture.md](docs/target-architecture.md), [docs/scalable-deployment.md](docs/scalable-deployment.md), [docs/scalable-validation.md](docs/scalable-validation.md) | Раздельные процессы, запуск и результаты функциональных проверок |
 | [docs/metrics.md](docs/metrics.md), [docs/product-analytics.md](docs/product-analytics.md) | Метрики проекта и продуктовая аналитика |
-| [docs/server-deployment.md](docs/server-deployment.md) | CI/CD и доставка базового стенда на сервер по SSH |
+| [docs/server-deployment.md](docs/server-deployment.md) | CI/CD, HTTPS-адреса и доставка стенда на сервер по SSH |
+| [docs/sales-referrals.md](docs/sales-referrals.md), [docs/order-checkout.md](docs/order-checkout.md) | Агентские продажи, заказ оборудования и оплата |
+| [docs/final-feedback-evidence.md](docs/final-feedback-evidence.md) | Исторический срез исправлений замечаний жюри |
 | [docs/scoring-and-decision.md](docs/scoring-and-decision.md) | Скоринг и правила принятия решений |
 | [docs/process.md](docs/process.md) | Модель кредитного процесса, роли, границы MVP |
 | [docs/state-machine.md](docs/state-machine.md) | Диаграмма состояний заявки и таблица переходов |

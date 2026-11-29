@@ -21,6 +21,9 @@ const LABELS = {
   'state-machine.md': 'Статусы заявки',
   'scoring-and-decision.md': 'Скоринг и решение',
   'test-scenarios.md': 'Сценарии проверки',
+  'sales-referrals.md': 'Агентские продажи',
+  'order-checkout.md': 'Покупка оборудования',
+  'final-feedback-evidence.md': 'Замечания жюри',
   'architecture.md': 'Обзор архитектуры',
   'data-model.md': 'Модель данных',
   'document-storage-access.md': 'Хранение документов и доступ',
@@ -30,6 +33,8 @@ const LABELS = {
   'assumptions.md': 'Допущения',
   'roadmap.md': 'Развитие',
   'github-pages.md': 'GitHub Pages',
+  'server-deployment.md': 'Деплой на сервер',
+  'metrics.md': 'Метрики проекта',
   'third-party-notices.md': 'Лицензии',
 };
 
