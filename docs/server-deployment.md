@@ -45,6 +45,8 @@ openssl s_client -connect "$authority:443" -verify_ip "$PUBLIC_IP" -verify_retur
 
 ## Настройки GitHub
 
+Для поиска по ИНН добавьте Actions secret `KONTRAGENTPRO_API_KEY` на уровне репозитория или environment `production`. Deploy передаёт ключ по SSH, сохраняет вне релизов с правами `600` и подставляет в окружение API через Compose. После добавления или замены секрета повторно запустите **Deploy dev**. Сохранённый ключ имеет приоритет над значением в серверном `shared/.env`; если секрет не передавался, используется `shared/.env`.
+
 В Settings → Secrets and variables → Actions добавьте secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` (приватный ключ выделенного пользователя) и `DEPLOY_KNOWN_HOSTS` (строка known_hosts с **проверенным** ключом сервера). При нестандартном порте задайте variable `DEPLOY_PORT`. Environment `production` должен разрешать ветку `dev`. Для автоматической доставки без ручного ожидания не включайте обязательное подтверждение каждого выпуска. Секреты могут быть заданы на уровне репозитория или этого environment. Секреты не размещайте в репозитории или логах.
 
 После push в `dev` workflow доставки запускается сразу, независимо от CI. Для повторной доставки можно запустить **Deploy dev** вручную на ветке `dev` (Run workflow; после появления workflow в default branch). Репозиторий на сервере не требуется: GitHub передаёт архив коммита. Файлы лежат в `~/sigmabank/releases/`, настройки — в `~/sigmabank/shared/.env`, ссылка `~/sigmabank/current` обновляется после успешных проверок. Старые выпуски автоматически не удаляются; следите за местом на диске.

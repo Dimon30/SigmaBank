@@ -54,6 +54,9 @@ class ReleaseTests(unittest.TestCase):
 import json, os, sys
 with open(os.environ['COMMAND_LOG'], 'a') as log:
     log.write(json.dumps(sys.argv[1:]) + '\\n')
+if os.environ.get('REGISTRY_CHECK_FILE'):
+    with open(os.environ['REGISTRY_CHECK_FILE'], 'w') as check:
+        check.write(os.environ.get('KONTRAGENTPRO_API_KEY', ''))
 if os.environ.get('FAIL_MONITORING') and 'sigma-metrics' in sys.argv and 'up' in sys.argv:
     sys.exit(43)
 if '--force-recreate' in sys.argv and os.environ.get('FAIL_RECREATE'):
@@ -137,6 +140,20 @@ printf '%s\\n' '{"schemaVersion":"1"}'
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(public_env.read_text(), 'PUBLIC_IP=198.51.100.12\n')
         self.assert_compose_env_order()
+
+    def test_registry_secret_is_exported_to_compose_without_logging_value(self):
+        key = b'test-registry-key'
+        with tarfile.open(self.secrets_dir / 'monitoring-secrets.tar', 'a') as archive:
+            entry = tarfile.TarInfo('kontragentpro-api-key')
+            entry.size = len(key)
+            archive.addfile(entry, io.BytesIO(key))
+        check_file = self.home / 'registry-check'
+        result = self.release(REGISTRY_CHECK_FILE=str(check_file))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(check_file.read_text(), key.decode())
+        self.assertNotIn(key.decode(), result.stdout + result.stderr)
+        saved = self.root / 'shared/monitoring/kontragentpro-api-key'
+        self.assertEqual(saved.stat().st_mode & 0o777, 0o600)
 
     def test_release_rejects_unsafe_ip_before_writing_or_running_docker(self):
         public_env = self.root / 'shared/public-ip.env'

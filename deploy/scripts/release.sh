@@ -38,6 +38,16 @@ chmod 700 "$monitoring_shared"
 tar -xf "$secrets_archive" -C "$monitoring_shared"
 chmod 644 "$monitoring_shared/telegram-bot-token" "$monitoring_shared/telegram-chat-id" "$monitoring_shared/monitoring-heartbeat-curl.conf"
 chmod 600 "$monitoring_shared/runtime.env"
+# Секрет из Actions сохраняется вне релизов и передаётся Compose через окружение.
+# Если secret ещё не настроен, остаётся прежний источник — shared/.env.
+registry_key_file="$monitoring_shared/kontragentpro-api-key"
+if [[ -f "$registry_key_file" ]]; then
+  chmod 600 "$registry_key_file"
+  KONTRAGENTPRO_API_KEY=$(cat "$registry_key_file")
+  [[ -n "$KONTRAGENTPRO_API_KEY" && "$KONTRAGENTPRO_API_KEY" != *$'\n'* && "$KONTRAGENTPRO_API_KEY" != *$'\r'* ]] || { echo 'Invalid KONTRAGENTPRO_API_KEY format' >&2; exit 1; }
+  export KONTRAGENTPRO_API_KEY
+  echo 'Registry API key loaded from shared secret file.'
+fi
 telegram_bot_token=$(tr -d '\r\n' < "$monitoring_shared/telegram-bot-token")
 telegram_chat_id=$(tr -d '\r\n' < "$monitoring_shared/telegram-chat-id")
 [[ "$telegram_bot_token" =~ ^[0-9]+:[A-Za-z0-9_-]+$ && "$telegram_chat_id" =~ ^-?[0-9]+$ ]] || { echo 'Invalid Telegram bot token or chat ID' >&2; exit 1; }
