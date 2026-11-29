@@ -237,7 +237,7 @@ jobs:
         run: python3 tests/run.py history --environment local
       - name: Остановить мониторинг
         if: always()
-        run: docker compose --project-name sigma-metrics -f monitoring/compose.yml down -v
+        run: docker compose --project-name sigma-metrics --env-file .metrics/monitoring.env -f monitoring/compose.yml down -v
 
   metrics:
     name: История метрик и контрольный тестовый стенд
