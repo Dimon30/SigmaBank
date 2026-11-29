@@ -45,7 +45,12 @@ export function RegistrationPendingPage() {
           {status?.statusTitle ?? 'Заявка отправлена'}
         </Typography.Title>
         {status?.status === 'PENDING' && <Plate view='attention' title='Проверяем данные'>Сотрудники банка проверяют заявку и фото разворота паспорта. Статус на этой странице обновляется автоматически.</Plate>}
-        {status?.status === 'APPROVED' && <Plate view='positive' title='Теперь можно войти'>Заявка одобрена. Войдите в кабинет, используя логин и пароль, указанные при регистрации.</Plate>}
+        <div role='status'>
+          {status?.status === 'APPROVED' && <Plate view='positive' title='Теперь можно войти'>
+            <p>Войдите в кабинет с логином и паролем, указанными при регистрации.</p>
+            <p>Если агент подготовил для вашей компании черновик на очной встрече, он появится в разделе «Мои заявки» → «Возможные заявки» после того, как банк подтвердит ваше право представлять компанию.</p>
+          </Plate>}
+        </div>
         {status?.status === 'REJECTED' && <Plate view='negative' title='Нужно исправить данные'>{status.message || 'Сотрудники банка не смогли подтвердить заявку.'}</Plate>}
         {!status && <Plate view='attention' title='Получаем статус заявки'>Номер заявки сохранён только в этой вкладке. Обновляем информацию автоматически.</Plate>}
         {error && <Typography.Text view='secondary-small' color='secondary'>{error}. Повторяем запрос…</Typography.Text>}

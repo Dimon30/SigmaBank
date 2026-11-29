@@ -36,6 +36,7 @@ async function createAtMeeting(agent: Page, inn: string, description: string) {
   const create = agent.getByRole('button', { name: 'Создать очный черновик' });
   await create.click();
   await expect(agent.getByText(/^Черновик создан\./)).toBeVisible();
+  await expect(agent.getByText(new RegExp('Черновик № [0-9A-F]{8} · ИНН ' + inn))).toBeVisible();
 }
 
 test('очная заявка до регистрации: клиент находит её после проверки полномочий и сам отправляет в банк', async ({ page: client, browser, request }) => {
@@ -68,7 +69,7 @@ test('очная заявка до регистрации: клиент нахо
     await review.getByRole('button', { name: 'Подтвердить полномочия' }).click();
     await expect(review).toHaveCount(0);
 
-    await client.reload();
+    await client.bringToFront();
     await expect(client.getByText(description, { exact: true })).toBeVisible();
     await client.getByRole('button', { name: 'Продолжить оформление' }).click();
     await expect(client.getByRole('heading', { name: /^Заявка КЗ-/ })).toBeVisible();

@@ -58,7 +58,7 @@ function MeetingForm({ onNext }: { onNext: () => void }) {
     create.mutate({ body, key: pendingRequest.current.key });
   };
 
-  if (create.isSuccess) return <MeetingInstructions role={role} onNext={onNext} />;
+  if (create.isSuccess) return <MeetingInstructions draft={create.data} onNext={onNext} />;
   if (step === 'identity') return <Card title='Очная встреча' aside={<span className='in-person-step'>Шаг 1 из 2</span>}>
     <PassportStep inn={inn} role={role} passportName={passportName} onCheck={setPassportName}
       onInnChange={next => { setPassportName(null); setInn(next); }}
