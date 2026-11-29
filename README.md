@@ -17,7 +17,9 @@
 
 <a href="docs/presentation/SigmaBank.pdf"><img src="docs/presentation/cover.jpg" alt="SigmaBank: кредит для бизнеса под ваши задачи — обложка презентации" width="720"></a>
 
-<sub><a href="docs/presentation/SigmaBank.pdf">Презентация продукта, PDF, 6 слайдов</a></sub>
+<sub>Презентация продукта: <a href="docs/presentation/SigmaBank.pdf">PDF, 6 слайдов</a> · <a href="docs/presentation/SigmaBank-final.pdf">финальная презентация (PDF)</a> · <a href="docs/presentation/SigmaBank-final.pptx">финальная презентация (PPTX)</a> · техническая документация с навигацией — <code>make docs</code></sub>
+
+# SigmaBank — умный кредитный кабинет предпринимателя
 
 **Кредит для бизнеса — от задачи до денег на счёте в одном кабинете.**<br>
 Клиент подаёт заявку, агент помогает оформить покупку, а сотрудники банка проверяют регистрацию и принимают кредитные решения. Решение кейса хакатона «Альфа-Будущее».
@@ -403,7 +405,7 @@ LLM_BASE_URL=http://host.docker.internal:11434 LLM_MODEL=<модель из olla
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | Базовая архитектура, модули, конвейер, безопасность |
 | [docs/target-architecture.md](docs/target-architecture.md), [docs/scalable-deployment.md](docs/scalable-deployment.md), [docs/scalable-validation.md](docs/scalable-validation.md) | Раздельные процессы, запуск и результаты функциональных проверок |
-| [docs/metrics.md](docs/metrics.md), [docs/product-analytics.md](docs/product-analytics.md) | Метрики проекта и продуктовая аналитика |
+| [docs/metrics.md](docs/metrics.md), [docs/product-analytics.md](docs/product-analytics.md), [JURY_FEEDBACK_METRICS.md](JURY_FEEDBACK_METRICS.md) | Метрики проекта, продуктовая аналитика и измерения для жюри |
 | [docs/server-deployment.md](docs/server-deployment.md) | CI/CD, HTTPS-адреса и доставка стенда на сервер по SSH |
 | [docs/sales-referrals.md](docs/sales-referrals.md), [docs/order-checkout.md](docs/order-checkout.md) | Агентские продажи, заказ оборудования и оплата |
 | [docs/final-feedback-evidence.md](docs/final-feedback-evidence.md) | Исторический срез исправлений замечаний жюри |
@@ -422,6 +424,7 @@ LLM_BASE_URL=http://host.docker.internal:11434 LLM_MODEL=<модель из olla
 | [docs/github-pages.md](docs/github-pages.md) | Публикация клиентского кабинета на GitHub Pages |
 | [docs/adr/](docs/adr/) | Архитектурные решения |
 | [docs/presentation/SigmaBank.pdf](docs/presentation/SigmaBank.pdf) | Презентация продукта, 6 слайдов |
+| [docs/presentation/SigmaBank-final.pdf](docs/presentation/SigmaBank-final.pdf), [docs/presentation/SigmaBank-final.pptx](docs/presentation/SigmaBank-final.pptx) | Финальная презентация в PDF и редактируемом формате |
 
 ## 🧪 Тесты
 
