@@ -15,7 +15,7 @@ internal class InPersonDraftRepository(private val jdbc: JdbcClient) {
     private val selectDraft = """select d.*, u.full_name as agent_name, f.application_id, f.accepted_by
         from in_person_drafts d join users u on u.id = d.agent_id
         left join sales_referrals f on f.id = d.id"""
-    private val order = "order by d.passport_checked_at desc, d.id"
+    private val order = "order by d.created_at desc, d.id"
     private val mapper = RowMapper { rs, _ ->
         val application = rs.getObject("application_id", UUID::class.java)
         val status = when {
@@ -27,7 +27,8 @@ internal class InPersonDraftRepository(private val jdbc: JdbcClient) {
             rs.getObject("id", UUID::class.java), rs.getString("inn"), rs.getString("agent_name"),
             rs.getString("product_code"), Purpose.valueOf(rs.getString("purpose")), rs.getBigDecimal("amount"),
             rs.getInt("term_months"), rs.getString("description"),
-            rs.getObject("passport_checked_at", OffsetDateTime::class.java), status,
+            rs.getObject("created_at", OffsetDateTime::class.java), status,
+            rs.getString("order_item")?.let { InPersonPurchaseOrder(it, rs.getBigDecimal("order_price"), rs.getBigDecimal("own_contribution")) },
         )
         InPersonDraftRecord(view, rs.getObject("agent_id", UUID::class.java), DirectReferralTerms(
             ReferralProgram.valueOf(rs.getString("program")), rs.getBigDecimal("reward_rate_percent"),
@@ -36,13 +37,17 @@ internal class InPersonDraftRepository(private val jdbc: JdbcClient) {
 
     fun insert(agent: UUID, key: UUID, r: InPersonDraftRequest, terms: DirectReferralTerms): InPersonDraftRecord {
         jdbc.sql("""insert into in_person_drafts(id, agent_id, request_key, inn, product_code, purpose,
-                amount, term_months, description, program, reward_rate_percent, reward_cap_rub)
-            values (:id, :agent, :key, :inn, :product, :purpose, :amount, :term, :description, :program, :rate, :cap)
+                amount, term_months, description, program, reward_rate_percent, reward_cap_rub,
+                order_item, order_price, own_contribution, passport_checked_at)
+            values (:id, :agent, :key, :inn, :product, :purpose, :amount, :term, :description, :program, :rate, :cap,
+                :item, :price, :contribution, case when :checked then now() end)
             on conflict(agent_id, request_key) do nothing""")
             .param("id", UUID.randomUUID()).param("agent", agent).param("key", key).param("inn", r.inn)
             .param("product", r.productCode).param("purpose", r.purpose.name).param("amount", r.amount)
             .param("term", r.termMonths).param("description", r.description).param("program", terms.program.name)
-            .param("rate", terms.rate).param("cap", terms.cap).update()
+            .param("rate", terms.rate).param("cap", terms.cap).param("checked", r.passportChecked)
+            .param("item", r.purchaseOrder?.item).param("price", r.purchaseOrder?.price)
+            .param("contribution", r.purchaseOrder?.ownContribution).update()
         return checkNotNull(byRequest(agent, key))
     }
 

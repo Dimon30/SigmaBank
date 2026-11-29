@@ -2431,6 +2431,12 @@ export interface components {
             /** Format: int32 */
             termMonths: number;
             description: string | null;
+            purchaseOrder: components["schemas"]["InPersonPurchaseOrder"] | null;
+        };
+        InPersonPurchaseOrder: {
+            item: string;
+            price: number;
+            ownContribution: number;
         };
         InPersonDraftView: {
             /** Format: uuid */
@@ -2448,6 +2454,7 @@ export interface components {
             createdAt: string;
             /** @enum {string} */
             status: "PENDING" | "ACCEPTED" | "DECLINED";
+            purchaseOrder: components["schemas"]["InPersonPurchaseOrder"] | null;
         };
         AuthorityDecision: {
             /** @enum {string} */

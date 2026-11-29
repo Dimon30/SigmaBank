@@ -212,6 +212,67 @@ class InPersonDraftsTest : ApiTest() {
         fails("NOT_FOUND") { service.submit(colleague, id, UUID.randomUUID().toString()) }
     }
 
+    @Test
+    fun `replayed purchase order preserves all negotiated terms and records no passport check`() {
+        val order = InPersonPurchaseOrder("  Партия материалов  ", "1250000".toBigDecimal(), "250000".toBigDecimal())
+        val request = request().copy(purchaseOrder = order, passportChecked = false)
+        val agent = agent()
+        val key = UUID.randomUUID()
+        val attempts = concurrently { drafts.create(agent, key, request) }
+        val draft = attempts.first()
+        assertThat(attempts).allMatch { it.id == draft.id }
+        assertThat(draft.purchaseOrder!!.item).isEqualTo("Партия материалов")
+        assertThat(draft.purchaseOrder.price).isEqualByComparingTo(order.price)
+        assertThat(drafts.forAgent(agent).single()).isEqualTo(draft)
+        assertThat(drafts.forAgent(agent())).isEmpty()
+        assertThat(companies.findByInn(request.inn)).isNull()
+        assertThat(jdbc.sql("select (created_at is not null and passport_checked_at is null) from in_person_drafts where id=:id")
+            .param("id", draft.id).query(Boolean::class.javaObjectType).single()).isTrue()
+        val equivalent = order.copy(item = order.item.trim(), price = "1250000.00".toBigDecimal(), ownContribution = "250000.00".toBigDecimal())
+        assertThat(drafts.create(agent, key, request.copy(purchaseOrder = equivalent)).id).isEqualTo(draft.id)
+        for (change in listOf(
+            request.copy(purchaseOrder = order.copy(item = "Другой заказ")),
+            request.copy(purchaseOrder = order.copy(price = "1300000".toBigDecimal(), ownContribution = "300000".toBigDecimal())),
+            request.copy(purchaseOrder = null, passportChecked = true),
+            request.copy(termMonths = 18),
+        )) fails("DRAFT_REQUEST_CHANGED") { drafts.create(agent, key, change) }
+        assertThat(drafts.forAgent(agent)).containsExactly(draft)
+    }
+
+    @Test
+    fun `only an authorized matching representative sees the order and explicitly creates a bank credit draft`() {
+        val order = InPersonPurchaseOrder("Три холодильные витрины", 1_000_000.toBigDecimal(), 0.toBigDecimal())
+        val request = request().copy(purchaseOrder = order, passportChecked = false, description = "Доставка включена")
+        val agent = agent()
+        val prepared = drafts.create(agent, UUID.randomUUID(), request)
+        val director = representative(request.inn)
+        val other = representative(request().inn)
+        setAuthority(other, "CONFIRMED")
+        assertThat(drafts.forClient(other).items).isEmpty()
+        fails("NOT_FOUND") { drafts.accept(other, prepared.id) }
+        assertThat(drafts.forClient(director).items).isEmpty()
+        fails("AUTHORITY_REQUIRED") { drafts.accept(director, prepared.id) }
+
+        setAuthority(director, "CONFIRMED")
+        assertThat(drafts.forClient(director).items.single()).isEqualTo(prepared)
+        assertThat(applications.listByCompany(director.requireCompany())).isEmpty()
+        assertThat(jdbc.sql("select count(*) from sales_referrals where id=:id")
+            .param("id", prepared.id).query(Long::class.java).single()).isZero()
+
+        val ids = concurrently { drafts.accept(director, prepared.id).applicationId }
+        val app = applications.listByCompany(director.requireCompany()).single()
+        assertThat(ids).allMatch { it == app.id }
+        assertThat(app.status).isEqualTo(ApplicationStatus.DRAFT)
+        assertThat(app.applicantId).isEqualTo(director.id)
+        assertThat(app.amount).isEqualByComparingTo(request.amount)
+        assertThat(app.purposeDescription).contains(order.item, "1000000.00 ₽", "0.00 ₽", "Доставка включена")
+        assertThat(app.submittedAt).isNull()
+        assertThat(drafts.forClient(director).items).isEmpty()
+        assertThat(drafts.forAgent(agent).single().status).isEqualTo(InPersonDraftStatus.ACCEPTED)
+        assertThat(jdbc.sql("select count(*) from sales_referrals where id=:id and agent_id=:agent and application_id=:app")
+            .param("id", prepared.id).param("agent", agent.id).param("app", app.id).query(Long::class.java).single()).isOne()
+    }
+
     private companion object {
         val nextCompanyNumber = AtomicInteger(60_000)
     }

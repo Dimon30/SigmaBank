@@ -1,13 +1,17 @@
 import { isFiniteNumber } from './api/validation.ts';
 const money = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 });
 const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
+const preciseMoney = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const preciseNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 const date = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
 const dateTime = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
 /** Сумма в рублях: 1 500 000 ₽ */
-export const formatMoney = (rubles: number | null | undefined): string => (isFiniteNumber(rubles) ? money.format(rubles) : '—');
+export const formatMoney = (rubles: number | null | undefined, precision: 0 | 2 = 0): string =>
+  isFiniteNumber(rubles) ? (precision === 2 ? preciseMoney : money).format(rubles) : '—';
 
-export const formatNumber = (value: number | null | undefined): string => (isFiniteNumber(value) ? number.format(value) : '—');
+export const formatNumber = (value: number | null | undefined, precision: 0 | 2 = 0): string =>
+  isFiniteNumber(value) ? (precision === 2 ? preciseNumber : number).format(value) : '—';
 
 export const formatDate = (iso: string | null | undefined): string => (iso && Number.isFinite(Date.parse(iso)) ? date.format(new Date(iso)) : '—');
 
@@ -37,11 +41,30 @@ export function formatAge(months: number | null | undefined): string {
   return parts.join(' ');
 }
 
+function matchMoney(input: string) {
+  const text = input.toLowerCase().replace(/\s|₽|руб\.?/g, '').replace(',', '.');
+  return /^(\d+(?:\.\d+)?)(млн|м|тыс|т|к)?$/.exec(text);
+}
+
+/** Точный ввод с учётом разряда. Суммы с дробной копейкой не принимаются. */
+export function parseKopecks(input: string): number | null {
+  const match = matchMoney(input);
+  if (!match?.[1]) return null;
+  const [whole, fraction = ''] = match[1].split('.');
+  const scale = match[2]?.startsWith('м') ? 8 : match[2] ? 5 : 2;
+  if (fraction.length > scale) return null;
+  const value = Number(whole + fraction.padEnd(scale, '0'));
+  if (!Number.isSafeInteger(value) || Math.round((value / 100) * 100) !== value) return null;
+  return value;
+}
+
 /** Разбор суммы, введённой человеком: «1 500 000», «1,5 млн», «500 тыс». */
-export function parseMoney(input: string): number | null {
-  const s = input.toLowerCase().replace(/\s|₽|руб\.?/g, '').replace(',', '.');
-  if (!s) return null;
-  const m = s.match(/^(\d+(?:\.\d+)?)(млн|м|тыс|т|к)?$/);
+export function parseMoney(input: string, precision: 0 | 2 = 0): number | null {
+  if (precision === 2) {
+    const kopecks = parseKopecks(input);
+    return kopecks === null ? null : kopecks / 100;
+  }
+  const m = matchMoney(input);
   const base = m?.[1];
   if (base === undefined) return null;
   const suffix = m?.[2];

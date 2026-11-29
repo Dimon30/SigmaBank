@@ -49,6 +49,7 @@ export function DraftTermsStep({
         />
         <MoneyField
           label='Сумма'
+          precision={2}
           value={draft.amount}
           error={problemFor('amount')}
           hint={amountHint}

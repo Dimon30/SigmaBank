@@ -15,6 +15,7 @@ data class InPersonDraftRequest(
     val amount: BigDecimal,
     val termMonths: Int,
     val description: String? = null,
+    val purchaseOrder: InPersonPurchaseOrder? = null,
 )
 
 enum class InPersonDraftStatus { PENDING, ACCEPTED, DECLINED }
@@ -30,6 +31,7 @@ data class InPersonDraftView(
     val description: String?,
     val createdAt: OffsetDateTime,
     val status: InPersonDraftStatus,
+    val purchaseOrder: InPersonPurchaseOrder? = null,
 )
 
 data class PossibleApplications(val authorityConfirmed: Boolean, val items: List<InPersonDraftView>)
@@ -41,9 +43,11 @@ internal data class InPersonDraftRecord(
     val applicationId: UUID?,
     val acceptedBy: UUID?,
 ) {
-    fun applicationTerms() = CreateDraftRequest(view.productCode, view.amount, view.termMonths, view.purpose, view.description)
+    fun applicationTerms() = CreateDraftRequest(view.productCode, view.amount, view.termMonths, view.purpose,
+        view.purchaseOrder?.purposeDescription(view.description) ?: view.description)
 
     fun matches(r: InPersonDraftRequest) = view.inn == r.inn && view.productCode == r.productCode &&
         view.purpose == r.purpose && view.amount.compareTo(r.amount) == 0 &&
-        view.termMonths == r.termMonths && view.description == r.description
+        view.termMonths == r.termMonths && view.description == r.description &&
+        (view.purchaseOrder?.sameTerms(r.purchaseOrder) ?: (r.purchaseOrder == null))
 }

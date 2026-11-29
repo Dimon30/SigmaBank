@@ -10,8 +10,9 @@ export type LoanFieldsValue = {
 
 export const emptyLoan: LoanFieldsValue = { productCode: '', purpose: '', amount: null, termMonths: null };
 
-export function LoanFields({ products, value, onChange }: {
+export function LoanFields({ products, value, onChange, showAmount = true }: {
   products: ProductView[];
+  showAmount?: boolean;
   value: LoanFieldsValue;
   onChange: (next: LoanFieldsValue) => void;
 }) {
@@ -43,9 +44,9 @@ export function LoanFields({ products, value, onChange }: {
       </select>
     </label>
     <div className='in-person-terms'>
-      <MoneyField label='Сумма кредита' value={value.amount} onChange={amount => onChange({ ...value, amount })}
+      {showAmount && <MoneyField label='Сумма кредита' value={value.amount} onChange={amount => onChange({ ...value, amount })}
         hint={product ? 'От ' + formatMoney(product.minAmount) + ' до ' + formatMoney(product.maxAmount) : undefined}
-        error={invalidAmount ? 'Укажите сумму в пределах выбранного продукта' : undefined} />
+        error={invalidAmount ? 'Укажите сумму в пределах выбранного продукта' : undefined} />}
       <label className='in-person-field'>Срок кредита
         <select required disabled={!product} value={value.termMonths ?? ''}
           onChange={e => onChange({ ...value, termMonths: Number(e.target.value) })}>

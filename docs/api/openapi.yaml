@@ -4438,6 +4438,19 @@ components:
           type:
           - string
           - "null"
+        purchaseOrder:
+          oneOf:
+          - $ref: "#/components/schemas/InPersonPurchaseOrder"
+          - type: "null"
+    InPersonPurchaseOrder:
+      type: object
+      properties:
+        item:
+          type: string
+        price:
+          type: number
+        ownContribution:
+          type: number
     InPersonDraftView:
       type: object
       properties:
@@ -4476,6 +4489,10 @@ components:
           - PENDING
           - ACCEPTED
           - DECLINED
+        purchaseOrder:
+          oneOf:
+          - $ref: "#/components/schemas/InPersonPurchaseOrder"
+          - type: "null"
     AuthorityDecision:
       type: object
       properties:

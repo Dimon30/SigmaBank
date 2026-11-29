@@ -34,8 +34,12 @@ class InPersonDrafts internal constructor(
 ) {
     fun create(agent: CurrentUser, requestId: UUID, request: InPersonDraftRequest): InPersonDraftView {
         attribution.requireAgent(agent)
-        val r = request.copy(inn = CompanyRegistry.checkedInn(request.inn), description = request.description?.trim()?.takeIf { it.isNotEmpty() })
-        if (!r.passportChecked)
+        val r = request.copy(inn = CompanyRegistry.checkedInn(request.inn),
+            description = request.description?.trim()?.takeIf { it.isNotEmpty() },
+            purchaseOrder = request.purchaseOrder?.let { it.copy(item = it.item.trim()) })
+        if (r.purchaseOrder != null && r.passportChecked)
+            throw BadRequestException("UNEXPECTED_PASSPORT_CHECK", "Для заказа закупщика отметка о сверке паспорта не применяется")
+        if (r.purchaseOrder == null && !r.passportChecked)
             throw BadRequestException("PASSPORT_CHECK_REQUIRED", "Подтвердите, что ФИО из реестра совпадает с ФИО в паспорте клиента")
         repository.byRequest(agent.id, requestId)?.let { return sameRequest(it, r) }
         val p = products.find(r.productCode)
@@ -44,10 +48,11 @@ class InPersonDrafts internal constructor(
             throw BadRequestException("BAD_AMOUNT", "Проверьте сумму кредита для этого продукта")
         if (r.termMonths !in p.minTermMonths..p.maxTermMonths) throw BadRequestException("BAD_TERM", "Проверьте срок кредита")
         if ((r.description?.length ?: 0) > 1000) throw BadRequestException("BAD_DESCRIPTION", "Описание должно быть не длиннее 1000 символов")
+        r.purchaseOrder?.validate(r.amount)
         val extract = registry.recentExtract(r.inn)
         if (extract.status != EntityStatus.ACTIVE)
             throw UnprocessableException("COMPANY_NOT_ACTIVE", "По данным реестра организация или ИП не действует")
-        if (extract.head.forPassportComparison() == null)
+        if (r.purchaseOrder == null && extract.head.forPassportComparison() == null)
             throw UnprocessableException("REPRESENTATIVE_NAME_MISSING", "В реестре нет ФИО для сравнения с паспортом клиента")
         return checkNotNull(tx.execute {
             sameRequest(repository.insert(agent.id, requestId, r, attribution.terms(agent)), r)

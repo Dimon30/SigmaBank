@@ -1,5 +1,5 @@
 import { Button } from '@alfalab/core-components-button';
-import { Card, ErrorPlate, formatDateTime, Loading, type InPersonDraftView, type ProductView } from '@smartcredit/shared';
+import { Card, ErrorPlate, Fact, formatDateTime, Loading, type InPersonDraftView, type ProductView } from '@smartcredit/shared';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useProducts } from '../api';
@@ -12,18 +12,22 @@ function PossibleItem({ item, product, onDecline }: {
   const navigate = useNavigate();
   const { accept, decline } = usePossibleActions(item.id);
   const [confirmDecline, setConfirmDecline] = useState(false);
+  const order = Boolean(item.purchaseOrder);
   const busy = accept.isPending || decline.isPending;
   return <li className='sc-stack'>
-    <strong>Черновик от {item.agentName}</strong>
+    {order ? <>
+      <strong>Заказ для вашей компании</strong>
+      <Fact label='Агент'>{item.agentName}</Fact>
+    </> : <strong>Черновик от {item.agentName}</strong>}
     <span className='sc-muted'>{formatDateTime(item.createdAt)} · ИНН {item.inn}</span>
     <DraftDetails draft={item} product={product} />
-    {accept.error && <ErrorPlate error={accept.error} title='Не удалось открыть черновик' />}
-    {decline.error && <ErrorPlate error={decline.error} title='Не удалось отклонить черновик' />}
+    {accept.error && <ErrorPlate error={accept.error} title={order ? 'Не удалось открыть заказ' : 'Не удалось открыть черновик'} />}
+    {decline.error && <ErrorPlate error={decline.error} title={order ? 'Не удалось отклонить заказ' : 'Не удалось отклонить черновик'} />}
     {confirmDecline ? <>
-      <p>Убрать этот черновик из возможных заявок?</p>
+      <p>{order ? 'Убрать этот заказ из возможных заявок?' : 'Убрать этот черновик из возможных заявок?'}</p>
       <div className='sc-row'>
         <Button size={40} view='secondary' disabled={busy} loading={decline.isPending}
-          onClick={() => decline.mutate(undefined, { onSuccess: onDecline })}>Отклонить черновик</Button>
+          onClick={() => decline.mutate(undefined, { onSuccess: onDecline })}>{order ? 'Отклонить заказ' : 'Отклонить черновик'}</Button>
         <Button size={40} view='text' disabled={busy} onClick={() => setConfirmDecline(false)}>Назад</Button>
       </div>
     </> : <div className='sc-row'>
@@ -31,7 +35,7 @@ function PossibleItem({ item, product, onDecline }: {
         onClick={() => accept.mutate(undefined, { onSuccess: data => navigate('/applications/' + data.applicationId) })}>
         Продолжить оформление
       </Button>
-      <Button size={40} view='secondary' disabled={busy} onClick={() => setConfirmDecline(true)}>Это не моя заявка</Button>
+      <Button size={40} view='secondary' disabled={busy} onClick={() => setConfirmDecline(true)}>{order ? 'Это не наш заказ' : 'Это не моя заявка'}</Button>
     </div>}
   </li>;
 }
@@ -51,12 +55,12 @@ export function PossibleApplications({ query }: { query: ReturnType<typeof usePo
           ? <p>Для вашей компании пока нет возможных заявок.</p>
           : <>
               <p>
-                Сверьте условия, которые вы обсудили с агентом. Нажмите «Продолжить оформление», чтобы сохранить
+                Проверьте условия, переданные агентом для вашей компании. Нажмите «Продолжить оформление», чтобы сохранить
                 черновик в разделе «Мои черновики и заявки». Вы сами отправите его в банк после проверки.
               </p>
               <ul className='referral-list'>{query.data.items.map(item =>
                 <PossibleItem key={item.id} item={item} product={products.data?.find(p => p.code === item.productCode)}
-                  onDecline={() => setFeedback('Черновик отклонён.')} />)}</ul>
+                  onDecline={() => setFeedback(item.purchaseOrder ? 'Заказ отклонён.' : 'Черновик отклонён.')} />)}</ul>
             </>)}
       {feedback && <p role='status'>{feedback}</p>}
     </div>

@@ -17,6 +17,7 @@ import ru.smartcredit.api.integration.RegistryClient
 import ru.smartcredit.api.integration.RegistryNotFoundException
 import ru.smartcredit.api.integration.SourceUnavailableException
 import ru.smartcredit.api.registry.CompanyRegistry
+import ru.smartcredit.api.product.Purpose
 import ru.smartcredit.fns.EntityStatus
 import ru.smartcredit.fns.PersonName
 import ru.smartcredit.fns.TaxpayerId
@@ -163,16 +164,64 @@ class InPersonRegistryTest : ApiTest() {
         assertThat(saved(inn)).isZero()
     }
 
+    @Test
+    fun `direct purchaser POST validates all monetary and item fields and denies a passport attestation`() {
+        val inn = company("770610050")
+        val order = InPersonPurchaseOrder("Комплект оборудования", "1250000.00".toBigDecimal(), "250000".toBigDecimal())
+        val key = UUID.randomUUID()
+        create(inn, key, checked = true, order = order).andExpect { status { isBadRequest() }; jsonPath("$.code") { value("UNEXPECTED_PASSPORT_CHECK") } }
+        val invalid = listOf(
+            order.copy(item = " ") to "BAD_ORDER_ITEM",
+            order.copy(item = "а".repeat(301)) to "BAD_ORDER_ITEM",
+            order.copy(price = 0.toBigDecimal()) to "BAD_ORDER_PRICE",
+            order.copy(price = "1.001".toBigDecimal()) to "BAD_ORDER_PRICE",
+            order.copy(price = "10000000000000000".toBigDecimal()) to "BAD_ORDER_PRICE",
+            order.copy(ownContribution = "-0.01".toBigDecimal()) to "BAD_ORDER_CONTRIBUTION",
+            order.copy(ownContribution = "0.001".toBigDecimal()) to "BAD_ORDER_CONTRIBUTION",
+            order.copy(ownContribution = order.price) to "BAD_ORDER_CONTRIBUTION",
+            order.copy(ownContribution = "1500000".toBigDecimal()) to "BAD_ORDER_CONTRIBUTION",
+            order.copy(ownContribution = "240000".toBigDecimal()) to "ORDER_AMOUNT_MISMATCH",
+        )
+        for ((details, code) in invalid) create(inn, key, checked = false, order = details).andExpect {
+            status { isBadRequest() }; jsonPath("$.code") { value(code) }
+        }
+        assertThat(saved(inn)).isZero()
+        Mockito.verifyNoInteractions(source)
+        Mockito.`when`(source.extract(inn)).thenReturn(FakeRegistry.extract(inn).copy(head = null))
+        create(inn, key, checked = false, order = order).andExpect {
+            status { isOk() }; jsonPath("$.purchaseOrder.item") { value(order.item) }
+        }
+        assertThat(saved(inn)).isOne()
+    }
+
+    @Test
+    fun `purchaser POST requires the agent role and a verified active company`() {
+        val inn = company("770610051")
+        val order = InPersonPurchaseOrder("Закупка для офиса", 1_000_000.toBigDecimal(), 0.toBigDecimal())
+        for (login in listOf("demo-coffee", "analyst")) {
+            create(inn, token = tokenFor(login), checked = false, order = order).andExpect { status { isForbidden() } }
+        }
+        Mockito.verifyNoInteractions(source)
+        Mockito.`when`(source.extract(inn)).thenThrow(RegistryNotFoundException("EGRUL", inn))
+            .thenThrow(SourceUnavailableException("EGRUL", "timeout"))
+            .thenReturn(FakeRegistry.extract(inn).copy(status = EntityStatus.TERMINATED))
+        create(inn, checked = false, order = order).andExpect { status { isUnprocessableContent() }; jsonPath("$.code") { value("REGISTRY_NOT_FOUND") } }
+        create(inn, checked = false, order = order).andExpect { status { isServiceUnavailable() }; jsonPath("$.code") { value("REGISTRY_UNAVAILABLE") } }
+        create(inn, checked = false, order = order).andExpect { status { isUnprocessableContent() }; jsonPath("$.code") { value("COMPANY_NOT_ACTIVE") } }
+        assertThat(saved(inn)).isZero()
+    }
+
     private fun lookup(inn: String, token: String = tokenFor("demo-agent")) =
         mvc.get("/api/v1/sales/company-lookup") { param("inn", inn); header("Authorization", "Bearer $token") }
 
-    private fun create(inn: String, key: UUID = UUID.randomUUID(), token: String = tokenFor("demo-agent"), checked: Boolean = true) =
+    private fun create(inn: String, key: UUID = UUID.randomUUID(), token: String = tokenFor("demo-agent"),
+                       checked: Boolean = true, order: InPersonPurchaseOrder? = null) =
         mvc.post("/api/v1/sales/in-person-drafts") {
             header("Authorization", "Bearer $token")
             header("Idempotency-Key", key.toString())
             contentType = MediaType.APPLICATION_JSON
-            content = """{"inn":"$inn","passportChecked":$checked,"productCode":"EXPRESS",
-                "purpose":"WORKING_CAPITAL","amount":1000000,"termMonths":24}"""
+            content = mapper.writeValueAsString(InPersonDraftRequest(inn, checked, "EXPRESS", Purpose.WORKING_CAPITAL,
+                1_000_000.toBigDecimal(), 24, purchaseOrder = order))
         }
 
     private fun saved(inn: String) = jdbc.sql("select count(*) from in_person_drafts where inn=:inn")

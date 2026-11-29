@@ -41,7 +41,7 @@ export function DraftReviewStep({
         <div className='sc-facts'>
           <Fact label='Продукт'>{productName}</Fact>
           <Fact label='Сумма и срок'>
-            {formatMoney(draft.amount)} · {formatMonths(draft.termMonths)}
+            {formatMoney(draft.amount, 2)} · {formatMonths(draft.termMonths)}
           </Fact>
           <Fact label='Выручка за год'>{formatMoney(f.finance?.annualRevenue)}</Fact>
           <Fact label='Платежи по кредитам'>{formatMoney(f.finance?.monthlyLoanPayments)} в месяц</Fact>

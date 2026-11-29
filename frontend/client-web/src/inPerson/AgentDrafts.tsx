@@ -19,10 +19,10 @@ export function AgentDrafts({ drafts, referrals }: { drafts: InPersonDraftView[]
         const referral = draft.status === 'ACCEPTED' ? referralById.get(draft.id) : undefined;
         const stage = referral && stages[referral.stage];
         return <li key={draft.id} className='sc-stack'>
-          <strong>Черновик № {referralNumber(draft.id)}</strong>
+          <strong>{draft.purchaseOrder ? 'Заказ' : 'Черновик'} № {referralNumber(draft.id)}</strong>
           <span>ИНН {draft.inn} · {formatDateTime(draft.createdAt)}</span>
           <DraftDetails draft={draft} product={products.data?.find(p => p.code === draft.productCode)} />
-          <Fact label='Статус'>{stage?.title ?? draftStages[draft.status]}</Fact>
+          <Fact label='Статус'>{stage?.title ?? (draft.purchaseOrder && draft.status === 'PENDING' ? 'Ожидает директора' : draftStages[draft.status])}</Fact>
           {stage && <Fact label='Следующий шаг'>{referral?.stage === 'ISSUED' || referral?.stage === 'CLOSED'
             ? 'Оформление завершено.' : stage.next}</Fact>}
           {referral && <Fact label='Вознаграждение'>{referral.rewardStatus === 'ACCRUED' && referral.rewardRub != null
