@@ -69,7 +69,8 @@ class RegistrationTest : ApiTest() {
             jsonPath("$.positions[0]") { value("Генеральный директор") }
         }
 
-        val submitted = mvc.submitRegistration(body(inn, "a.voronov", "a.voronov@example.com", "Руководитель отдела закупок")).andExpect {
+        val position = "Руководитель отдела закупок O'Brien"
+        val submitted = mvc.submitRegistration(body(inn, "a.voronov", "a.voronov@example.com", position)).andExpect {
             status { isAccepted() }
             jsonPath("$.status") { value("PENDING") }
         }.andReturn().response.contentAsString.let(::json)
@@ -90,7 +91,7 @@ class RegistrationTest : ApiTest() {
         val queue = mapper.readTree(queueResponse)
         assertThat((0 until queue.size()).map { queue.get(it).get("id").asString() }).contains(id)
         val item = (0 until queue.size()).map { queue.get(it) }.single { it.get("id").asString() == id }
-        assertThat(item.get("position").asString()).isEqualTo("Руководитель отдела закупок")
+        assertThat(item.get("position").asString()).isEqualTo(position)
         assertThat(item.get("hasSeparatePassportPages").asBoolean()).isFalse()
         mvc.get("/api/v1/bank/registration-requests/$id/passport/3") {
             header("Authorization", "Bearer $bankToken")
@@ -112,6 +113,7 @@ class RegistrationTest : ApiTest() {
         val session = mvc.registrationLogin("A.Voronov", "Vorona2026").andExpect {
             status { isOk() }
             jsonPath("$.user.fullName") { value("Воронов Алексей Иванович") }
+            jsonPath("$.user.position") { value(position) }
         }.andReturn().response.contentAsString
         val token = json(session).get("accessToken").asString()
 

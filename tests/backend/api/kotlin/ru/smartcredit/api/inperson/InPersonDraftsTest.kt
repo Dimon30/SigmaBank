@@ -241,7 +241,7 @@ class InPersonDraftsTest : ApiTest() {
 
     @Test
     fun `only an authorized matching representative sees the order and explicitly creates a bank credit draft`() {
-        val order = InPersonPurchaseOrder("Три холодильные витрины", 1_000_000.toBigDecimal(), 0.toBigDecimal())
+        val order = InPersonPurchaseOrder("Три витрины O'Brien, серия 50%_XL", 1_000_000.toBigDecimal(), 0.toBigDecimal())
         val request = request().copy(purchaseOrder = order, passportChecked = false, description = "Доставка включена")
         val agent = agent()
         val prepared = drafts.create(agent, UUID.randomUUID(), request)

@@ -4,8 +4,40 @@ import subprocess
 import sys
 import uuid
 import json
+import re
 from pathlib import Path
 from prometheus_snapshot import parse, measurements, quantile
+
+
+def dashboard_sql(node):
+    if isinstance(node, list):
+        for item in node:
+            yield from dashboard_sql(item)
+    elif isinstance(node, dict):
+        for key, value in node.items():
+            if key == 'rawSql' and isinstance(value, str):
+                yield value
+            elif key == 'query' and isinstance(value, str) and node.get('datasource', {}).get('type') == 'postgres':
+                yield value
+            else:
+                yield from dashboard_sql(value)
+
+
+class DashboardSqlTests(unittest.TestCase):
+    def test_postgres_queries_format_dashboard_variables_as_sql_strings(self):
+        dashboards = sorted((ROOT / 'monitoring/grafana/dashboards').glob('*.json'))
+        self.assertTrue(dashboards)
+        # Grafana supports $var, ${var:format} and the legacy [[var:format]].
+        token = re.compile(r'\$\{([\w]+)(?::([^}]+))?\}|\$(\w+)|\[\[(\w+)(?::([^\]]+))?\]\]')
+        for path in dashboards:
+            dashboard = json.loads(path.read_text())
+            names = {v['name'] for v in dashboard['templating']['list']}
+            for query in dashboard_sql(dashboard):
+                for match in token.finditer(query):
+                    name = match[1] or match[3] or match[4]
+                    if name in names:
+                        with self.subTest(dashboard=path.name, variable=match[0]):
+                            self.assertEqual(match[2] or match[5], 'sqlstring')
 
 
 class HistogramTests(unittest.TestCase):

@@ -1,8 +1,11 @@
 """Run inside history container: python - < tests/monitoring/test_history.py."""
 import copy
+import json
+import os
 import unittest
 import uuid
 from datetime import datetime, timezone
+from urllib.request import Request, urlopen
 from server import connect, save_run, validate_run, fingerprint
 
 
@@ -39,6 +42,35 @@ class HistoryTests(unittest.TestCase):
     def test_duplicate_keys_are_not_silently_overwritten(self):
         self.data['measurements']*=2
         with self.assertRaises(ValueError):validate_run(self.data)
+
+    def test_quoted_labels_round_trip_through_runs_measurements_and_details(self):
+        label = "O'Brien — 50%_готово; этап 2"
+        self.data.update(branch=label, conditions={"этап": label}, details={"заметка": label})
+        self.data["measurements"][0]["entity"] = label
+        save_run(self.data)
+        with connect() as conn:
+            rows = conn.execute("""
+                SELECT r.branch, r.conditions, m.entity, d.payload
+                FROM runs r JOIN measurements m ON m.run_id = r.id JOIN details d ON d.run_id = r.id
+                WHERE r.id = %s
+            """, (self.data["id"],)).fetchall()
+        self.assertEqual(rows, [(label, {"этап": label}, label, {"заметка": label})])
+
+    def test_deployment_endpoint_preserves_quoted_commit_and_environment(self):
+        record = {"id": self.data["id"], "commit": "team's-build", "environment": "50%_готово; O'Brien"}
+        request = Request("http://127.0.0.1:8080/deployments", data=json.dumps(record).encode(),
+                          headers={"Authorization": "Bearer " + os.environ["INGEST_TOKEN"],
+                                   "Content-Type": "application/json"})
+        try:
+            with urlopen(request, timeout=5) as response:
+                self.assertEqual(response.status, 201)
+            with connect() as conn:
+                rows = conn.execute("SELECT commit_id, environment FROM deployments WHERE id = %s",
+                                    (record["id"],)).fetchall()
+            self.assertEqual(rows, [(record["commit"], record["environment"])])
+        finally:
+            with connect() as conn:
+                conn.execute("DELETE FROM deployments WHERE id = %s", (record["id"],))
 
     def test_fingerprint_is_order_independent_but_detects_different_load(self):
         self.assertEqual(fingerprint({'a':1,'b':2}),fingerprint({'b':2,'a':1}))
