@@ -5,15 +5,48 @@ on:
     branches: ["**"]
     tags: ["*"]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
-  # Один запуск на ветку: push и PR для одного коммита не дублируют сборку.
   group: ci-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Определение затронутых областей
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.paths.outputs.backend }}
+      frontend: ${{ steps.paths.outputs.frontend }}
+      docs: ${{ steps.paths.outputs.docs }}
+      docs_dependencies: ${{ steps.paths.outputs.docs_dependencies }}
+      tooling: ${{ steps.paths.outputs.tooling }}
+      api_integration: ${{ steps.paths.outputs.api_integration }}
+      browser_e2e: ${{ steps.paths.outputs.browser_e2e }}
+      benchmark: ${{ steps.paths.outputs.benchmark }}
+      history_tests: ${{ steps.paths.outputs.history_tests }}
+      client_web: ${{ steps.paths.outputs.client_web }}
+      bank_web: ${{ steps.paths.outputs.bank_web }}
+      shared_web: ${{ steps.paths.outputs.shared_web }}
+      frontend_units: ${{ steps.paths.outputs.frontend_units }}
+      frontend_dependencies: ${{ steps.paths.outputs.frontend_dependencies }}
+      service_images: ${{ steps.paths.outputs.service_images }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: paths
+        name: Классифицировать изменения
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+        run: python3 scripts/ci/changed_paths.py >> "$GITHUB_OUTPUT"
+
   backend:
     name: Сервер — тесты
+    if: needs.changes.outputs.backend == 'true'
+    needs: [changes]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -25,10 +58,10 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Tesseract для теста распознавания сканов (как в образе api)
+      - name: Tesseract для теста распознавания сканов
         working-directory: .
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends tesseract-ocr tesseract-ocr-rus
-      - name: Тесты (Testcontainers использует Docker раннера)
+      - name: Тесты сервера
         run: python3 ../scripts/metrics/timed.py backend-tests -- ./gradlew test --console=plain
       - name: Границы модулей и граф зависимостей
         run: |
@@ -55,6 +88,8 @@ jobs:
 
   frontend:
     name: Фронтенд — типы, сборка, лицензии
+    if: needs.changes.outputs.frontend == 'true'
+    needs: [changes]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -66,11 +101,26 @@ jobs:
           node-version: "24"
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      - run: python3 ../scripts/metrics/timed.py frontend-typecheck -- pnpm typecheck
-      - run: python3 ../scripts/metrics/timed.py frontend-build -- pnpm build
+      - name: Проверить типы затронутых приложений
+        env:
+          CLIENT_WEB: ${{ needs.changes.outputs.client_web }}
+          BANK_WEB: ${{ needs.changes.outputs.bank_web }}
+          SHARED_WEB: ${{ needs.changes.outputs.shared_web }}
+        run: |
+          if [[ "$SHARED_WEB" == true ]]; then pnpm --filter @smartcredit/shared typecheck; fi
+          if [[ "$CLIENT_WEB" == true ]]; then pnpm --filter client-web typecheck; fi
+          if [[ "$BANK_WEB" == true ]]; then pnpm --filter bank-web typecheck; fi
+      - name: Собрать затронутые приложения
+        env:
+          CLIENT_WEB: ${{ needs.changes.outputs.client_web }}
+          BANK_WEB: ${{ needs.changes.outputs.bank_web }}
+        run: |
+          if [[ "$CLIENT_WEB" == true ]]; then pnpm --filter client-web build; fi
+          if [[ "$BANK_WEB" == true ]]; then pnpm --filter bank-web build; fi
       - name: Unit-тесты фронтенда и прототипа
+        if: needs.changes.outputs.frontend_units == 'true'
         run: node --test ../tests/frontend/*.test.mjs ../tests/prototype/*.test.mjs
-      - name: Метрики TypeScript и размеров сборок
+      - name: Метрики TypeScript и затронутых сборок
         run: node scripts/code-metrics.mjs
       - uses: actions/upload-artifact@v4
         if: always()
@@ -80,10 +130,13 @@ jobs:
           include-hidden-files: true
           retention-days: 90
       - name: Только бесплатные лицензии (ADR-0008)
+        if: needs.changes.outputs.frontend_dependencies == 'true'
         run: pnpm licenses list --prod --json | node scripts/check-licenses.mjs
 
   tooling:
     name: Инструменты — конфигурация, контракты и расчёт метрик
+    if: needs.changes.outputs.tooling == 'true'
+    needs: [changes]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -95,6 +148,8 @@ jobs:
 
   docs:
     name: Документация — сайт и лицензии
+    if: needs.changes.outputs.docs == 'true'
+    needs: [changes]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -106,34 +161,51 @@ jobs:
           node-version: "24"
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      - name: Сборка сайта (битая ссылка или якорь — ошибка)
+      - name: Сборка сайта
         run: pnpm build
       - name: Только бесплатные лицензии (ADR-0008)
+        if: needs.changes.outputs.docs_dependencies == 'true'
         run: pnpm licenses list --prod --json | node ../frontend/scripts/check-licenses.mjs --policy=license-policy.json
 
-  stack:
+  integration:
     name: Стенд — сборка образов и smoke
+    if: >-
+      always() && !cancelled() && needs.changes.result == 'success' &&
+      needs.backend.result != 'failure' && needs.frontend.result != 'failure' &&
+      needs.tooling.result != 'failure' &&
+      (needs.changes.outputs.api_integration == 'true' || needs.changes.outputs.browser_e2e == 'true')
+    needs: [changes, backend, frontend, tooling]
     runs-on: ubuntu-latest
-    needs: [backend, frontend, tooling]
     steps:
       - uses: actions/checkout@v4
-      - name: Сборка и запуск
-        run: docker compose up -d --build --wait --wait-timeout 300
-      - name: Smoke-проверка
-        run: ./tests/api/smoke.sh
-      - name: Демо-сценарии через API (шесть исходов и скан документа)
+      - name: Собрать и запустить сервисы для API-проверок
+        if: needs.changes.outputs.api_integration == 'true'
+        run: docker compose up -d --build --wait --wait-timeout 300 postgres integration-mocks api
+      - name: Демо-сценарии через API
+        if: needs.changes.outputs.api_integration == 'true'
         run: python3 tests/api/demo_scenarios.py
       - uses: actions/setup-python@v5
+        if: needs.changes.outputs.api_integration == 'true'
         with:
           python-version: '3.13'
-      - name: Зависимости проверки OpenAPI
+      - name: Зависимости коллекции API
+        if: needs.changes.outputs.api_integration == 'true'
         run: python3 -m pip install -r tests/requirements.txt
-      - name: Коллекция запросов и JSON-контракты
+      - name: Контракты и коллекция API
+        if: needs.changes.outputs.api_integration == 'true'
         run: python3 tests/api/check_collection.py
+      - name: Дособрать веб-контур для браузерных проверок
+        if: needs.changes.outputs.browser_e2e == 'true'
+        run: docker compose up -d --build --wait --wait-timeout 300 postgres integration-mocks api client-web bank-web
+      - name: Smoke веб-приложений
+        if: needs.changes.outputs.browser_e2e == 'true'
+        run: ./tests/api/smoke.sh
       - uses: actions/setup-node@v4
+        if: needs.changes.outputs.browser_e2e == 'true'
         with:
           node-version: "24"
-      - name: Сквозной тест в браузере (Google Chrome раннера, браузеры Playwright не скачиваются)
+      - name: Сквозные тесты браузера
+        if: needs.changes.outputs.browser_e2e == 'true'
         working-directory: tests/e2e
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
@@ -141,32 +213,6 @@ jobs:
           corepack enable
           pnpm install --frozen-lockfile
           pnpm exec playwright test
-      - name: Настраиваемая нагрузка на стенд CI
-        run: python3 tests/load/run.py --environment local --no-upload
-      - name: Интеграционные тесты истории
-        run: |
-          python3 scripts/metrics/manage.py up
-          python3 tests/run.py history --environment local
-      - name: Отчёт e2e при сбое
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-report
-          path: |
-            .metrics/tests/
-            .metrics/load/
-          if-no-files-found: ignore
-      - name: Отчёты API и нагрузки
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: integration-test-reports
-          path: |
-            .metrics/tests/
-            .metrics/load/
-            .metrics/load-run.json
-          include-hidden-files: true
-          if-no-files-found: ignore
       - name: Логи при сбое
         if: failure()
         run: docker compose logs --no-color --tail=200
@@ -174,42 +220,44 @@ jobs:
         if: always()
         run: docker compose down -v
 
+  monitoring-tests:
+    name: Мониторинг — интеграционные тесты истории
+    if: needs.changes.outputs.history_tests == 'true'
+    needs: [changes]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r tests/requirements.txt
+      - name: Запустить сервис истории
+        run: python3 scripts/metrics/manage.py up
+      - name: Тесты API истории метрик
+        run: python3 tests/run.py history --environment local
+      - name: Остановить мониторинг
+        if: always()
+        run: docker compose --project-name sigma-metrics -f monitoring/compose.yml down -v
+
   metrics:
     name: История метрик и контрольный тестовый стенд
+    if: >-
+      always() && needs.changes.result == 'success' &&
+      (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true')
+    needs: [changes, backend, frontend]
     runs-on: ubuntu-latest
     continue-on-error: true
-    timeout-minutes: 30
-    needs: [backend, frontend]
-    if: ${{ !cancelled() }}
-    env:
-      METRICS_ENVIRONMENT: github-actions
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
       - uses: actions/download-artifact@v4
         with:
           pattern: metrics-*-raw
           path: .metrics
           merge-multiple: true
-      - name: Снимок метрик коммита
+      - name: Упаковать снимок метрик изменённого кода
         run: python3 scripts/metrics/manage.py package --no-upload
-      - name: Зависимости браузерных измерений
-        working-directory: tests/e2e
-        env:
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-        run: |
-          corepack enable
-          pnpm install --frozen-lockfile
-      - name: Отдельное развёртывание и автоматические измерения
-        if: ${{ needs.backend.result == 'success' && needs.frontend.result == 'success' }}
-        continue-on-error: true
-        env:
-          METRICS_ENVIRONMENT: github-actions
-        run: python3 scripts/metrics/manage.py benchmark --no-upload
       - name: Доставить историю на сервер команды (если настроен)
         if: ${{ always() && vars.METRICS_URL != '' }}
         continue-on-error: true
@@ -226,3 +274,33 @@ jobs:
             .metrics/browser-results.json
           include-hidden-files: true
           retention-days: 90
+
+  benchmark:
+    name: Нагрузочные измерения (только при изменении нагрузочных тестов)
+    if: needs.changes.outputs.benchmark == 'true'
+    needs: [changes]
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    env:
+      METRICS_ENVIRONMENT: github-actions
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r tests/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Зависимости браузерных измерений
+        working-directory: tests/e2e
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+      - name: Отдельный бенчмарк
+        run: python3 scripts/metrics/manage.py benchmark --no-upload

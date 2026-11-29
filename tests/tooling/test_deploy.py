@@ -159,6 +159,20 @@ printf '%s\\n' '{"schemaVersion":"1"}'
         self.assertIn('--no-build', commands[2])
         self.assertFalse(self.archive.exists())
 
+    def test_release_builds_only_requested_application_images(self):
+        result = self.release('', 'api', 'none')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        commands = self.commands()
+        app_build = next(command for command in commands if 'smart-credit' in command and 'build' in command)
+        self.assertEqual(app_build[-1], 'api')
+        self.assertFalse(any('build' in command and 'sigma-metrics' in command for command in commands))
+
+    def test_release_rejects_unknown_build_target(self):
+        result = self.release('', 'api;gateway', 'none')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Invalid image build target', result.stderr)
+        self.assertFalse(any('up' in command for command in self.commands()))
+
     def test_monitoring_failure_does_not_promote_release(self):
         result = self.release(FAIL_MONITORING='1')
         self.assertEqual(result.returncode, 43)
@@ -170,9 +184,10 @@ printf '%s\\n' '{"schemaVersion":"1"}'
         self.assertEqual(result.returncode, 0, result.stderr)
         commands = self.commands()
         monitoring = [cmd for cmd in commands if 'sigma-metrics' in cmd]
+        self.assertTrue(any('build' in cmd for cmd in monitoring))
         starts = [cmd[cmd.index('up'):] for cmd in monitoring if 'up' in cmd]
         self.assertEqual(len(starts), 2)
-        self.assertIn('--build', starts[0])
+        self.assertIn('--no-build', starts[0])
         self.assertIn('--no-deps', starts[1])
         self.assertIn('--force-recreate', starts[1])
         self.assertEqual(starts[1][-2:], ['alertmanager', 'monitoring-watchdog'])
