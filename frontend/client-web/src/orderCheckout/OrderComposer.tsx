@@ -1,17 +1,20 @@
 import { Button } from '@alfalab/core-components-button';
 import { useMutation } from '@tanstack/react-query';
-import { ErrorPlate, formatMoney, Loading, useAuth } from '@smartcredit/shared';
+import { ErrorPlate, formatMoney, Loading, useAuth, type ApiClient } from '@smartcredit/shared';
 import { useLocation } from 'react-router';
-import { createOrder, useCatalog, type Catalog, type Selection } from './api';
+import { useCatalog, type Catalog, type Selection } from './api';
 import { OrderQuantity } from './OrderQuantity';
 import { useShopSelection } from './useShopSelection';
 import './orders.css';
 
 type Source = 'SHOP' | 'AGENT';
-type CreatedOrder = Awaited<ReturnType<typeof createOrder>>;
-type Props = { source: Source; onCreated: (created: CreatedOrder) => void };
+type Props<T> = {
+  source: Source;
+  createOrder: (api: ApiClient, items: Selection, requestId: string) => Promise<T>;
+  onCreated: (created: T) => void;
+};
 
-export function OrderComposer(props: Props) {
+export function OrderComposer<T>(props: Props<T>) {
   const catalog = useCatalog();
   const location = useLocation();
   if (catalog.isPending) return <Loading text='Загружаем комплектацию…' />;
@@ -22,7 +25,7 @@ export function OrderComposer(props: Props) {
   return <Composition key={props.source === 'SHOP' ? location.key : 'agent'} {...props} catalog={catalog.data} />;
 }
 
-function Composition({ source, onCreated, catalog }: Props & { catalog: Catalog }) {
+function Composition<T>({ source, createOrder, onCreated, catalog }: Props<T> & { catalog: Catalog }) {
   const { api, user } = useAuth();
   const storageKey = 'sigma:order-request:' + source + ':' + (user?.id ?? 'guest');
   const { quantities, setQuantity, requestFor, complete } = useShopSelection(source === 'SHOP', storageKey);
@@ -30,7 +33,7 @@ function Composition({ source, onCreated, catalog }: Props & { catalog: Catalog 
   const selection: Selection = catalog.items.map(({ sku }) => ({ sku, quantity: quantityOf(sku) })).filter((i) => i.quantity > 0);
   const total = catalog.items.reduce((sum, i) => sum + i.unitPriceRub * quantityOf(i.sku), 0);
   const create = useMutation({
-    mutationFn: ({ items, requestId }: { items: Selection; requestId: string }) => createOrder(api, source, items, requestId),
+    mutationFn: ({ items, requestId }: { items: Selection; requestId: string }) => createOrder(api, items, requestId),
     onSuccess: (order, { requestId }) => {
       complete(requestId);
       onCreated(order);
@@ -58,7 +61,7 @@ function Composition({ source, onCreated, catalog }: Props & { catalog: Catalog 
     {source === 'SHOP' && <p className='sc-muted'>В заказе можно выбрать оплату по счёту или рассчитать кредит для бизнеса.</p>}
     {create.error && <ErrorPlate error={create.error} title='Не удалось создать заказ. Попробуйте ещё раз' />}
     <div><Button view='accent' disabled={selection.length === 0} loading={create.isPending} onClick={submit}>
-      {source === 'SHOP' ? 'Перейти к заказу' : 'Создать заказ для клиента'}
+      {source === 'SHOP' ? 'Перейти к заказу' : 'Создать заказ'}
     </Button></div>
   </div>;
 }

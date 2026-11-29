@@ -23,7 +23,7 @@ export function Portfolio({ data }: { data: ReferralPortfolio }) {
         {item.orderPaid && !isDirectOrderPayment(item) && <Fact label='Банковский этап'>{stages[item.stage].title}</Fact>}
         <Fact label='Следующий шаг'>{item.orderPaid ? 'Продавец выполняет заказ.' : stages[item.stage].next}</Fact>
         <Fact label='Вознаграждение'><Reward item={item} /></Fact>
-        {!item.orderPaid && item.stage === 'INVITED' && <Fact label='Ссылка действует до'>{formatDateTime(item.expiresAt)}</Fact>}
+        {!item.orderPaid && item.stage === 'INVITED' && <Fact label='Оформление доступно до'>{formatDateTime(item.expiresAt)}</Fact>}
       </div>
     </li>)}</ul>
   </Card>;

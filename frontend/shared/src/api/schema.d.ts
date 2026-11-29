@@ -48,7 +48,7 @@ export interface paths {
         /** Заказы покупателя у этого агента */
         get: operations["listAgentOrders"];
         put?: never;
-        /** Подготовить заказ покупателю */
+        /** Сохранить заказ в кабинете продавца */
         post: operations["createAgentOrder"];
         delete?: never;
         options?: never;
@@ -67,23 +67,6 @@ export interface paths {
         put?: never;
         /** Подтвердить фактическое получение оплаты по заказу */
         post: operations["confirmOrderPayment"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/sales/orders/{id}/invitation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Повторно открыть приглашение по заказу */
-        post: operations["restoreOrderInvitation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2618,7 +2601,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["OrderInvitation"];
+                    "*/*": components["schemas"]["PurchaseOrder"];
                 };
             };
         };
@@ -2641,28 +2624,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PurchaseOrder"];
-                };
-            };
-        };
-    };
-    restoreOrderInvitation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["OrderInvitation"];
                 };
             };
         };

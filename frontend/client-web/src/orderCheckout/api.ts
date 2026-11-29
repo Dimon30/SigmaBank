@@ -29,11 +29,16 @@ export function useSalesOrders(enabled = true) {
   });
 }
 
-export function createOrder(api: ApiClient, source: 'SHOP' | 'AGENT', items: Selection, requestId: string) {
-  const options = { body: { items }, params: { header: { 'Idempotency-Key': requestId } } };
-  return source === 'SHOP'
-    ? unwrap(api.POST('/api/v1/public/shop/orders', options))
-    : unwrap(api.POST('/api/v1/sales/orders', options));
+function orderRequest(items: Selection, requestId: string) {
+  return { body: { items }, params: { header: { 'Idempotency-Key': requestId } } };
+}
+
+export function createShopOrder(api: ApiClient, items: Selection, requestId: string) {
+  return unwrap(api.POST('/api/v1/public/shop/orders', orderRequest(items, requestId)));
+}
+
+export function createAgentOrder(api: ApiClient, items: Selection, requestId: string) {
+  return unwrap(api.POST('/api/v1/sales/orders', orderRequest(items, requestId)));
 }
 
 export function useCheckoutPreview(token: string) {

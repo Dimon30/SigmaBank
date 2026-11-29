@@ -103,7 +103,7 @@ paths:
     post:
       tags:
       - agent-order-controller
-      summary: Подготовить заказ покупателю
+      summary: Сохранить заказ в кабинете продавца
       operationId: createAgentOrder
       parameters:
       - name: Idempotency-Key
@@ -124,7 +124,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/OrderInvitation"
+                $ref: "#/components/schemas/PurchaseOrder"
   /api/v1/sales/orders/{id}/payment-confirmation:
     post:
       tags:
@@ -145,26 +145,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PurchaseOrder"
-  /api/v1/sales/orders/{id}/invitation:
-    post:
-      tags:
-      - agent-order-controller
-      summary: Повторно открыть приглашение по заказу
-      operationId: restoreOrderInvitation
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/OrderInvitation"
   /api/v1/public/shop/orders:
     post:
       tags:

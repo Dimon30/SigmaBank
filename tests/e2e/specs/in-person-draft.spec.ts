@@ -158,7 +158,7 @@ test('очная встреча на телефоне: проверка ИНН �
   await inn.fill('0199100220');
   await expect(next).toBeDisabled();
   await expect(agent.getByRole('button', { name: 'Создать приглашение' })).toHaveCount(0);
-  await expect(agent.getByRole('button', { name: 'Создать заказ для клиента' })).toHaveCount(0);
+  await expect(agent.getByRole('button', { name: 'Создать заказ' })).toHaveCount(0);
   await expect(next).toBeEnabled();
   expect(agentLookups).toContain('019910010109');
   expect(agentLookups).toContain('0199100220');

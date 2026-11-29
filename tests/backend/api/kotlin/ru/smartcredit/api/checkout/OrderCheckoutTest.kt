@@ -4,8 +4,10 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
 import ru.smartcredit.api.ApiTest
 import ru.smartcredit.api.checkout.usecase.OrderReferralFlow
 import ru.smartcredit.api.checkout.usecase.OrderCheckout
@@ -15,6 +17,7 @@ import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.auth.UserRepository
 import ru.smartcredit.api.common.ApiException
 import ru.smartcredit.api.product.Purpose
+import ru.smartcredit.api.salesagent.ReferralIssuer
 import ru.smartcredit.api.salesagent.ReferralPortfolioQuery
 import ru.smartcredit.api.salesagent.ReferralStage
 import ru.smartcredit.api.salesagent.Referrals
@@ -25,6 +28,8 @@ class OrderCheckoutTest : ApiTest() {
     @Autowired private lateinit var checkout: OrderCheckout
     @Autowired private lateinit var referrals: Referrals
     @Autowired private lateinit var portfolio: ReferralPortfolioQuery
+    @Autowired private lateinit var issuer: ReferralIssuer
+    @Autowired private lateinit var orders: OrderRepository
     @Autowired private lateinit var applications: ApplicationRepository
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var jdbc: JdbcClient
@@ -36,32 +41,32 @@ class OrderCheckoutTest : ApiTest() {
     @Test
     fun `overview counts a merchant payment once for both order sources and keeps its credit stage and commission`() {
         val agent = user("demo-agent")
-        val direct = checkout.fromStore(UUID.randomUUID(), base)
-        val financed = checkout.fromAgent(agent, UUID.randomUUID(), full)
+        val direct = checkout.fromAgent(agent, UUID.randomUUID(), base)
+        val financed = checkout.fromStore(UUID.randomUUID(), full)
         val ordinary = referrals.create(agent, UUID.randomUUID())
         flow.accept(user("demo-coffee"), financed.token, funds, 60)
-        // Оплата ранее созданного заказа по старой ссылке по-прежнему входит в сводку.
+        // Оплата учитывается также после окончания срока первоначальных условий.
         jdbc.sql("""update sales_referrals set created_at = now() - interval '31 days', expires_at = now() - interval '1 day'
-            where id = :id""").param("id", direct.order.id).update()
-        val ids = setOf(direct.order.id, financed.order.id, ordinary.id)
+            where id = :id""").param("id", direct.id).update()
+        val ids = setOf(direct.id, financed.order.id, ordinary.id)
         fun items() = portfolio.list(agent).items.filter { it.id in ids }.associateBy { it.id }
         val before = items()
         assertThat(before).hasSize(3)
         assertThat(before.values).noneMatch { it.orderPaid }
-        assertThat(before.getValue(direct.order.id).stage).isEqualTo(ReferralStage.EXPIRED)
+        assertThat(before.getValue(direct.id).stage).isEqualTo(ReferralStage.EXPIRED)
         assertThat(before.getValue(financed.order.id).stage).isEqualTo(ReferralStage.DRAFT)
 
-        checkout.confirmPayment(agent, direct.order.id)
-        checkout.confirmPayment(agent, direct.order.id)
-        assertThat(items()).isEqualTo(before + (direct.order.id to before.getValue(direct.order.id).copy(orderPaid = true)))
+        checkout.confirmPayment(agent, direct.id)
+        checkout.confirmPayment(agent, direct.id)
+        assertThat(items()).isEqualTo(before + (direct.id to before.getValue(direct.id).copy(orderPaid = true)))
         checkout.confirmPayment(agent, financed.order.id)
-        assertThat(items().values.filter { it.orderPaid }.map { it.id }).containsExactlyInAnyOrder(direct.order.id, financed.order.id)
+        assertThat(items().values.filter { it.orderPaid }.map { it.id }).containsExactlyInAnyOrder(direct.id, financed.order.id)
         assertThat(items().getValue(financed.order.id)).isEqualTo(before.getValue(financed.order.id).copy(orderPaid = true))
         assertThat(portfolio.list(user("demo-agent-internal")).items).noneMatch { it.id in ids }
     }
 
     @Test
-    fun `both entrances bind one verified quote and keep merchant and bank stages independent`() {
+    fun `a previously shared agent order remains available to its buyer and can be paid`() {
         val agent = user("demo-agent")
         val buyer = user("demo-coffee")
         val key = UUID.randomUUID()
@@ -70,10 +75,13 @@ class OrderCheckoutTest : ApiTest() {
         assertThat(storeLink.order.source).isEqualTo(OrderSource.SHOP)
         assertThat(checkout.fromStore(key, OrderSelection(full.items.reversed()))).isEqualTo(storeLink)
         error("ORDER_CHANGED") { checkout.fromStore(key, base) }
-        val sellerLink = checkout.fromAgent(agent, key, full)
+        // В предыдущей версии и заказ продавца, и переданная покупателю ссылка сохранялись под одним referral_id.
+        val prior = issuer.issue(agent, key, "order/AGENT")
+        orders.save(prior.id, OrderSource.AGENT, EquipmentStore.merchant, EquipmentStore.resolve(full))
+        val sellerLink = OrderInvitation(prior.token, requireNotNull(orders.byReferral(prior.id)))
         assertThat(sellerLink.order.source).isEqualTo(OrderSource.AGENT)
         assertThat(sellerLink.order.id).isNotEqualTo(storeLink.order.id)
-        assertThat(checkout.invitation(agent, sellerLink.order.id)).isEqualTo(sellerLink)
+        assertThat(checkout.fromAgent(agent, key, full)).isEqualTo(sellerLink.order)
         assertThat(checkout.list(agent).map { it.id }).contains(sellerLink.order.id, storeLink.order.id)
 
         assertThat(flow.publicPreview(sellerLink.token).order).isEqualTo(sellerLink.order)
@@ -89,7 +97,30 @@ class OrderCheckoutTest : ApiTest() {
         assertThat(paid.paymentStatus).isEqualTo(PaymentStatus.PAID)
         assertThat(checkout.confirmPayment(agent, paid.id)).isEqualTo(paid)
         assertThat(checkout.forApplication(buyer, draft.id).order).isEqualTo(paid)
+        assertThat(portfolio.list(agent).items.single { it.id == paid.id }.orderPaid).isTrue()
         assertThat(applications.findById(draft.id)?.status).isEqualTo(ApplicationStatus.DRAFT)
+    }
+
+    @Test
+    fun `creating and replaying an agent order return the sale record without a shareable token`() {
+        val bearer = tokenFor("demo-agent")
+        val key = UUID.randomUUID()
+        fun create() = mvc.post("/api/v1/sales/orders") {
+            header("Authorization", "Bearer $bearer")
+            header("Idempotency-Key", key.toString())
+            contentType = MediaType.APPLICATION_JSON
+            content = mapper.writeValueAsString(base)
+        }.andExpect { status { isOk() }; jsonPath("$.source") { value("AGENT") } }.andReturn().response
+
+        val order = mapper.readTree(create().contentAsByteArray)
+        assertThat(order.has("token")).isFalse()
+        assertThat(order.has("url")).isFalse()
+        assertThat(mapper.readTree(create().contentAsByteArray)).isEqualTo(order)
+        val id = UUID.fromString(order["id"].asString())
+        mvc.post("/api/v1/sales/orders/{id}/invitation", id) { header("Authorization", "Bearer $bearer") }
+            .andExpect { status { isNotFound() } }
+        assertThat(checkout.list(user("demo-agent")).map { it.id }).containsOnlyOnce(id)
+        assertThat(checkout.confirmPayment(user("demo-agent"), id).paymentStatus).isEqualTo(PaymentStatus.PAID)
     }
 
     @Test
@@ -120,7 +151,6 @@ class OrderCheckoutTest : ApiTest() {
         val otherSeller = user("demo-agent-internal")
         val id = flow.accept(buyer, quote.token, funds, 60).applicationId
         assertThat(checkout.list(otherSeller).map { it.id }).doesNotContain(quote.order.id)
-        error("NOT_FOUND") { checkout.invitation(otherSeller, quote.order.id) }
         error("NOT_FOUND") { checkout.confirmPayment(otherSeller, quote.order.id) }
         error("NOT_FOUND") { checkout.forApplication(user("demo-coffee"), id) }
         error("NOT_FOUND") { flow.accept(user("demo-coffee"), quote.token, funds, 60) }

@@ -17,8 +17,8 @@ export function tariffText(terms: Pick<Referral, 'rewardRatePercent' | 'rewardCa
 export const referralNumber = (id: string) => id.slice(0, 8).toUpperCase();
 
 export const stages: Record<Referral['stage'], { title: string; next: string }> = {
-  INVITED: { title: 'Ожидает клиента', next: 'Клиент может начать заявку по полученной ссылке.' },
-  EXPIRED: { title: 'Срок ссылки истёк', next: 'Клиент может обратиться к агенту или оформить кредит в своём кабинете.' },
+  INVITED: { title: 'Ожидает клиента', next: 'Клиент ещё не начал оформление.' },
+  EXPIRED: { title: 'Срок оформления истёк', next: 'Клиент может обратиться к агенту или оформить кредит в своём кабинете.' },
   DRAFT: { title: 'Клиент начал заявку', next: 'Клиент заполняет черновик и отправляет заявку.' },
   IN_PROGRESS: { title: 'Заявка на рассмотрении', next: 'Банк рассматривает заявку.' },
   ACTION_REQUIRED: { title: 'Требуется действие клиента', next: 'Клиент проверяет запрос банка в своём кабинете.' },

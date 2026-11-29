@@ -44,9 +44,9 @@ class OrderCheckout internal constructor(
     }
 
     @Transactional
-    fun fromAgent(agent: CurrentUser, key: UUID, selection: OrderSelection): OrderInvitation {
+    fun fromAgent(agent: CurrentUser, key: UUID, selection: OrderSelection): PurchaseOrder {
         val name = if (users.findByLogin(EquipmentStore.agentLogin)?.id == agent.id) EquipmentStore.merchant else agent.name
-        return create(agent, key, selection, OrderSource.AGENT, name)
+        return create(agent, key, selection, OrderSource.AGENT, name).order
     }
 
     private fun create(agent: CurrentUser, key: UUID, selection: OrderSelection, source: OrderSource, merchant: String): OrderInvitation {
@@ -68,13 +68,6 @@ class OrderCheckout internal constructor(
     fun list(agent: CurrentUser): List<PurchaseOrder> {
         access.agentProgram(agent)
         return orders.agentOrders(agent.id)
-    }
-
-    @Transactional(readOnly = true)
-    fun invitation(agent: CurrentUser, id: UUID): OrderInvitation {
-        access.agentProgram(agent)
-        val token = ReferralTokens.issue(orders.ownedTokenSeed(agent.id, id), id)
-        return OrderInvitation(token, requireNotNull(orders.byReferral(id)))
     }
 
     @Transactional

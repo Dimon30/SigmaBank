@@ -64,7 +64,7 @@ export function SalesWorkspace() {
         <Activity mode={showOverview || showShop ? 'visible' : 'hidden'}>
           <SalesOverview active={showOverview} portfolio={portfolio} orders={orders} drafts={drafts}>
             <aside id='sales-order' aria-label='Новая сделка'>
-              <AgentComposer portfolio={visiblePortfolio} />
+              <AgentComposer />
             </aside>
             {showShop && <div className='sc-stack'>
               {orders.isPending && <Loading text='Загружаем заказы и этапы…' />}

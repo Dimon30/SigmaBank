@@ -87,7 +87,7 @@ test('мобильный экран и тёмная тема сохраняют 
   await expect(page.getByRole('region', { name: 'Начислено вознаграждений' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole('link', { name: 'Создать заказ' }).click();
-  const orderHeading = page.getByRole('heading', { name: 'Предложить покупку клиенту' });
+  const orderHeading = page.getByRole('heading', { name: 'Новый заказ магазина' });
   await expect(orderHeading).toBeInViewport();
   await expect(orderHeading).toBeFocused();
   await expect(page).toHaveURL(url + '/sales');
@@ -149,5 +149,8 @@ test('старый адрес приглашений открывает свод
     await expect(nav.getByRole('link', { name: 'Приглашения', exact: true })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Пригласить клиента' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Создать приглашение' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /ссылк/i })).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: /ссылк/i })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /ссылк/i })).toHaveCount(0);
   }
 });

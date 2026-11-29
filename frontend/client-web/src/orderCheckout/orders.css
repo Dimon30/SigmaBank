@@ -32,6 +32,5 @@
 }
 .order-field { display: grid; gap: 6px; }
 .order-url { width: 100%; min-width: 0; box-sizing: border-box; }
-.order-actions { align-items: center; }
 .order-section { margin-bottom: 20px; }
 .order-section p { margin-block: 0; }
