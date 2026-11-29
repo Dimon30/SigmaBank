@@ -11,14 +11,14 @@ SPEC.loader.exec_module(changed_paths)
 
 
 class ChangedPathsTest(unittest.TestCase):
-    def test_docs_only_does_not_select_runtime_or_tests(self):
+    def test_docs_only_selects_docs_image_without_application_checks(self):
         result = changed_paths.classify(["docs/sales-referrals.md"])
         self.assertTrue(result["docs"])
         self.assertFalse(result["backend"])
         self.assertFalse(result["frontend"])
         self.assertFalse(result["api_integration"])
         self.assertFalse(result["browser_e2e"])
-        self.assertEqual(result["service_images"], "none")
+        self.assertEqual(result["service_images"], "docs")
 
     def test_api_source_selects_api_checks_and_api_image_only(self):
         result = changed_paths.classify(["backend/api/src/main/App.kt"])
@@ -51,9 +51,17 @@ class ChangedPathsTest(unittest.TestCase):
 
     def test_compose_change_selects_all_deployment_contours(self):
         result = changed_paths.classify(["deploy/compose.production.yml"])
-        self.assertEqual(result["service_images"], "api,integration-mocks,client-web,bank-web,document-backup,gateway")
+        self.assertEqual(result["service_images"], "api,integration-mocks,client-web,bank-web,document-backup,gateway,docs")
         self.assertTrue(result["api_integration"])
         self.assertTrue(result["browser_e2e"])
+
+    def test_docs_build_inputs_select_docs_image(self):
+        for path in ("README.md", "THIRD_PARTY_NOTICES.md", "docs-site/Dockerfile",
+                     "docs-site/nginx.conf", "docs-site/docusaurus.config.ts"):
+            with self.subTest(path=path):
+                result = changed_paths.classify([path])
+                self.assertTrue(result["docs"])
+                self.assertEqual(result["service_images"], "docs")
 
     def test_force_all_selects_every_check(self):
         result = changed_paths.classify([], force_all=True)

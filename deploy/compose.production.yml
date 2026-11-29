@@ -133,6 +133,17 @@ services:
     networks: [web]
     logging: *default-logging
 
+  docs:
+    build:
+      context: ..
+      dockerfile: docs-site/Dockerfile
+      args:
+        DOCS_PUBLIC_IP: ${PUBLIC_IP:?Set PUBLIC_IP in shared/.env}
+    image: smart-credit/docs:production
+    restart: unless-stopped
+    networks: [web]
+    logging: *default-logging
+
   gateway:
     build: ./https/gateway
     restart: unless-stopped
@@ -140,6 +151,8 @@ services:
       client-web:
         condition: service_healthy
       bank-web:
+        condition: service_healthy
+      docs:
         condition: service_healthy
     environment:
       PUBLIC_IP: ${PUBLIC_IP:?Set PUBLIC_IP in shared/.env}
@@ -152,6 +165,8 @@ services:
       - "8444:8444"
       - "8445:8445"
       - "8446:8446"
+      - "8447:8447"
+      - "8448:8448"
     networks: [web]
     healthcheck:
       # Ждём HTTP, которым CA проверит IP до появления первого сертификата.

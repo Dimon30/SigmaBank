@@ -298,7 +298,7 @@ LLM_BASE_URL=http://host.docker.internal:11434 LLM_MODEL=<модель из olla
 
 </details>
 
-На сервере с HTTPS доступны четыре отдельных входа: клиент `https://<PUBLIC_IP>/login`, банк `https://<PUBLIC_IP>:8444/login`, агент `https://<PUBLIC_IP>:8445/`, магазин `https://<PUBLIC_IP>:8446/`. Последние два используют клиентскую сборку с разными начальными маршрутами. Настройка портов и сертификата — в [инструкции по деплою](docs/server-deployment.md).
+На сервере с HTTPS доступны: клиент `https://<PUBLIC_IP>/login` и `https://<PUBLIC_IP>:8446/login`, банк `https://<PUBLIC_IP>:8444/login`, агент `https://<PUBLIC_IP>:8445/`, магазин `https://<PUBLIC_IP>:8447/`, документация `https://<PUBLIC_IP>:8448/`. Агент и магазин используют клиентскую сборку с разными начальными маршрутами. Настройка портов и сертификата — в [инструкции по деплою](docs/server-deployment.md).
 
 Для раздельного режима `DB_POOL_SIZE` в Compose зафиксирован на 6 соединениях на процесс; изменение `.env` само по себе его не переопределяет. `LLM_BASE_URL` там также задан в Compose. Подробнее — [настройка раздельного режима](docs/scalable-deployment.md).
 
