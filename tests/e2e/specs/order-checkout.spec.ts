@@ -11,7 +11,6 @@ const baseQuantity = (page: Page) => page.getByRole('combobox', { name: 'Кол�
 const feederQuantity = (page: Page) => page.getByRole('combobox', { name: 'Количество: Модуль автоматической подачи', exact: true });
 const kitTotal = (page: Page) => page.locator('.order-total').filter({ hasText: 'Стоимость комплекта' });
 const shopDeadline = /Условия действительны до\s+\d{1,2}\s+[а-я]+.*\d{1,2}:\d{2}/i;
-const invitationDeadline = /Приглашение действительно до\s+\d{1,2}\s+[а-я]+.*\d{1,2}:\d{2}/i;
 
 async function configureFullKit(client: Page) {
   await client.goto(clientUrl + '/shop');
@@ -238,7 +237,7 @@ test('заказ магазина → гостевой расчёт и вход 
   await expect(client.getByRole('heading', { name: 'Счёт на оплату' })).toBeVisible();
 });
 
-test('заказ агента → предложение банка → выдача и начисление → счёт → получение оплаты', async ({ page: agent, browser }) => {
+test('заказ с витрины → предложение банка → выдача и начисление → счёт → получение оплаты', async ({ page: agent, browser }) => {
   test.setTimeout(210_000);
   const buyerContext = await browser.newContext();
   const bankContext = await browser.newContext();
@@ -246,30 +245,19 @@ test('заказ агента → предложение банка → выда
     await agent.goto(clientUrl + '/sales/login');
     await agent.getByRole('button', { name: /Анна Орлова/ }).click();
     await agent.getByRole('link', { name: 'Заказы магазина', exact: true }).click();
-    const moduleQuantity = agent.getByRole('group', { name: 'Модуль автоматической подачи' }).getByRole('combobox');
-    await moduleQuantity.click();
-    await agent.getByRole('option', { name: 'Не включать' }).click();
-    await expect(kitTotal(agent)).toContainText(/17\s000\s000\s₽/);
-    await moduleQuantity.click();
-    await agent.getByRole('option', { name: '1 шт.', exact: true }).click();
-    await expect(kitTotal(agent)).toContainText(/22\s000\s000\s₽/);
-    await button(agent, 'Создать заказ для клиента').click();
-    const share = field(agent, 'Ссылка на заказ');
-    await expect(share).toBeVisible();
     const client = await buyerContext.newPage();
-    const orderUrl = await share.inputValue();
-    await client.goto(orderUrl);
+    await configureFullKit(client);
+    await button(client, 'Перейти к заказу').click();
     const orderHeading = client.getByRole('heading', { name: /^Заказ № / });
     const orderNumber = (await orderHeading.innerText()).replace('Заказ № ', '');
+    const orderUrl = client.url();
     const summary = client.locator('section').filter({ has: orderHeading });
-    await expect(summary).toContainText('Вас приглашает Анна Орлова');
-    await expect(summary).toContainText(invitationDeadline);
-    await expect(summary).not.toContainText(shopDeadline);
+    await expect(summary).toContainText(shopDeadline);
     await financeOrder(client);
     await client.goto(orderUrl);
     const resume = client.getByRole('link', { name: 'Открыть мою заявку' });
     await expect(resume).toBeVisible();
-    await expect(summary).not.toContainText(invitationDeadline);
+    await expect(summary).not.toContainText(shopDeadline);
     await resume.click();
     const loanNumber = (await client.getByRole('heading', { name: /^Заявка КЗ-/ }).innerText()).replace('Заявка ', '');
     const orderCard = agent.getByRole('listitem').filter({ hasText: orderNumber });
@@ -320,6 +308,13 @@ test('оплата покупки своими средствами закрыв
   try {
     await agent.goto(clientUrl + '/sales/login');
     await agent.getByRole('button', { name: /Анна Орлова/ }).click();
+    await agent.getByRole('link', { name: 'Обзор результатов', exact: true }).click();
+    const paidCount = agent.getByRole('region', { name: 'Оплаченные заказы', exact: true }).locator('strong');
+    const contracts = agent.getByRole('region', { name: 'Заключённые договоры' }).locator('strong');
+    const earnings = agent.getByRole('region', { name: 'Начислено вознаграждений' }).locator('strong');
+    const paidBefore = Number(await paidCount.innerText());
+    const contractsBefore = await contracts.innerText();
+    const earningsBefore = await earnings.innerText();
     await agent.getByRole('link', { name: 'Заказы магазина', exact: true }).click();
     const orderCard = agent.getByRole('listitem').filter({ hasText: number });
     await expect(orderCard).toContainText('Заказ создан');
@@ -328,6 +323,19 @@ test('оплата покупки своими средствами закрыв
     await button(agent, 'Оплата получена').click();
     await expect(orderCard).toContainText('Кредитная заявка не создавалась');
     await expect(orderCard).toContainText('При прямой оплате комиссия не начисляется');
+    await agent.getByRole('link', { name: 'Обзор результатов', exact: true }).click();
+    await expect(paidCount).toHaveText(String(paidBefore + 1));
+    await expect(contracts).toHaveText(contractsBefore);
+    await expect(earnings).toHaveText(earningsBefore);
+    await button(agent, 'Показать оплаченные заказы').click();
+    await agent.getByLabel('Поиск по сделкам').fill(number);
+    await expect(orderCard).toContainText('Оплачен');
+    await expect(orderCard).toContainText('Кредитная заявка не создавалась');
+    await agent.reload();
+    await expect(paidCount).toHaveText(String(paidBefore + 1));
+    await agent.getByLabel('Показать', { exact: true }).selectOption('PAID');
+    await agent.getByLabel('Поиск по сделкам').fill(number);
+    await expect(orderCard).toContainText('Оплачен');
     const submission = button(client, 'Создать заявку по заказу');
     if (await submission.isVisible()) {
       await submission.click();

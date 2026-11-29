@@ -44,10 +44,15 @@ export function RegistrationPendingPage() {
         <Typography.Title tag='h1' view='small' font='system' weight='bold'>
           {status?.statusTitle ?? 'Заявка отправлена'}
         </Typography.Title>
-        {status?.status === 'PENDING' && <Plate view='attention' title='Проверяем данные'>Сотрудники банка проверяют заявку и фото разворота паспорта. Статус на этой странице обновляется автоматически.</Plate>}
-        {status?.status === 'APPROVED' && <Plate view='positive' title='Теперь можно войти'>Заявка одобрена. Войдите в кабинет, используя логин и пароль, указанные при регистрации.</Plate>}
-        {status?.status === 'REJECTED' && <Plate view='negative' title='Нужно исправить данные'>{status.message || 'Сотрудники банка не смогли подтвердить заявку.'}</Plate>}
-        {!status && <Plate view='attention' title='Получаем статус заявки'>Номер заявки сохранён только в этой вкладке. Обновляем информацию автоматически.</Plate>}
+        <div role='status'>
+          {status?.status === 'PENDING' && <Plate view='attention' title='Проверяем данные'>Сотрудники банка проверяют заявку и фото разворота паспорта. Статус на этой странице обновляется автоматически.</Plate>}
+          {status?.status === 'APPROVED' && <Plate view='positive' title='Теперь можно войти'>
+            <p>Войдите в кабинет с логином и паролем, указанными при регистрации.</p>
+            <p>Если агент подготовил для вашей компании черновик на очной встрече, он появится в разделе «Мои заявки» → «Возможные заявки» после того, как банк подтвердит ваше право представлять компанию.</p>
+          </Plate>}
+          {status?.status === 'REJECTED' && <Plate view='negative' title='Нужно исправить данные'>{status.message || 'Сотрудники банка не смогли подтвердить заявку.'}</Plate>}
+          {!status && <Plate view='attention' title='Получаем статус заявки'>Номер заявки сохранён только в этой вкладке. Обновляем информацию автоматически.</Plate>}
+        </div>
         {error && <Typography.Text view='secondary-small' color='secondary'>{error}. Повторяем запрос…</Typography.Text>}
         {status?.status === 'APPROVED' && <Link to={tracking.destinations.login}><Button view='accent'>Перейти ко входу</Button></Link>}
         {status?.status === 'REJECTED' && <Link to={tracking.destinations.retry}>Подать заявку повторно</Link>}

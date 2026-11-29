@@ -45,7 +45,7 @@ internal class InPersonDraftRepository(private val jdbc: JdbcClient) {
             .param("id", UUID.randomUUID()).param("agent", agent).param("key", key).param("inn", r.inn)
             .param("product", r.productCode).param("purpose", r.purpose.name).param("amount", r.amount)
             .param("term", r.termMonths).param("description", r.description).param("program", terms.program.name)
-            .param("rate", terms.rate).param("cap", terms.cap).param("checked", r.passportChecked)
+            .param("rate", terms.rate).param("cap", terms.cap).param("checked", r.purchaseOrder == null && r.passportChecked)
             .param("item", r.purchaseOrder?.item).param("price", r.purchaseOrder?.price)
             .param("contribution", r.purchaseOrder?.ownContribution).update()
         return checkNotNull(byRequest(agent, key))

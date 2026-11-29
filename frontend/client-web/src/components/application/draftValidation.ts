@@ -21,7 +21,8 @@ export function validateDraft(draft: LocalDraft, product: ProductView | undefine
   else if (product && draft.termMonths != null && (draft.termMonths < product.minTermMonths || draft.termMonths > product.maxTermMonths)) add('termMonths', `Срок по продукту — от ${product.minTermMonths} до ${product.maxTermMonths} мес.`);
   if (!draft.purpose) add('purpose', 'Выберите цель кредита');
   else if (product && !product.purposes.some(item => item.code === draft.purpose)) add('purpose', 'Эта цель не подходит выбранному продукту');
-  if (draft.purposeDescription.length > 2000) add('purposeDescription', 'Описание — не длиннее 2000 символов');
+  if (draft.purpose === 'OTHER' && !draft.purposeDescription.trim()) add('purposeDescription', 'Укажите свою цель кредита');
+  else if (draft.purposeDescription.length > 2000) add('purposeDescription', 'Описание — не длиннее 2000 символов');
 
   const finance = draft.form.finance;
   if (!finite(finance?.annualRevenue) || finance.annualRevenue <= 0) add('form.finance.annualRevenue', 'Укажите выручку за год больше нуля');

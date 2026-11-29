@@ -1,8 +1,9 @@
 import { Button } from '@alfalab/core-components-button';
 import { Card, ErrorPlate, Fact, formatDateTime, Loading, type InPersonDraftView, type ProductView } from '@smartcredit/shared';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
-import { useProducts } from '../api';
+import { Link, useNavigate } from 'react-router';
+import { useCompany, useProducts } from '../api';
+import { referralNumber } from '../referrals/presentation';
 import { DraftDetails } from './DraftDetails';
 import { usePossibleActions, usePossibleApplications } from './api';
 
@@ -19,7 +20,7 @@ function PossibleItem({ item, product, onDecline }: {
       <strong>Заказ для вашей компании</strong>
       <Fact label='Агент'>{item.agentName}</Fact>
     </> : <strong>Черновик от {item.agentName}</strong>}
-    <span className='sc-muted'>{formatDateTime(item.createdAt)} · ИНН {item.inn}</span>
+    <span className='sc-muted'>№ {referralNumber(item.id)} · {formatDateTime(item.createdAt)} · ИНН {item.inn}</span>
     <DraftDetails draft={item} product={product} />
     {accept.error && <ErrorPlate error={accept.error} title={order ? 'Не удалось открыть заказ' : 'Не удалось открыть черновик'} />}
     {decline.error && <ErrorPlate error={decline.error} title={order ? 'Не удалось отклонить заказ' : 'Не удалось отклонить черновик'} />}
@@ -40,6 +41,16 @@ function PossibleItem({ item, product, onDecline }: {
   </li>;
 }
 
+function NoPendingDrafts() {
+  const company = useCompany();
+  return <>
+    <p>{company.data ? `Для компании с ИНН ${company.data.inn} нет очных черновиков, ожидающих принятия.`
+      : 'Для вашей компании нет очных черновиков, ожидающих принятия.'}</p>
+    <p>Если встреча уже прошла, сверьте ИНН с номером, который указал агент. Принятый черновик ищите в личных заявках.</p>
+    <Link to='/applications'>Открыть мои черновики и заявки</Link>
+  </>;
+}
+
 export function PossibleApplications({ query }: { query: ReturnType<typeof usePossibleApplications> }) {
   const products = useProducts();
   const [feedback, setFeedback] = useState('');
@@ -50,9 +61,10 @@ export function PossibleApplications({ query }: { query: ReturnType<typeof usePo
       {query.isPending && <Loading text='Загружаем возможные заявки…' />}
       {query.error && <ErrorPlate error={query.error} title='Не удалось загрузить возможные заявки' />}
       {!query.error && query.data && (!query.data.authorityConfirmed
-        ? <p>Возможные заявки появятся, когда банк подтвердит ваше право представлять компанию.</p>
+        ? <div><p>Возможные заявки появятся, когда банк подтвердит ваше право представлять компанию.</p>
+            <p>Это отдельная проверка после регистрации. Список обновится автоматически.</p></div>
         : query.data.items.length === 0
-          ? <p>Для вашей компании пока нет возможных заявок.</p>
+          ? <NoPendingDrafts />
           : <>
               <p>
                 Проверьте условия, переданные агентом для вашей компании. Нажмите «Продолжить оформление», чтобы сохранить

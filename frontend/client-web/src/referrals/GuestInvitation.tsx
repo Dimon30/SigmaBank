@@ -22,7 +22,7 @@ export function GuestInvitation({ token }: { token: string }) {
   if (preview.isPending) return <Page title='Приглашение на кредит'><Loading /></Page>;
   if (preview.error instanceof ApiError && preview.error.status === 404) {
     return <Page title='Приглашение недоступно'><Card>
-      <p>Проверьте ссылку или попросите отправителя создать новое приглашение. Если вы уже начали заявку, войдите в свой кабинет.</p>
+      <p>Проверьте адрес ссылки. Если вы уже начали заявку, войдите в свой кабинет.</p>
       <Button view='secondary' onClick={() => enterAsClient('login')}>Войти</Button>
     </Card></Page>;
   }

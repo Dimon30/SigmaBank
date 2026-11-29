@@ -1,10 +1,12 @@
 import { Button } from '@alfalab/core-components-button';
 import { Modal } from '@alfalab/core-components-modal';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Card, ErrorPlate, formatDateTime, formatMobilePhone, Loading, Page } from '@smartcredit/shared';
+import { Link } from 'react-router';
+import { Card, ErrorPlate, formatDateTime, formatMobilePhone, Loading, Page, useAuth } from '@smartcredit/shared';
 import { useRegistrationDecision, useRegistrationPassport, useRegistrationRequests } from '../api';
 
 export function RegistrationReviewPage() {
+  const { user } = useAuth();
   const queue = useRegistrationRequests();
   const decision = useRegistrationDecision();
   const { reset: resetDecision } = decision;
@@ -12,6 +14,7 @@ export function RegistrationReviewPage() {
   const [rejectionMessage, setRejectionMessage] = useState('');
   const [rejecting, setRejecting] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [approvedCompany, setApprovedCompany] = useState('');
   const items = queue.data ?? [];
   const selected = items.find((item) => item.id === selectedId) ?? items[0];
 
@@ -34,8 +37,10 @@ export function RegistrationReviewPage() {
 
   const decide = async (approved: boolean) => {
     if (!selected || decision.isPending) return;
+    setApprovedCompany('');
     try {
       await decision.mutateAsync({ id: selected.id, approved, ...(approved ? {} : { rejectionMessage: rejectionMessage.trim() }) });
+      if (approved) setApprovedCompany(selected.companyName);
     } catch {
       // The mutation error is displayed next to the decision controls.
     }
@@ -44,6 +49,15 @@ export function RegistrationReviewPage() {
   return (
     <div className='sc-registration-page'>
       <Page title='Проверка регистрации' subtitle='Сверьте данные представителя с паспортом и примите решение.'>
+        <div role='status'>
+          {approvedCompany && <Card title='Регистрация одобрена'>
+            <p>Представитель {approvedCompany} может войти в кабинет.</p>
+            {user?.role === 'HEAD' ? <>
+              <p>Для доступа к очным черновикам агента проверьте право представителя действовать от имени компании.</p>
+              <Link to='/company-authorities'>Перейти к проверке полномочий</Link>
+            </> : <p>Для доступа к очным черновикам агента руководитель кредитования МСБ должен проверить полномочия представителя в разделе «Полномочия».</p>}
+          </Card>}
+        </div>
         {queue.isLoading && <Card><Loading /></Card>}
         {queue.error && <ErrorPlate error={queue.error} />}
         {!queue.isLoading && !queue.error && items.length === 0 && (

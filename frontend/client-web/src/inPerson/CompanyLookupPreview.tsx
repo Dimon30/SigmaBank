@@ -5,11 +5,10 @@ import type { CompanyLookupState, SalesCompany } from '../hooks/useCompanyLookup
 interface Props {
   state: CompanyLookupState<SalesCompany>;
   valid: boolean;
-  showRepresentative: boolean;
   onRetry: () => void;
 }
 
-function RegistryResult({ state, valid, showRepresentative, onRetry }: Props) {
+function RegistryResult({ state, valid, onRetry }: Props) {
   if (!valid) return <p>Введите ИНН, чтобы увидеть сведения из реестра.</p>;
   if (state.status === 'idle' || state.status === 'loading') return <p role='status'>Ищем сведения по ИНН…</p>;
   if (state.status === 'error') {
@@ -29,11 +28,7 @@ function RegistryResult({ state, valid, showRepresentative, onRetry }: Props) {
       <Fact label='Статус'>{company.active ? 'Действует' : 'Действующий статус не подтверждён'}</Fact>
       <Fact label='ИНН'>{company.inn}</Fact>
       <Fact label={company.kind === 'UL' ? 'ОГРН' : 'ОГРНИП'}>{company.ogrn}</Fact>
-      {showRepresentative && <Fact label={company.kind === 'UL' ? 'Руководитель по реестру' : 'Предприниматель по реестру'}>
-        {company.representativeName?.trim() || 'ФИО в реестре не указано'}
-      </Fact>}
     </div>
-    {showRepresentative && company.active && !company.representativeName?.trim() && <p>Для оформления очного черновика нужно ФИО из реестра.</p>}
     {!company.active && <p>Оформление доступно только для действующего бизнеса.</p>}
   </>;
 }

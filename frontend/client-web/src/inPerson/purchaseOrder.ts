@@ -1,6 +1,5 @@
 import { formatMoney, parseKopecks, type InPersonDraftRequest } from '@smartcredit/shared';
 
-export type MeetingRole = 'director' | 'purchaser';
 export type PurchaseOrder = NonNullable<InPersonDraftRequest['purchaseOrder']>;
 export interface OrderInput { item: string; price: string; ownContribution: string }
 

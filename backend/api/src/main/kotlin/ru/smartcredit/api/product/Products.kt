@@ -14,6 +14,7 @@ enum class Purpose(val title: String, val hint: String) {
     EXPANSION("Расширить бизнес", "Новая точка, направление, ремонт помещения"),
     CASH_GAP("Покрыть кассовый разрыв", "Покупатели платят позже, а платить нужно сейчас"),
     CONTRACT("Исполнить контракт или тендер", "Госзаказ или крупный договор до получения оплаты"),
+    OTHER("Другое", "Опишите, на что бизнесу нужны деньги"),
 }
 
 enum class Collateral(val title: String) {
@@ -67,7 +68,7 @@ class ProductRepository(private val jdbc: JdbcClient, private val json: Jsonb) {
             name = rs.getString("name"),
             tagline = rs.getString("tagline"),
             description = rs.getString("description"),
-            purposes = json.readList(rs.getString("purposes"), String::class.java).map(Purpose::valueOf),
+            purposes = (json.readList(rs.getString("purposes"), String::class.java).map(Purpose::valueOf) + Purpose.OTHER).distinct(),
             minAmount = rs.getBigDecimal("min_amount"),
             maxAmount = rs.getBigDecimal("max_amount"),
             minTermMonths = rs.getInt("min_term_months"),

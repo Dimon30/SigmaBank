@@ -66,25 +66,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ReferralPortfolio"
-    post:
-      tags:
-      - sales-referrals
-      summary: Создать персональное приглашение
-      operationId: createSalesReferral
-      parameters:
-      - name: Idempotency-Key
-        in: header
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/CreatedReferral"
   /api/v1/sales/orders:
     get:
       tags:
@@ -100,31 +81,6 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/PurchaseOrder"
-    post:
-      tags:
-      - agent-order-controller
-      summary: Подготовить заказ покупателю
-      operationId: createAgentOrder
-      parameters:
-      - name: Idempotency-Key
-        in: header
-        required: true
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/OrderSelection"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/OrderInvitation"
   /api/v1/sales/orders/{id}/payment-confirmation:
     post:
       tags:
@@ -145,26 +101,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PurchaseOrder"
-  /api/v1/sales/orders/{id}/invitation:
-    post:
-      tags:
-      - agent-order-controller
-      summary: Повторно открыть приглашение по заказу
-      operationId: restoreOrderInvitation
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/OrderInvitation"
   /api/v1/public/shop/orders:
     post:
       tags:
@@ -1629,7 +1565,7 @@ paths:
     get:
       tags:
       - sales-company-lookup
-      summary: Сведения ЕГРЮЛ/ЕГРИП для очной сверки
+      summary: Проверить бизнес по ИНН для очной встречи
       operationId: lookupSalesCompany
       parameters:
       - name: inn
@@ -1804,29 +1740,6 @@ components:
         value:
           type: number
           format: double
-    CreatedReferral:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        token:
-          type: string
-        expiresAt:
-          type: string
-          format: date-time
-        rewardRub:
-          type:
-          - number
-          - "null"
-        rewardRatePercent:
-          type:
-          - number
-          - "null"
-        rewardCapRub:
-          type:
-          - number
-          - "null"
     OrderSelection:
       type: object
       properties:
@@ -1984,6 +1897,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - OTHER
         amount:
           type: number
           maximum: 500000000
@@ -2068,6 +1982,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - OTHER
         title:
           type: string
         hint:
@@ -2357,6 +2272,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - OTHER
           - null
         purposeTitle:
           type:
@@ -2402,6 +2318,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - OTHER
           - null
         purposeDescription:
           type:
@@ -3791,6 +3708,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - OTHER
           - null
         purposeDescription:
           type:
@@ -3867,6 +3785,8 @@ components:
           - PENDING
           - ACCRUED
           - CANCELLED
+        orderPaid:
+          type: boolean
     ReferralPortfolio:
       type: object
       properties:
@@ -4468,8 +4388,6 @@ components:
       properties:
         inn:
           type: string
-        passportChecked:
-          type: boolean
         productCode:
           type: string
         purpose:
@@ -4480,6 +4398,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - OTHER
         amount:
           type: number
         termMonths:
@@ -4490,9 +4409,18 @@ components:
           - string
           - "null"
         purchaseOrder:
+          description: "Для новой очной встречи обязательны предмет покупки, стоим\
+            ость и собственные средства"
           oneOf:
           - $ref: "#/components/schemas/InPersonPurchaseOrder"
           - type: "null"
+      required:
+      - amount
+      - inn
+      - productCode
+      - purchaseOrder
+      - purpose
+      - termMonths
     InPersonPurchaseOrder:
       type: object
       properties:
@@ -4522,6 +4450,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - OTHER
         amount:
           type: number
         termMonths:
@@ -4592,10 +4521,6 @@ components:
           - IP
         ogrn:
           type: string
-        representativeName:
-          type:
-          - string
-          - "null"
         active:
           type: boolean
     PossibleApplications:

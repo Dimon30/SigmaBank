@@ -19,11 +19,7 @@ class Referrals internal constructor(
     private val access: ReferralAccess,
     private val drafts: ClientDraftCreation,
     private val events: EventRepository,
-    private val issuer: ReferralIssuer,
 ) {
-    @Transactional
-    fun create(agent: CurrentUser, requestId: UUID) = issuer.issue(agent, requestId)
-
     @Transactional(readOnly = true)
     fun publicPreview(token: String): Inviter {
         if (!ReferralTokens.valid(token)) throw unavailable()

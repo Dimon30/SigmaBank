@@ -21,17 +21,7 @@
   color: inherit;
   font: inherit;
 }
-.order-agent-quantity { width: 148px; max-width: 100%; align-self: center; }
-.order-quantity-context {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 .order-field { display: grid; gap: 6px; }
 .order-url { width: 100%; min-width: 0; box-sizing: border-box; }
-.order-actions { align-items: center; }
 .order-section { margin-bottom: 20px; }
 .order-section p { margin-block: 0; }

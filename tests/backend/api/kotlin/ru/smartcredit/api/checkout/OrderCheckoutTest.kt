@@ -4,8 +4,10 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
 import ru.smartcredit.api.ApiTest
 import ru.smartcredit.api.checkout.usecase.OrderReferralFlow
 import ru.smartcredit.api.checkout.usecase.OrderCheckout
@@ -15,13 +17,16 @@ import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.auth.UserRepository
 import ru.smartcredit.api.common.ApiException
 import ru.smartcredit.api.product.Purpose
-import ru.smartcredit.api.salesagent.Referrals
+import ru.smartcredit.api.salesagent.legacyReferral
+import ru.smartcredit.api.salesagent.ReferralPortfolioQuery
+import ru.smartcredit.api.salesagent.ReferralStage
 import java.util.UUID
 
 class OrderCheckoutTest : ApiTest() {
     @Autowired private lateinit var flow: OrderReferralFlow
     @Autowired private lateinit var checkout: OrderCheckout
-    @Autowired private lateinit var referrals: Referrals
+    @Autowired private lateinit var portfolio: ReferralPortfolioQuery
+    @Autowired private lateinit var orders: OrderRepository
     @Autowired private lateinit var applications: ApplicationRepository
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var jdbc: JdbcClient
@@ -31,7 +36,34 @@ class OrderCheckoutTest : ApiTest() {
     private val funds = "2000000.00".toBigDecimal()
 
     @Test
-    fun `both entrances bind one verified quote and keep merchant and bank stages independent`() {
+    fun `overview counts a merchant payment once for both order sources and keeps its credit stage and commission`() {
+        val agent = user("demo-agent")
+        val direct = legacyAgentOrder(agent, UUID.randomUUID(), base).order
+        val financed = checkout.fromStore(UUID.randomUUID(), full)
+        val ordinary = legacyReferral(jdbc, agent)
+        flow.accept(user("demo-coffee"), financed.token, funds, 60)
+        // Оплата учитывается также после окончания срока первоначальных условий.
+        jdbc.sql("""update sales_referrals set created_at = now() - interval '31 days', expires_at = now() - interval '1 day'
+            where id = :id""").param("id", direct.id).update()
+        val ids = setOf(direct.id, financed.order.id, ordinary.id)
+        fun items() = portfolio.list(agent).items.filter { it.id in ids }.associateBy { it.id }
+        val before = items()
+        assertThat(before).hasSize(3)
+        assertThat(before.values).noneMatch { it.orderPaid }
+        assertThat(before.getValue(direct.id).stage).isEqualTo(ReferralStage.EXPIRED)
+        assertThat(before.getValue(financed.order.id).stage).isEqualTo(ReferralStage.DRAFT)
+
+        checkout.confirmPayment(agent, direct.id)
+        checkout.confirmPayment(agent, direct.id)
+        assertThat(items()).isEqualTo(before + (direct.id to before.getValue(direct.id).copy(orderPaid = true)))
+        checkout.confirmPayment(agent, financed.order.id)
+        assertThat(items().values.filter { it.orderPaid }.map { it.id }).containsExactlyInAnyOrder(direct.id, financed.order.id)
+        assertThat(items().getValue(financed.order.id)).isEqualTo(before.getValue(financed.order.id).copy(orderPaid = true))
+        assertThat(portfolio.list(user("demo-agent-internal")).items).noneMatch { it.id in ids }
+    }
+
+    @Test
+    fun `a previously shared agent order remains available to its buyer and can be paid`() {
         val agent = user("demo-agent")
         val buyer = user("demo-coffee")
         val key = UUID.randomUUID()
@@ -40,10 +72,9 @@ class OrderCheckoutTest : ApiTest() {
         assertThat(storeLink.order.source).isEqualTo(OrderSource.SHOP)
         assertThat(checkout.fromStore(key, OrderSelection(full.items.reversed()))).isEqualTo(storeLink)
         error("ORDER_CHANGED") { checkout.fromStore(key, base) }
-        val sellerLink = checkout.fromAgent(agent, key, full)
+        val sellerLink = legacyAgentOrder(agent, key, full)
         assertThat(sellerLink.order.source).isEqualTo(OrderSource.AGENT)
         assertThat(sellerLink.order.id).isNotEqualTo(storeLink.order.id)
-        assertThat(checkout.invitation(agent, sellerLink.order.id)).isEqualTo(sellerLink)
         assertThat(checkout.list(agent).map { it.id }).contains(sellerLink.order.id, storeLink.order.id)
 
         assertThat(flow.publicPreview(sellerLink.token).order).isEqualTo(sellerLink.order)
@@ -59,7 +90,33 @@ class OrderCheckoutTest : ApiTest() {
         assertThat(paid.paymentStatus).isEqualTo(PaymentStatus.PAID)
         assertThat(checkout.confirmPayment(agent, paid.id)).isEqualTo(paid)
         assertThat(checkout.forApplication(buyer, draft.id).order).isEqualTo(paid)
+        assertThat(portfolio.list(agent).items.single { it.id == paid.id }.orderPaid).isTrue()
         assertThat(applications.findById(draft.id)?.status).isEqualTo(ApplicationStatus.DRAFT)
+    }
+
+    @Test
+    fun `agent can list and settle a store order but cannot create an order or invitation`() {
+        val agent = user("demo-agent")
+        val bearer = tokenFor("demo-agent")
+        val order = checkout.fromStore(UUID.randomUUID(), base).order
+        val before = checkout.list(agent)
+        for (path in listOf("/api/v1/sales/orders", "/api/v1/sales/referrals")) {
+            mvc.post(path) {
+                header("Authorization", "Bearer $bearer")
+                header("Idempotency-Key", UUID.randomUUID().toString())
+                contentType = MediaType.APPLICATION_JSON
+                content = mapper.writeValueAsString(base)
+            }.andExpect {
+                status { isMethodNotAllowed() }
+                jsonPath("$.code") { value("METHOD_NOT_ALLOWED") }
+            }
+        }
+        mvc.post("/api/v1/sales/orders/{id}/invitation", order.id) { header("Authorization", "Bearer $bearer") }
+            .andExpect { status { isNotFound() } }
+        assertThat(checkout.list(agent)).isEqualTo(before)
+        assertThat(before.map { it.id }).containsOnlyOnce(order.id)
+        mvc.post("/api/v1/sales/orders/{id}/payment-confirmation", order.id) { header("Authorization", "Bearer $bearer") }
+            .andExpect { status { isOk() }; jsonPath("$.paymentStatus") { value("PAID") } }
     }
 
     @Test
@@ -90,7 +147,6 @@ class OrderCheckoutTest : ApiTest() {
         val otherSeller = user("demo-agent-internal")
         val id = flow.accept(buyer, quote.token, funds, 60).applicationId
         assertThat(checkout.list(otherSeller).map { it.id }).doesNotContain(quote.order.id)
-        error("NOT_FOUND") { checkout.invitation(otherSeller, quote.order.id) }
         error("NOT_FOUND") { checkout.confirmPayment(otherSeller, quote.order.id) }
         error("NOT_FOUND") { checkout.forApplication(user("demo-coffee"), id) }
         error("NOT_FOUND") { flow.accept(user("demo-coffee"), quote.token, funds, 60) }
@@ -104,9 +160,15 @@ class OrderCheckoutTest : ApiTest() {
         assertThat(checkout.forApplication(buyer, id).order?.id).isEqualTo(quote.order.id)
         assertThat(flow.accept(buyer, quote.token).applicationId).isEqualTo(id)
 
-        val direct = referrals.create(user("demo-agent"), UUID.randomUUID())
+        val direct = legacyReferral(jdbc, user("demo-agent"))
         val ordinaryApp = flow.accept(buyer, direct.token).applicationId
         assertThat(checkout.forApplication(buyer, ordinaryApp)).isEqualTo(ApplicationOrder(null, null))
+    }
+
+    private fun legacyAgentOrder(agent: CurrentUser, key: UUID, selection: OrderSelection): OrderInvitation {
+        val referral = legacyReferral(jdbc, agent, key, agentOrder = true)
+        orders.save(referral.id, OrderSource.AGENT, EquipmentStore.merchant, EquipmentStore.resolve(selection))
+        return OrderInvitation(referral.token, requireNotNull(orders.byReferral(referral.id)))
     }
 
     private fun user(login: String) = requireNotNull(users.findByLogin(login)).let {

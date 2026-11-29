@@ -12,12 +12,12 @@ export function DraftDetails({ draft, product }: { draft: InPersonDraftView; pro
         <Fact label='Собственные средства'>{orderMoney(draft.purchaseOrder.ownContribution)}</Fact>
       </>}
       {product && <Fact label='Продукт'>{product.name}</Fact>}
-      {purpose && <Fact label='Цель'>{purpose.title}</Fact>}
+      {draft.purpose === 'OTHER' ? <Fact label='Цель'>{draft.description}</Fact> : purpose && <Fact label='Цель'>{purpose.title}</Fact>}
       {draft.purchaseOrder
         ? <Fact label='Сумма финансирования'>{orderMoney(draft.amount)}</Fact>
         : <Fact label='Сумма'>{formatMoney(draft.amount)}</Fact>}
       <Fact label='Срок'>{formatMonths(draft.termMonths)}</Fact>
     </div>
-    {draft.description && <p className='in-person-description'>{draft.description}</p>}
+    {draft.purpose !== 'OTHER' && draft.description && <p className='in-person-description'>{draft.description}</p>}
   </>;
 }

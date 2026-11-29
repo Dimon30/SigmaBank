@@ -5,6 +5,7 @@ import ru.smartcredit.api.common.FieldProblem
 import ru.smartcredit.api.common.MoneyFormat
 import ru.smartcredit.api.product.Collateral
 import ru.smartcredit.api.product.Product
+import ru.smartcredit.api.product.Purpose
 import tools.jackson.databind.JsonNode
 import java.math.BigDecimal
 
@@ -21,6 +22,9 @@ class ApplicationSubmissionPolicy {
         }
         checkFinance(form, problems)
         checkSecurity(product, form, problems)
+        if (app.purpose == Purpose.OTHER && app.purposeDescription.isNullOrBlank()) {
+            problems += FieldProblem("purposeDescription", "Опишите, на что нужны деньги")
+        }
         if ((app.purposeDescription?.length ?: 0) > 2000) problems += FieldProblem("purposeDescription", "Описание — не длиннее 2000 символов")
         if (app.bkiConsentAt == null) {
             problems += FieldProblem("bkiConsent", "Нужно согласие на запрос в бюро кредитных историй")

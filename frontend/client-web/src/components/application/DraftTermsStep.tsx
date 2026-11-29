@@ -26,6 +26,8 @@ export function DraftTermsStep({
   draft, productOptions, purposeOptions, termOptions, amountHint, estimate, productTerms, problemFor,
   onProductChange, onPurposeChange, onAmountChange, onTermChange, onDescriptionChange, onInputProblem,
 }: Props) {
+  const customPurpose = draft.purpose === 'OTHER';
+  const descriptionLabel = customPurpose ? 'Укажите свою цель кредита' : 'Задача своими словами (необязательно)';
   return (
     <Card title='Условия кредита'>
       <div className='sc-grid sc-grid--2'>
@@ -71,8 +73,9 @@ export function DraftTermsStep({
         />
       </div>
       <Textarea
-        label='Задача своими словами (необязательно)'
-        aria-label='Задача своими словами (необязательно)'
+        label={descriptionLabel}
+        aria-label={descriptionLabel}
+        required={customPurpose}
         block
         minRows={2}
         maxLength={2000}
