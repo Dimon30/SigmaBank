@@ -75,7 +75,7 @@ test('черновик сохраняет неудачный патч вмест
   // Проверяем сохранённые сервером данные после полной перезагрузки, а не только локальное состояние React.
   await page.reload();
   await expect(page.getByRole('heading', { name: `Заявка ${draft.number}`, exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Далее', exact: true }).click();
+  await page.getByRole('button', { name: '2 Финансы', exact: true }).click();
   await expect(field(page, 'Выручка за год')).toHaveValue(/^86\s*400\s*000$/);
   await expect(field(page, 'Чистая прибыль за год')).toHaveValue(/^7\s*400\s*000$/);
 });
@@ -135,7 +135,7 @@ test('явное разрешение конфликта сохраняет ме
   const saved = apiPayload(await (await page.request.get(`${CLIENT_URL}${path}`, { headers })).json());
   expect(saved.form.finance).toMatchObject({ annualRevenue: 86_400_000, netProfit: 7_400_000 });
   await page.reload();
-  await page.getByRole('button', { name: 'Далее', exact: true }).click();
+  await expect(field(page, 'Выручка за год')).toBeVisible();
   await expect(field(page, 'Выручка за год')).toHaveValue(/^86\s*400\s*000$/);
   await expect(field(page, 'Чистая прибыль за год')).toHaveValue(/^7\s*400\s*000$/);
 });

@@ -9,7 +9,8 @@ import './orders.css';
 export function OrderComposer({ catalog, onCreated }: { catalog: Catalog; onCreated: (token: string) => void }) {
   const { api, user } = useAuth();
   const storageKey = 'sigma:order-request:SHOP:' + (user?.id ?? 'guest');
-  const { quantities, setQuantity, requestFor, complete } = useShopSelection(storageKey);
+  const defaults = Object.fromEntries(catalog.items.map(({ sku }) => [sku, sku === 'CNC_BASE' ? 1 : 0]));
+  const { quantities, setQuantity, requestFor, complete } = useShopSelection(storageKey, defaults);
   const quantityOf = (sku: string) => quantities[sku] ?? (sku === 'CNC_BASE' ? 1 : 0);
   const selection: Selection = catalog.items.map(({ sku }) => ({ sku, quantity: quantityOf(sku) })).filter((i) => i.quantity > 0);
   const total = catalog.items.reduce((sum, i) => sum + i.unitPriceRub * quantityOf(i.sku), 0);

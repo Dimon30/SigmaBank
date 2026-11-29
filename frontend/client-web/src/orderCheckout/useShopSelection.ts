@@ -1,12 +1,19 @@
-import { requestId } from '@smartcredit/shared';
+import { requestId, useAuth, formDraftKey, readFormDraft, writeFormDraft, removeFormDraft } from '@smartcredit/shared';
 import { useRef, useState } from 'react';
+import { useLocation } from 'react-router';
 
 type Attempt = { cart: string; id: string };
 type Draft = { quantities: Record<string, number>; attempt: Attempt | null };
 const emptyDraft = (): Draft => ({ quantities: {}, attempt: null });
 
+function attemptOf(value: unknown): Attempt | null {
+  if (!value || typeof value !== 'object' || !('cart' in value) || !('id' in value)) return null;
+  return typeof value.cart === 'string' && typeof value.id === 'string' && value.id.length > 0
+    ? { cart: value.cart, id: value.id } : null;
+}
+
 function savedAttempt(key: string): Attempt | null {
-  try { return JSON.parse(sessionStorage.getItem(key) ?? 'null'); }
+  try { return attemptOf(JSON.parse(sessionStorage.getItem(key) ?? 'null')); }
   catch { return null; }
 }
 
@@ -17,26 +24,28 @@ function storeAttempt(key: string, attempt: Attempt | null) {
   } catch { /* Повтор доступен в открытой форме. */ }
 }
 
-// Храним черновик рядом с данными роутера в той же записи истории.
-function storeShopDraft(draft: Draft | null): boolean {
-  try {
-    const state = { ...window.history.state };
-    if (draft) state.sigmaShopDraft = draft;
-    else delete state.sigmaShopDraft;
-    window.history.replaceState(state, '');
-    return true;
-  } catch { return false; }
-}
-
-export function useShopSelection(requestStorageKey: string) {
-  const [initial] = useState<Draft>(() => window.history.state?.sigmaShopDraft ?? emptyDraft());
+export function useShopSelection(requestStorageKey: string, defaults: Record<string, number>) {
+  const { draftScope } = useAuth();
+  const location = useLocation();
+  const entryKey = formDraftKey(draftScope, 'order-cart-entry:SHOP:' + location.key);
+  const [initial] = useState<Draft>(() => {
+    const saved = readFormDraft(entryKey);
+    if (!saved || typeof saved !== 'object' || !('quantities' in saved)
+        || !saved.quantities || typeof saved.quantities !== 'object' || Array.isArray(saved.quantities)) {
+      return { quantities: defaults, attempt: null };
+    }
+    const quantities = Object.fromEntries(Object.entries(saved.quantities).filter(([sku, quantity]) =>
+      Object.hasOwn(defaults, sku) && typeof quantity === 'number' && Number.isInteger(quantity)
+        && quantity >= (sku === 'CNC_BASE' ? 1 : 0) && quantity <= 5));
+    return { quantities: { ...defaults, ...quantities }, attempt: 'attempt' in saved ? attemptOf(saved.attempt) : null };
+  });
   const latest = useRef(initial);
   const [quantities, setQuantities] = useState(initial.quantities);
 
   const setQuantity = (sku: string, quantity: number) => {
     const next = { ...latest.current.quantities, [sku]: quantity };
     latest.current = { ...latest.current, quantities: next };
-    storeShopDraft(latest.current);
+    writeFormDraft(entryKey, latest.current);
     setQuantities(next);
   };
 
@@ -45,13 +54,15 @@ export function useShopSelection(requestStorageKey: string) {
     const previous = latest.current.attempt ?? saved;
     const attempt = previous?.cart === cart && previous.id ? previous : { cart, id: requestId() };
     latest.current = { ...latest.current, attempt };
-    if (!storeShopDraft(latest.current)) storeAttempt(requestStorageKey, attempt);
+    if (!writeFormDraft(entryKey, latest.current)) storeAttempt(requestStorageKey, attempt);
     else if (saved?.id === attempt.id) storeAttempt(requestStorageKey, null);
     return attempt.id;
   };
 
   const complete = (id: string) => {
-    if (window.history.state?.sigmaShopDraft?.attempt?.id === id) storeShopDraft(null);
+    if (latest.current.attempt?.id === id) {
+      removeFormDraft(entryKey);
+    }
     if (savedAttempt(requestStorageKey)?.id === id) storeAttempt(requestStorageKey, null);
     latest.current = emptyDraft();
     setQuantities(latest.current.quantities);

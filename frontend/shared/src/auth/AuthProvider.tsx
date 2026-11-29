@@ -5,11 +5,13 @@ import { createApiClient, unwrap, type ApiClient } from '../api/client';
 import { ApiError } from '../api/http';
 import type { Role, TokenResponse, UserView } from '../api/types';
 import { isSession, isUser, readSession } from './session';
+import { adoptGuestOrderDrafts, clearFormDrafts } from '../forms/draftStorage';
 
 interface AuthApi {
   api: ApiClient;
   user: UserView | null;
   token: string | null;
+  draftScope: string;
   login: (login: string, password: string) => Promise<void>;
   demoLogin: (login: string) => Promise<void>;
   /** Начать сессию по токену, полученному не через вход (например, после регистрации). */
@@ -46,10 +48,14 @@ export function AuthProvider({
   const sessionGeneration = useRef(0);
   const [session, setSession] = useState<TokenResponse | null>(() => readSession(storageKey, roles));
   const tokenRef = useRef<string | null>(session?.accessToken ?? null);
+  const userIdRef = useRef(session?.user.id ?? 'guest');
 
   const logout = useCallback(() => {
     sessionGeneration.current += 1;
     tokenRef.current = null;
+    clearFormDrafts(`${storageKey}:${userIdRef.current}`);
+    clearFormDrafts(`${storageKey}:guest`);
+    userIdRef.current = 'guest';
     writeSession(storageKey, null);
     setSession(null);
   }, [storageKey]);
@@ -71,6 +77,11 @@ export function AuthProvider({
         throw new ApiError(403, 'WRONG_APP', wrongAppMessage);
       }
       sessionGeneration.current += 1;
+      if (userIdRef.current !== response.user.id) {
+        if (userIdRef.current === 'guest') adoptGuestOrderDrafts(`${storageKey}:guest`, `${storageKey}:${response.user.id}`);
+        clearFormDrafts(`${storageKey}:${userIdRef.current}`);
+      }
+      userIdRef.current = response.user.id;
       tokenRef.current = response.accessToken;
       writeSession(storageKey, response);
       setSession(response);
@@ -113,8 +124,8 @@ export function AuthProvider({
   }, [api, logout, roles, token]);
 
   const value = useMemo(
-    () => ({ api, user: session?.user ?? null, token: session?.accessToken ?? null, login, demoLogin, startSession: accept, logout }),
-    [api, session, login, demoLogin, accept, logout],
+    () => ({ api, user: session?.user ?? null, token: session?.accessToken ?? null, draftScope: `${storageKey}:${session?.user.id ?? 'guest'}`, login, demoLogin, startSession: accept, logout }),
+    [api, session, storageKey, login, demoLogin, accept, logout],
   );
   return (
     <QueryClientProvider key={token} client={cache}>

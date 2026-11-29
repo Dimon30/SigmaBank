@@ -5,7 +5,7 @@ import { PasswordInput } from '@alfalab/core-components-password-input';
 import { Plate } from '@alfalab/core-components-plate';
 import { Select } from '@alfalab/core-components-select';
 import { Typography } from '@alfalab/core-components-typography';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import {
   ApiError,
@@ -16,6 +16,7 @@ import {
   formatDate,
   fieldProblems,
   useAuth,
+  useFormDraft,
   type FieldProblem,
   type RegistrationCompany,
   type RegistrationRequest,
@@ -52,28 +53,41 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
   const login = loginPath ?? destinations.login;
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState<RegistrationRequest>(EMPTY);
+  const { password: _password, personalDataConsent: _consent, authorityConfirmed: _authority, ...textDefaults } = EMPTY;
+  const { values: fields, setValues: setFields, clear: clearDraft } = useFormDraft('registration', textDefaults);
+  const [credentials, setCredentials] = useState({ password: '', personalDataConsent: false, authorityConfirmed: false });
+  const form: RegistrationRequest = { ...fields, ...credentials };
   const [repeat, setRepeat] = useState('');
   const { state: registry, search, reset } = useCompanyLookup(findRegistrationCompany);
   const company = registry.status === 'found' && registry.inn === form.inn ? registry.company : null;
   const [passportSpread, setPassportSpread] = useState<File | null>(null);
-  const [otherPosition, setOtherPosition] = useState(false);
+  const positionDraft = useFormDraft('registration-position', { other: false });
+  const otherPosition = positionDraft.values.other;
+  const setOtherPosition = (other: boolean) => positionDraft.setField('other', other);
   const [problems, setProblems] = useState<FieldProblem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const busy = isSubmitting ? 'submit' : registry.status === 'loading' ? 'lookup' : null;
   const submitting = useRef(false);
 
+  useEffect(() => { if (!user && form.inn) void lookup(true); }, []);
+
   if (user) return <Navigate to={destinations.success} replace />;
 
   const problem = (field: string) => problems.find((p) => p.field === field)?.message;
   const set = (patch: Partial<RegistrationRequest>) => {
-    setForm((f) => ({ ...f, ...patch }));
+    const { password, personalDataConsent, authorityConfirmed, ...text } = patch;
+    setFields(current => ({ ...current, ...text }));
+    setCredentials(current => ({ ...current,
+      ...(password !== undefined ? { password } : {}),
+      ...(personalDataConsent !== undefined ? { personalDataConsent } : {}),
+      ...(authorityConfirmed !== undefined ? { authorityConfirmed } : {}),
+    }));
     const touched = Object.keys(patch);
     setProblems((ps) => ps.filter((p) => !touched.includes(p.field)));
   };
 
-  const lookup = async () => {
+  async function lookup(restoring = false) {
     if (!API_AVAILABLE) return;
     const inn = form.inn;
     if (inn.length !== 10 && inn.length !== 12) {
@@ -84,9 +98,11 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
     setProblems((ps) => ps.filter((p) => p.field !== 'inn'));
     const found = await search(inn);
     if (!found) return;
-    setOtherPosition(false);
-    set({ position: found.positions[0] ?? '' });
-    prefillHead(found, found.positions[0] ?? '');
+    if (!restoring) {
+      setOtherPosition(false);
+      set({ position: found.positions[0] ?? '' });
+      prefillHead(found, found.positions[0] ?? '');
+    }
   };
 
   /** Руководитель или сам ИП — ФИО берём из реестра, если поля ещё пустые. */
@@ -94,7 +110,7 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
     if (position !== c.positions[0] || !c.headName) return;
     const [lastName = '', firstName = '', ...rest] = c.headName.trim().split(/\s+/).filter(Boolean)
       .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
-    setForm((f) => (f.lastName || f.firstName ? f : { ...f, lastName, firstName, middleName: rest.join(' ') }));
+    setFields((f) => (f.lastName || f.firstName ? f : { ...f, lastName, firstName, middleName: rest.join(' ') }));
   };
 
   const submit = async (e: FormEvent) => {
@@ -117,6 +133,8 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
       body.append('passportSpread', passportSpread, passportSpread.name);
       const response = await apiFetch('/auth/register', registrationSubmission, { method: 'POST', body });
       saveTracking(response, destinations.success);
+      clearDraft();
+      positionDraft.clear();
       navigate('/registration/pending', { replace: true });
     } catch (err) {
       const details = err instanceof ApiError ? fieldProblems(err.details) : [];
@@ -258,7 +276,7 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
                 </label>
               </div>
               <Typography.Text view='secondary-small' color='secondary' tag='p'>
-                JPG или PNG, до 5 МБ. Проверьте, чтобы текст и фотография были хорошо видны.
+                После перезагрузки или возврата на страницу выберите фото заново. JPG или PNG, до 5 МБ. Проверьте, чтобы текст и фотография были хорошо видны.
               </Typography.Text>
             </section>
 

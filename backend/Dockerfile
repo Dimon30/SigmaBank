@@ -27,8 +27,10 @@ RUN --mount=type=cache,id=sigmabank-gradle-mocks,target=/home/gradle/.gradle/cac
     gradle :integration-mocks:bootJar -x test --console=plain
 
 FROM eclipse-temurin:21-jre-noble AS runtime-base
-RUN apt-get update \
- && apt-get install -y --no-install-recommends curl \
+# Используем HTTPS и не продолжаем установку с незагруженными индексами пакетов.
+RUN sed -i 's|http://|https://|g' /etc/apt/sources.list.d/ubuntu.sources \
+ && apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update \
+ && apt-get -o Acquire::Retries=3 install -y --no-install-recommends curl \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system app && useradd --system --gid app --home /app app
 WORKDIR /app
@@ -48,8 +50,8 @@ ENTRYPOINT ["java", "-jar", "/app/app.jar"]
 FROM runtime-base AS api
 # Tesseract (Apache-2.0) с русским языком — распознавание сканов документов
 USER root
-RUN apt-get update \
- && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-rus \
+RUN apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update \
+ && apt-get -o Acquire::Retries=3 install -y --no-install-recommends tesseract-ocr tesseract-ocr-rus \
  && rm -rf /var/lib/apt/lists/* \
  && mkdir -p /data/documents/.tmp /data/keys && chown -R app:app /data/documents /data/keys
 COPY --from=api-build /workspace/api/build/libs/api.jar /app/app.jar

@@ -1,6 +1,6 @@
 import { Button } from '@alfalab/core-components-button';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ApiError, Card, ErrorPlate, formatMonths, unwrap, useAuth, type ApiClient } from '@smartcredit/shared';
+import { ApiError, Card, ErrorPlate, formatMonths, unwrap, useAuth, formDraftKey, removeFormDraft, type ApiClient } from '@smartcredit/shared';
 import { useSaveDraft, type DraftPatch } from '../api';
 
 import { ProposalForm } from './ProposalForm';
@@ -36,7 +36,7 @@ function displayValue(field: string, value: string | null) {
 export function DraftAssistant({ id, version, savePending, onClose, onApplied }: {
   id: string; version: number; savePending: () => Promise<number | null>; onClose: () => void; onApplied: () => void;
 }) {
-  const { api } = useAuth();
+  const { api, draftScope } = useAuth();
   const cache = useQueryClient();
   const saveDraft = useSaveDraft(id);
   const refresh = () => cache.invalidateQueries({ queryKey: ['application', id] });
@@ -55,14 +55,14 @@ export function DraftAssistant({ id, version, savePending, onClose, onApplied }:
       return saveDraft.mutateAsync(confirmed);
     },
     onError: (error) => { if (error instanceof ApiError && error.status === 409) void refresh(); },
-    onSuccess: onApplied,
+    onSuccess: () => { removeFormDraft(formDraftKey(draftScope, 'assistant:' + id)); onApplied(); },
   });
   const proposal = propose.data;
   const patch = proposal && patchOf(proposal);
   const stale = proposal && proposal.version !== version;
   return <Card title='ИИ-помощник'>
     <div className='sc-stack'>
-      <ProposalForm busy={save.isPending || propose.isPending} saving={save.isPending}
+      <ProposalForm id={id} busy={save.isPending || propose.isPending} saving={save.isPending}
         request={propose.mutateAsync} clear={() => { propose.reset(); save.reset(); }} close={onClose} />
       {propose.error && <ErrorPlate error={propose.error} title='Не удалось подготовить предложение' />}
       {proposal && !proposal.question && <div className='sc-stack' aria-live='polite'>

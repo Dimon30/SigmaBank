@@ -1,18 +1,26 @@
 import { Button } from '@alfalab/core-components-button';
 import { Textarea } from '@alfalab/core-components-textarea';
-import { useState } from 'react';
+import { useFormDraft } from '@smartcredit/shared';
 
 const limit = 1000;
 type Clarification = { prompt: string; original: string; revise: boolean };
 
-export function ProposalForm({ busy, saving, request, clear, close }: {
+export function ProposalForm({ id, busy, saving, request, clear, close }: {
+  id: string;
   busy: boolean; saving: boolean;
   request: (task: string) => Promise<{ question: string | null }>;
   clear: () => void; close: () => void;
 }) {
-  const [text, setText] = useState('');
-  const [reply, setReply] = useState('');
-  const [question, setQuestion] = useState<Clarification | null>(null);
+  const { values: form, setField, setValues } = useFormDraft('assistant:' + id, {
+    text: '', reply: '', prompt: '', original: '', revise: false,
+  });
+  const { text, reply } = form;
+  const question: Clarification | null = form.prompt ? { prompt: form.prompt, original: form.original, revise: form.revise } : null;
+  const setText = (value: string) => setField('text', value);
+  const setReply = (value: string) => setField('reply', value);
+  const setQuestion = (value: Clarification | null) => setValues(previous => ({ ...previous,
+    prompt: value?.prompt ?? '', original: value?.original ?? '', revise: value?.revise ?? false,
+  }));
   const taskLabel = question?.revise ? 'Уточнённая задача' : 'Задача бизнеса';
   const answering = !!question && !question.revise;
   const task = answering ? [text.trim(), reply.trim()].join('. ') : text.trim();

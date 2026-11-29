@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, unwrap, useAuth, type ApplicationForm, type ApplicationView, type JsonNode, type PurposeCode } from '@smartcredit/shared';
+import { ApiError, unwrap, useAuth, formDraftKey, readFormDraft, writeFormDraft, removeFormDraft, type ApplicationForm, type ApplicationView, type JsonNode, type PurposeCode } from '@smartcredit/shared';
 import { useSaveDraft, type DraftPatch } from '../api';
+import { draftRecovery } from './draftRecovery';
 
 export interface LocalDraft {
   productCode: string | null;
@@ -67,17 +68,29 @@ function applyPatch(draft: LocalDraft, patch: DraftPatch): LocalDraft {
 /** Локальный черновик и последовательное автосохранение с версией из последнего ответа сервера. */
 export function useDraftAutosave(app: ApplicationView, onFieldsChanged: (fields: string[]) => void) {
   const save = useSaveDraft(app.id);
-  const { api } = useAuth();
-  const [draft, setDraft] = useState<LocalDraft>(() => draftOf(app));
-  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [conflict, setConflict] = useState(false);
-  const conflicted = useRef(false);
+  const { api, draftScope } = useAuth();
+  const backupKey = formDraftKey(draftScope, 'application:' + app.id);
+  const [restored] = useState(() => draftRecovery(readFormDraft(backupKey)));
+  const restoredConflict = restored !== null && restored.version !== app.version;
+  const [draft, setDraft] = useState<LocalDraft>(() => applyPatch(draftOf(app), restored?.patch ?? {}));
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>(restoredConflict ? 'error' : 'idle');
+  const [saveError, setSaveError] = useState<string | null>(restoredConflict ? 'Восстановлены местные правки. Серверная версия заявки изменилась — подтвердите сохранение своих полей.' : null);
+  const [conflict, setConflict] = useState(restoredConflict);
+  const conflicted = useRef(restoredConflict);
   const recovering = useRef(false);
   const version = useRef(app.version);
-  const pending = useRef<DraftPatch>({});
+  const pending = useRef<DraftPatch>(restored?.patch ?? {});
+  const activePatch = useRef<DraftPatch>({});
+  const mounted = useRef(true);
   const timer = useRef<number | undefined>(undefined);
   const inflight = useRef<Promise<boolean> | null>(null);
+
+  const persistBackup = () => {
+    if (!mounted.current) return false;
+    const patch = mergePatches(activePatch.current, pending.current);
+    if (!Object.keys(patch).length) { removeFormDraft(backupKey); return true; }
+    return writeFormDraft(backupKey, { version: version.current, patch });
+  };
 
   /** Отправка накопленных изменений: строго по одной, включая правки во время запроса. */
   const flush = async (): Promise<boolean> => {
@@ -89,11 +102,15 @@ export function useDraftAutosave(app: ApplicationView, onFieldsChanged: (fields:
     const patch = pending.current;
     if (Object.keys(patch).length === 0) return true;
     pending.current = {};
+    activePatch.current = patch;
+    persistBackup();
     setSaveState('saving');
     const run = save
       .mutateAsync({ version: version.current, patch })
       .then((res) => {
         version.current = res.version;
+        activePatch.current = {};
+        persistBackup();
         setDraft(applyPatch(draftOf(res), pending.current));
         setSaveState('saved');
         setSaveError(null);
@@ -101,6 +118,8 @@ export function useDraftAutosave(app: ApplicationView, onFieldsChanged: (fields:
       })
       .catch((e: unknown) => {
         pending.current = mergePatches(patch, pending.current);
+        activePatch.current = {};
+        persistBackup();
         conflicted.current = e instanceof ApiError && e.code === 'VERSION_CONFLICT';
         setConflict(conflicted.current);
         setSaveState('error');
@@ -125,6 +144,7 @@ export function useDraftAutosave(app: ApplicationView, onFieldsChanged: (fields:
   const change = (local: Partial<LocalDraft>, patch: DraftPatch) => {
     setDraft((d) => ({ ...d, ...local, form: local.form ? mergeForm(d.form, local.form) : d.form }));
     pending.current = mergePatches(pending.current, patch);
+    persistBackup();
     onFieldsChanged(changedFields(patch));
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void flush(), 700);
@@ -146,6 +166,7 @@ export function useDraftAutosave(app: ApplicationView, onFieldsChanged: (fields:
         setDraft(applyPatch(draftOf(latest), pending.current));
         conflicted.current = false;
         setConflict(false);
+        persistBackup();
       }
       await flush();
     } catch (error) {
@@ -159,12 +180,19 @@ export function useDraftAutosave(app: ApplicationView, onFieldsChanged: (fields:
   const discardPending = () => {
     window.clearTimeout(timer.current);
     pending.current = {};
+    activePatch.current = {};
+    removeFormDraft(backupKey);
   };
 
   useEffect(() => {
+    mounted.current = true;
+    if (Object.keys(pending.current).length && !conflicted.current) {
+      timer.current = window.setTimeout(() => void flushRef.current(), 700);
+    }
     const persist = () => { void flushRef.current(); };
     const warnUnsaved = (event: BeforeUnloadEvent) => {
       if (!inflight.current && !Object.keys(pending.current).length) return;
+      if (persistBackup()) return;
       event.preventDefault();
       event.returnValue = '';
     };
@@ -173,6 +201,8 @@ export function useDraftAutosave(app: ApplicationView, onFieldsChanged: (fields:
     return () => {
       window.removeEventListener('beforeunload', warnUnsaved);
       window.removeEventListener('pagehide', persist);
+      window.clearTimeout(timer.current);
+      mounted.current = false;
       persist();
     };
   }, []);

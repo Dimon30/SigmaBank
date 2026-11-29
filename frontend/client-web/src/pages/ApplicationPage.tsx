@@ -14,6 +14,9 @@ import {
   formatMonths,
   fieldProblems,
   useAuth,
+  useFormDraft,
+  formDraftKey,
+  removeFormDraft,
   Loading,
   Page,
   StatusBadge,
@@ -40,7 +43,13 @@ import { DraftAssistant } from '../assistant/DraftAssistant';
 
 export function ApplicationPage() {
   const { id = '' } = useParams();
+  const { draftScope } = useAuth();
   const { data: app, isLoading, error, refetch } = useApplication(id);
+  useEffect(() => {
+    if (app && app.status !== 'DRAFT') {
+      for (const name of ['application:', 'wizard:', 'assistant:']) removeFormDraft(formDraftKey(draftScope, name + app.id));
+    }
+  }, [app?.id, app?.status, draftScope]);
   if (isLoading) return <Page title='Заявка'><Loading /></Page>;
   const inaccessible = error instanceof ApiError && [401, 403, 404].includes(error.status);
   if (inaccessible || !app) return <Page title='Заявка'><ErrorPlate error={error} /></Page>;
@@ -102,7 +111,9 @@ function DraftWizard({ app }: { app: ApplicationView }) {
   const [applied, setApplied] = useState(false);
   const cancel = useCancel(app.id);
 
-  const [step, setStep] = useState(0);
+  const wizard = useFormDraft('wizard:' + app.id, { step: 0 });
+  const step = Number.isInteger(wizard.values.step) ? Math.max(0, Math.min(STEPS.length - 1, wizard.values.step)) : 0;
+  const setStep = (value: number) => wizard.setField('step', value);
   useEffect(() => { trackProductEvent(token, 'DRAFT_OPENED', app.id); }, [token, app.id]);
   useEffect(() => { trackProductEvent(token, 'FORM_STEP_VIEWED', app.id, ['terms', 'finance', 'collateral', 'review'][step]); }, [token, app.id, step]);
   const [serverProblems, setServerProblems] = useState<FieldProblem[]>([]);
@@ -175,6 +186,8 @@ function DraftWizard({ app }: { app: ApplicationView }) {
     if (latestProblems.current.length) { setStep(Math.min(...latestProblems.current.map(problem => stepOf(problem.field)))); return; }
     try {
       await submit.mutateAsync({ idempotencyKey: requestId(), version: currentVersion() });
+      discardPending();
+      wizard.clear();
     } catch (e) {
       const details = e instanceof ApiError ? fieldProblems(e.details) : [];
       if (e instanceof ApiError && e.code === 'INCOMPLETE_APPLICATION' && details.length > 0) {
@@ -322,6 +335,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
             onDelete={() => {
               if (window.confirm('Удалить черновик заявки?')) cancel.mutate(undefined, { onSuccess: () => {
                 discardPending();
+                wizard.clear();
                 navigate('/applications');
               } });
             }}

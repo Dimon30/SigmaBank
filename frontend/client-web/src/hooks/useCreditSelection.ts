@@ -1,55 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
-import { useAuth, type PurposeCode, type Recommendation } from '@smartcredit/shared';
+import { useAuth, useFormDraft, type PurposeCode, type Recommendation } from '@smartcredit/shared';
 import { useCreateDraft, useCreditInputOptions, useParseTask, usePurposes, useRecommendations } from '../api';
 import { trackProductEvent } from '../analytics';
 
 export function useCreditSelection() {
-  const { token, user } = useAuth();
+  const { token } = useAuth();
   const navigate = useNavigate();
   const purposes = usePurposes();
   const inputOptions = useCreditInputOptions();
   const recommend = useRecommendations();
   const createDraft = useCreateDraft();
-  const storageKey = user ? `sc-credit-selection:${user.id}` : null;
-  const [initial] = useState(() => {
-    const defaults = { purpose: null as PurposeCode | null, amount: 1_500_000 as number | null, term: 24, description: '' };
-    if (!storageKey) return defaults;
-    try {
-      const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null') as Partial<typeof defaults> | null;
-      return {
-        purpose: typeof saved?.purpose === 'string' ? saved.purpose as PurposeCode : defaults.purpose,
-        amount: saved?.amount === null || (typeof saved?.amount === 'number' && Number.isSafeInteger(saved.amount)) ? saved.amount : defaults.amount,
-        term: typeof saved?.term === 'number' && Number.isSafeInteger(saved.term) ? saved.term : defaults.term,
-        description: typeof saved?.description === 'string' ? saved.description.slice(0, 2000) : defaults.description,
-      };
-    } catch { return defaults; }
-  });
-  const [purpose, setPurposeState] = useState<PurposeCode | null>(initial.purpose);
-  const [amount, setAmountState] = useState<number | null>(initial.amount);
-  const [term, setTermState] = useState(initial.term);
-  const [description, setDescriptionState] = useState(initial.description);
-  const selectionRef = useRef({ purpose, amount, term, description });
-  useEffect(() => {
-    if (!storageKey) return;
-    try { sessionStorage.setItem(storageKey, JSON.stringify(selectionRef.current)); } catch { /* Selection remains available until navigation. */ }
-  }, [storageKey, purpose, amount, term, description]);
-  const setPurpose = (value: PurposeCode | null) => {
-    selectionRef.current = { ...selectionRef.current, purpose: value };
-    setPurposeState(value);
-  };
-  const setAmount = (value: number | null) => {
-    selectionRef.current = { ...selectionRef.current, amount: value };
-    setAmountState(value);
-  };
-  const setTerm = (value: number) => {
-    selectionRef.current = { ...selectionRef.current, term: value };
-    setTermState(value);
-  };
-  const setDescription = (value: string) => {
-    selectionRef.current = { ...selectionRef.current, description: value };
-    setDescriptionState(value);
-  };
+  const { values: selection, setField, clear } = useFormDraft('credit-selection', {
+    purpose: null as PurposeCode | null, amount: 1_500_000 as number | null, term: 24, description: '',
+  }, { purpose: 'string', amount: 'number' });
+  const { purpose, amount, term, description } = selection;
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+  const setPurpose = (value: PurposeCode | null) => { selectionRef.current = { ...selectionRef.current, purpose: value }; setField('purpose', value); };
+  const setAmount = (value: number | null) => { selectionRef.current = { ...selectionRef.current, amount: value }; setField('amount', value); };
+  const setTerm = (value: number) => { selectionRef.current = { ...selectionRef.current, term: value }; setField('term', value); };
+  const setDescription = (value: string) => { selectionRef.current = { ...selectionRef.current, description: value }; setField('description', value); };
   const parse = useParseTask();
   useEffect(() => { trackProductEvent(token, 'CREDIT_OPENED'); }, [token]);
   useEffect(() => { if (recommend.data) trackProductEvent(token, 'RECOMMENDATIONS_VIEWED'); }, [token, recommend.data]);
@@ -93,9 +64,7 @@ export function useCreditSelection() {
   };
 
   const openDraft = (app: { id: string }) => {
-    if (storageKey) {
-      try { sessionStorage.removeItem(storageKey); } catch { /* Ignore unavailable session storage. */ }
-    }
+    clear();
     navigate(`/applications/${app.id}`);
   };
 

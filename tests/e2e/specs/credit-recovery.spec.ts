@@ -88,8 +88,8 @@ test('подбор заявки восстанавливается после с
   await page.getByRole('combobox').click();
   await page.getByRole('option', { name: '36 месяцев', exact: true }).click();
   await expect(page.getByRole('combobox')).toContainText('36 месяцев');
-  const storedSelection = await page.evaluate(() => Object.entries(sessionStorage).find(([key]) => key.startsWith('sc-credit-selection:'))?.[1]);
-  expect(JSON.parse(storedSelection ?? '{}').term).toBe(36);
+  const storedSelection = await page.evaluate(() => Object.entries(sessionStorage).find(([key]) => key.endsWith(':credit-selection'))?.[1]);
+  expect(JSON.parse(storedSelection ?? '{}').data?.term).toBe(36);
 
   // После перезагрузки страницы введённые параметры не теряются.
   await page.reload();

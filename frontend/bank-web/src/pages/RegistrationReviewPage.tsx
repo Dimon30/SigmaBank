@@ -2,7 +2,7 @@ import { Button } from '@alfalab/core-components-button';
 import { Modal } from '@alfalab/core-components-modal';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Card, ErrorPlate, formatDateTime, formatMobilePhone, Loading, Page, useAuth } from '@smartcredit/shared';
+import { Card, ErrorPlate, formatDateTime, formatMobilePhone, Loading, Page, useAuth, useFormDraft } from '@smartcredit/shared';
 import { useRegistrationDecision, useRegistrationPassport, useRegistrationRequests } from '../api';
 
 export function RegistrationReviewPage() {
@@ -11,18 +11,19 @@ export function RegistrationReviewPage() {
   const decision = useRegistrationDecision();
   const { reset: resetDecision } = decision;
   const [selectedId, setSelectedId] = useState('');
-  const [rejectionMessage, setRejectionMessage] = useState('');
   const [rejecting, setRejecting] = useState(false);
   const [preview, setPreview] = useState(false);
   const [approvedCompany, setApprovedCompany] = useState('');
   const items = queue.data ?? [];
   const selected = items.find((item) => item.id === selectedId) ?? items[0];
 
+  const { values: { rejectionMessage }, setField, clear } = useFormDraft('registration-review:' + (selected?.id ?? 'none'), { rejectionMessage: '' });
+  const setRejectionMessage = (value: string) => setField('rejectionMessage', value);
+
   useEffect(() => {
     if (selected && selected.id !== selectedId) setSelectedId(selected.id);
   }, [selected, selectedId]);
   useEffect(() => {
-    setRejectionMessage('');
     setRejecting(false);
     setPreview(false);
     resetDecision();
@@ -40,6 +41,7 @@ export function RegistrationReviewPage() {
     setApprovedCompany('');
     try {
       await decision.mutateAsync({ id: selected.id, approved, ...(approved ? {} : { rejectionMessage: rejectionMessage.trim() }) });
+      clear();
       if (approved) setApprovedCompany(selected.companyName);
     } catch {
       // The mutation error is displayed next to the decision controls.

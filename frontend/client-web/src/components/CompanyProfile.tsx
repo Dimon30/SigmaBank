@@ -3,8 +3,8 @@ import { Input } from '@alfalab/core-components-input';
 import { Textarea } from '@alfalab/core-components-textarea';
 import { Plate } from '@alfalab/core-components-plate';
 import { Typography } from '@alfalab/core-components-typography';
-import { useEffect, useState, type FormEvent } from 'react';
-import { ApiError, Card, ErrorPlate, Loading, fieldProblems, formatDateTime, type CompanyView, type FieldProblem } from '@smartcredit/shared';
+import { useState, type FormEvent } from 'react';
+import { ApiError, Card, ErrorPlate, Loading, useFormDraft, fieldProblems, formatDateTime, type CompanyView, type FieldProblem } from '@smartcredit/shared';
 import { useCompany, useRefreshCompany, useUpdateCompany } from '../api';
 import { CompanyDetails } from '../pages/CompanyPage';
 
@@ -25,15 +25,12 @@ export function CompanyProfile() {
 function CompanyProfileForm({ company }: { company: CompanyView }) {
   const update = useUpdateCompany();
   const refresh = useRefreshCompany();
-  const [form, setForm] = useState(() => editable(company));
-  const [dirty, setDirty] = useState(false);
+  const { values: form, setValues: setForm, dirty, clear } = useFormDraft('company:' + company.id, editable(company));
   const [saved, setSaved] = useState(false);
   const [problems, setProblems] = useState<FieldProblem[]>([]);
-  useEffect(() => { if (!dirty) setForm(editable(company)); }, [company, dirty]);
   const problem = (field: string) => problems.find(item => item.field === field)?.message;
   const change = (field: keyof typeof form, value: string) => {
     setForm(current => ({ ...current, [field]: value }));
-    setDirty(true);
     setSaved(false);
     setProblems(current => current.filter(item => item.field !== field));
   };
@@ -42,9 +39,8 @@ function CompanyProfileForm({ company }: { company: CompanyView }) {
     setSaved(false);
     setProblems([]);
     try {
-      const result = await update.mutateAsync(form);
-      setForm(editable(result));
-      setDirty(false);
+      await update.mutateAsync(form);
+      clear();
       setSaved(true);
     } catch (error) {
       if (error instanceof ApiError) setProblems(fieldProblems(error.details));

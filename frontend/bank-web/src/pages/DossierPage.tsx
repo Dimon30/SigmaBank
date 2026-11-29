@@ -3,10 +3,11 @@ import { Input } from '@alfalab/core-components-input';
 import { Plate } from '@alfalab/core-components-plate';
 import { Textarea } from '@alfalab/core-components-textarea';
 import { Typography } from '@alfalab/core-components-typography';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import {
   AiNote,
+  useFormDraft,
   Card,
   COLLATERAL_TITLES,
   DocumentItem,
@@ -465,19 +466,20 @@ function DecisionForm({ d }: { d: Dossier }) {
   const decide = useDecide(d.application.id);
   const { actions } = d;
   const rec = d.recommendedOffer;
-  const [outcome, setOutcome] = useState<DecisionInput['outcome']>('APPROVED');
-  const [amount, setAmount] = useState<string>('');
-  const [term, setTerm] = useState<string>('');
-  const [rate, setRate] = useState<string>('');
-  const [message, setMessage] = useState(TEMPLATES.APPROVED);
-  const [comment, setComment] = useState('');
+  const { values: form, setField, clear } = useFormDraft('decision:' + d.application.id, {
+    outcome: 'APPROVED' as DecisionInput['outcome'],
+    amount: String(rec?.amount ?? d.application.amount ?? ''),
+    term: String(rec?.termMonths ?? d.application.termMonths ?? ''),
+    rate: rec ? String(rec.rate) : '', message: TEMPLATES.APPROVED, comment: '',
+  });
+  const { outcome, amount, term, rate, message, comment } = form;
+  const setOutcome = (value: DecisionInput['outcome']) => setField('outcome', value);
+  const setAmount = (value: string) => setField('amount', value);
+  const setTerm = (value: string) => setField('term', value);
+  const setRate = (value: string) => setField('rate', value);
+  const setMessage = (value: string) => setField('message', value);
+  const setComment = (value: string) => setField('comment', value);
   const [validationError, setValidationError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setAmount(String(rec?.amount ?? d.application.amount ?? ''));
-    setTerm(String(rec?.termMonths ?? d.application.termMonths ?? ''));
-    setRate(rec ? String(rec.rate) : '');
-  }, [d.application.id, rec, d.application.amount, d.application.termMonths]);
 
   const submit = () => {
     setValidationError(null);
@@ -527,7 +529,7 @@ function DecisionForm({ d }: { d: Dossier }) {
       body.termMonths = parsedTerm;
       body.rate = parsedRate;
     }
-    decide.mutate(body);
+    decide.mutate(body, { onSuccess: clear });
   };
 
   return (
@@ -586,8 +588,9 @@ function DecisionForm({ d }: { d: Dossier }) {
 
 function InfoRequestForm({ appId }: { appId: string }) {
   const requestInfo = useRequestInfo(appId);
-  const [question, setQuestion] = useState('');
-  const [docs, setDocs] = useState('');
+  const { values: { question, docs }, setField, clear } = useFormDraft('info-request:' + appId, { question: '', docs: '' });
+  const setQuestion = (value: string) => setField('question', value);
+  const setDocs = (value: string) => setField('docs', value);
   return (
     <details className='sc-details'>
       <summary>Запросить информацию у клиента</summary>
@@ -598,7 +601,7 @@ function InfoRequestForm({ appId }: { appId: string }) {
         block
         loading={requestInfo.isPending}
         disabled={question.trim().length < 5}
-        onClick={() => requestInfo.mutate({ question, requiredDocuments: docs.split(';').map((x) => x.trim()).filter(Boolean) })}
+        onClick={() => requestInfo.mutate({ question, requiredDocuments: docs.split(';').map((x) => x.trim()).filter(Boolean) }, { onSuccess: clear })}
       >
         Отправить запрос в кабинет клиента
       </Button>
