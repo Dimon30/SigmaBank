@@ -45,9 +45,9 @@ export function Card({ title, children, className, aside }: { title?: ReactNode;
   );
 }
 
-export function Loading({ text = 'Загружаем…' }: { text?: string }) {
+export function Loading({ text = 'Загружаем…', fullscreen = false }: { text?: string; fullscreen?: boolean }) {
   return (
-    <div className='sc-loading'>
+    <div className={fullscreen ? 'sc-loading sc-loading--screen' : 'sc-loading'} role='status'>
       <Spinner visible preset={24} />
       <Typography.Text view='primary-medium' color='secondary'>
         {text}

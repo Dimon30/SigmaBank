@@ -13,7 +13,14 @@ data class AppProperties(
     val documents: Documents = Documents(),
     val requireHttps: Boolean = false,
     val llm: Llm = Llm(),
+    val events: Events = Events(),
 ) {
+    data class Events(val maxSubscribers: Int = 512, val maxPerUser: Int = 8) {
+        init {
+            require(maxSubscribers > 0 && maxPerUser in 1..maxSubscribers) { "Invalid SSE subscription limits" }
+        }
+    }
+
     data class Jwt(
         val secret: String = "change-me-local-demo-secret-at-least-32-bytes",
         val ttl: Duration = Duration.ofHours(8),
@@ -22,6 +29,7 @@ data class AppProperties(
 
     data class Integrations(
         val mocksBaseUrl: String = "http://localhost:8090",
+        val kontragentProApiKey: String = "",
         val connectTimeout: Duration = Duration.ofSeconds(2),
         val readTimeout: Duration = Duration.ofSeconds(5),
     )

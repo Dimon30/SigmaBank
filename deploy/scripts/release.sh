@@ -4,6 +4,8 @@ set -euo pipefail
 commit=${1:?commit required}
 run=${2:?run id required}
 [[ "$commit" =~ ^[0-9a-f]{40}$ && "$run" =~ ^[0-9]+-[0-9]+$ ]] || { echo 'Invalid release identifier' >&2; exit 1; }
+app_builds=${4:-all}
+monitoring_builds=${5:-all}
 root="$HOME/sigmabank"
 archive="/tmp/sigmabank-${run}.tar"
 secrets_tmp="/tmp/sigmabank-${run}"
@@ -15,6 +17,8 @@ mkdir -p "$root/releases"
 # Блокировка действует и для ручных запусков, и после обрыва SSH-клиента.
 exec 9>"$root/deploy.lock"
 flock -w 3600 9 || { echo 'Timed out waiting for another deployment' >&2; exit 1; }
+first_release=0
+[[ -e "$root/current" ]] || first_release=1
 # Сохраняем только публичный адрес. Серверный .env с паролями имеет приоритет.
 public_env="$root/shared/public-ip.env"
 if [[ -n "${3:-}" ]]; then
@@ -34,6 +38,16 @@ chmod 700 "$monitoring_shared"
 tar -xf "$secrets_archive" -C "$monitoring_shared"
 chmod 644 "$monitoring_shared/telegram-bot-token" "$monitoring_shared/telegram-chat-id" "$monitoring_shared/monitoring-heartbeat-curl.conf"
 chmod 600 "$monitoring_shared/runtime.env"
+# Секрет из Actions сохраняется вне релизов и передаётся Compose через окружение.
+# Если secret ещё не настроен, остаётся прежний источник — shared/.env.
+registry_key_file="$monitoring_shared/kontragentpro-api-key"
+if [[ -f "$registry_key_file" ]]; then
+  chmod 600 "$registry_key_file"
+  KONTRAGENTPRO_API_KEY=$(cat "$registry_key_file")
+  [[ -n "$KONTRAGENTPRO_API_KEY" && "$KONTRAGENTPRO_API_KEY" != *$'\n'* && "$KONTRAGENTPRO_API_KEY" != *$'\r'* ]] || { echo 'Invalid KONTRAGENTPRO_API_KEY format' >&2; exit 1; }
+  export KONTRAGENTPRO_API_KEY
+  echo 'Registry API key loaded from shared secret file.'
+fi
 telegram_bot_token=$(tr -d '\r\n' < "$monitoring_shared/telegram-bot-token")
 telegram_chat_id=$(tr -d '\r\n' < "$monitoring_shared/telegram-chat-id")
 [[ "$telegram_bot_token" =~ ^[0-9]+:[A-Za-z0-9_-]+$ && "$telegram_chat_id" =~ ^-?[0-9]+$ ]] || { echo 'Invalid Telegram bot token or chat ID' >&2; exit 1; }
@@ -48,14 +62,27 @@ diagnostics() {
     printf 'Release %s failed (exit %s)\n' "$commit" "$status" >&2
     "${compose[@]}" ps --all >&2 || true
     "${compose[@]}" logs --no-color --tail=100 >&2 || true
+    if declare -p monitoring_compose >/dev/null 2>&1; then
+      "${monitoring_compose[@]}" ps --all --format 'table {{.Service}}\t{{.State}}\t{{.Health}}' >&2 || true
+    fi
   fi
   exit "$status"
 }
 trap diagnostics EXIT
 export APP_COMMIT="$commit"
 "${compose[@]}" config --quiet
-# Не трогаем работающие контейнеры, пока сборка всех образов не завершилась.
-"${compose[@]}" build
+# Собираем только образы изменённых сервисов; первая установка всегда строит полный комплект.
+if (( first_release )); then app_builds=all; fi
+if [[ "$app_builds" == all ]]; then
+  "${compose[@]}" build
+elif [[ "$app_builds" != none ]]; then
+  IFS=, read -r -a requested_builds <<< "$app_builds"
+  allowed_builds=(api integration-mocks client-web bank-web document-backup gateway)
+  for service in "${requested_builds[@]}"; do
+    [[ " ${allowed_builds[*]} " == *" $service "* ]] || { echo "Invalid image build target: $service" >&2; exit 1; }
+  done
+  "${compose[@]}" build "${requested_builds[@]}"
+fi
 # --wait ожидает живые контейнеры: одноразовый llm-init с exit 0 иначе считается сбоем.
 "${compose[@]}" up -d --no-build --wait --wait-timeout 300 postgres integration-mocks api document-backup client-web bank-web llm gateway certbot
 # Скрипт передаётся через bash -s: контейнер не должен читать оставшиеся команды из stdin.
@@ -113,9 +140,32 @@ chmod 600 "$monitoring_env_tmp"
 mv "$monitoring_env_tmp" "$monitoring_env"
 monitoring_compose=(docker compose --project-name sigma-metrics --env-file "$monitoring_env" -f "$release/monitoring/compose.yml")
 "${monitoring_compose[@]}" config --quiet
-"${monitoring_compose[@]}" up -d --build --wait --wait-timeout 180
-"${monitoring_compose[@]}" up -d --force-recreate alertmanager monitoring-watchdog
-curl -fsS --max-time 10 http://127.0.0.1:9090/-/ready >/dev/null
-curl -fsS --max-time 10 http://127.0.0.1:9093/-/ready >/dev/null
+if (( first_release )); then monitoring_builds=all; fi
+if [[ "$monitoring_builds" == all ]]; then
+  "${monitoring_compose[@]}" build
+elif [[ "$monitoring_builds" == history ]]; then
+  "${monitoring_compose[@]}" build history
+elif [[ "$monitoring_builds" != none ]]; then
+  echo "Invalid monitoring build target: $monitoring_builds" >&2
+  exit 1
+fi
+"${monitoring_compose[@]}" up -d --no-build --wait --wait-timeout 180
+# После замены файлов секретов пересоздаём только их потребителей и ждём новые контейнеры.
+"${monitoring_compose[@]}" up -d --no-deps --force-recreate --wait --wait-timeout 180 alertmanager monitoring-watchdog
+
+check_monitoring_ready() {
+  local service="$1" container_port="$2" binding code
+  binding=$("${monitoring_compose[@]}" port "$service" "$container_port" </dev/null)
+  [[ "$binding" =~ ^127[.]0[.]0[.]1:[0-9]+$ ]] || { echo "Missing loopback binding for $service" >&2; return 1; }
+  code=$(curl --noproxy '*' --fail --silent --show-error --max-time 5 \
+    --retry 30 --retry-delay 2 --retry-max-time 60 --retry-all-errors \
+    -o /dev/null -w '%{http_code}' "http://$binding/-/ready" </dev/null) || {
+    echo "Readiness check failed for $service" >&2
+    return 1
+  }
+  [[ "$code" == 200 ]] || { echo "$service readiness returned HTTP $code" >&2; return 1; }
+}
+check_monitoring_ready prometheus 9090
+check_monitoring_ready alertmanager 9093
 ln -sfn "$release" "$root/current"
 printf 'Release %s is healthy\n' "$commit"

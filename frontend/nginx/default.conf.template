@@ -47,6 +47,10 @@ server {
     }
 
     location /assets/ {
+        gzip on;
+        gzip_vary on;
+        gzip_min_length 1024;
+        gzip_types text/css text/javascript application/javascript;
         expires 30d;
         add_header Cache-Control "public, immutable" always;
         add_header X-Content-Type-Options "nosniff" always;

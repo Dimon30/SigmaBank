@@ -5,9 +5,10 @@ import org.springframework.stereotype.Service
 import ru.smartcredit.api.common.ApiException
 import ru.smartcredit.api.common.FieldProblem
 import ru.smartcredit.api.company.CompanyRepository
+import ru.smartcredit.api.registry.CompanyRegistry
 
 @Service
-class RegistrationLookup(private val companies: CompanyRepository, private val users: UserRepository, private val registry: RegistrationRegistry) {
+class RegistrationLookup(private val companies: CompanyRepository, private val users: UserRepository, private val registry: CompanyRegistry) {
     fun lookup(rawInn: String): RegistrationCompany {
         val inn = rawInn.filter(Char::isDigit)
         RegistrationValidation.innProblem(inn)?.let { throw ApiException(HttpStatus.BAD_REQUEST, "BAD_INN", it, listOf(FieldProblem("inn", it))) }

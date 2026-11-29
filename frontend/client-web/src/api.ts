@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
+import { identityKey, retryPrivateQuery } from './identityKey';
 import {
   requestId,
   ApiError,
@@ -14,6 +15,7 @@ import {
   type ApplicationForm,
   type DocumentView,
   type PurposeCode,
+  type CompanyProfileUpdate,
 } from '@smartcredit/shared';
 
 /** Статусы, в которых заявка «едет» по конвейеру без участия клиента — обновляем экран сами. */
@@ -36,14 +38,26 @@ export function useRefreshCompany() {
   });
 }
 
+export function useUpdateCompany() {
+  const { api } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CompanyProfileUpdate) => unwrap(api.PUT('/api/v1/client/company', { body })),
+    onSuccess: (data) => {
+      qc.setQueryData(['company'], data);
+      void qc.invalidateQueries({ queryKey: ['applications'] });
+    },
+  });
+}
+
 export function usePurposes() {
   const { api } = useAuth();
   return useQuery({ queryKey: ['purposes'], queryFn: () => unwrap(api.GET('/api/v1/products/purposes')), staleTime: Infinity });
 }
 
-export function useProducts() {
+export function useProducts(enabled = true) {
   const { api } = useAuth();
-  return useQuery({ queryKey: ['products'], queryFn: () => unwrap(api.GET('/api/v1/products')), staleTime: Infinity });
+  return useQuery({ queryKey: ['products'], enabled, queryFn: () => unwrap(api.GET('/api/v1/products')), staleTime: Infinity });
 }
 
 export function useCreditInputOptions() {
@@ -60,17 +74,23 @@ export function useRecommendations() {
 }
 
 export function useApplications() {
-  const { api } = useAuth();
-  return useQuery({
-    queryKey: ['applications'],
-    queryFn: () => unwrap(api.GET('/api/v1/client/applications')),
+  const { api, user } = useAuth();
+  const { data, isLoading, error } = useQuery({
+    queryKey: identityKey('applications', user),
+    enabled: user?.role === 'CLIENT' && Boolean(user.companyId),
+    queryFn: ({ signal }) => unwrap(api.GET('/api/v1/client/applications', { signal })),
+    retry: retryPrivateQuery,
+    refetchOnWindowFocus: 'always',
   });
+  return { data: error ? undefined : data, isLoading, error };
 }
 
 export function useApplication(id: string) {
   const { api } = useAuth();
   return useQuery({
     queryKey: ['application', id],
+    retry: retryPrivateQuery,
+    refetchOnWindowFocus: 'always',
     queryFn: () =>
       unwrap(api.GET('/api/v1/client/applications/{id}', { params: { path: { id } } })),
     enabled: id.length > 0,
@@ -270,6 +290,13 @@ export function useAccountingDocuments() {
   });
 }
 
+export function useDownloadSampleRevenue() {
+  const { token } = useAuth();
+  return useMutation({
+    mutationFn: () => downloadFile('/client/demo-documents/TEST_REVENUE', token, 'Тестовая выручка.pdf'),
+  });
+}
+
 /** Берёт документ из бухгалтерии и сразу прикладывает его к заявке. */
 export function useAttachFromAccounting(appId: string) {
   const { token } = useAuth();
@@ -288,7 +315,7 @@ export function useAttachFromAccounting(appId: string) {
       if (blob.size === 0 || (blob.type && blob.type !== (format === 'png' ? 'image/png' : 'application/pdf'))) {
         throw new Error('Бухгалтерия вернула пустой файл или документ неизвестного формата');
       }
-      const base = form === 'USN_DECLARATION' ? 'Декларация УСН' : 'Отчёт о финансовых результатах';
+      const base = form === 'TEST_REVENUE' ? 'Тестовый файл с выручкой' : form === 'USN_DECLARATION' ? 'Декларация УСН' : 'Отчёт о финансовых результатах';
       const name = format === 'png' ? `${base} — скан.png` : `${base}.pdf`;
       return uploadFile(`/client/applications/${appId}/documents`, new File([blob], name, { type: blob.type }), token, documentView);
     },

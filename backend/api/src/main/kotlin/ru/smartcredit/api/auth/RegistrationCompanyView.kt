@@ -14,7 +14,7 @@ internal object RegistrationCompanyView {
         kpp = e.kpp,
         registeredAt = e.registeredAt,
         active = e.status == EntityStatus.ACTIVE,
-        statusTitle = when (e.status) {
+        statusTitle = e.statusText ?: when (e.status) {
             EntityStatus.ACTIVE -> "Действующая"
             EntityStatus.LIQUIDATING -> "В процессе ликвидации"
             EntityStatus.TERMINATED -> "Прекратила деятельность"

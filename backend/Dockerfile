@@ -1,25 +1,30 @@
 # syntax=docker/dockerfile:1.7
-# Один сборщик на оба сервиса: зависимости скачиваются один раз.
+# Общий слой с Gradle и описаниями модулей; исходники компилируются только для выбранного образа.
 
-FROM gradle:9.5.1-jdk21 AS build
+FROM gradle:9.5.1-jdk21 AS build-base
 WORKDIR /workspace
 ENV GRADLE_OPTS="-Dorg.gradle.daemon=false -Dorg.gradle.vfs.watch=false"
-
-# Сначала только описание сборки и lock-файлы — слой с зависимостями кэшируется
 COPY settings.gradle.kts build.gradle.kts gradle.properties ./
 COPY gradle/libs.versions.toml gradle/libs.versions.toml
+
+FROM build-base AS api-build
 COPY fns-common/build.gradle.kts fns-common/gradle.lockfile fns-common/
 COPY api/build.gradle.kts api/gradle.lockfile api/
-COPY integration-mocks/build.gradle.kts integration-mocks/gradle.lockfile integration-mocks/
-RUN --mount=type=cache,target=/home/gradle/.gradle/caches \
-    gradle :api:dependencies :integration-mocks:dependencies --configuration runtimeClasspath -q > /dev/null
-
 COPY fns-common/src fns-common/src
 COPY api/src api/src
+RUN mkdir -p integration-mocks
+# Тесты запускаются отдельным CI job; сборка образа не требует Docker Testcontainers.
+RUN --mount=type=cache,id=sigmabank-gradle-api,target=/home/gradle/.gradle/caches,sharing=locked \
+    gradle :api:bootJar -x test --console=plain
+
+FROM build-base AS mocks-build
+COPY fns-common/build.gradle.kts fns-common/gradle.lockfile fns-common/
+COPY integration-mocks/build.gradle.kts integration-mocks/gradle.lockfile integration-mocks/
+COPY fns-common/src fns-common/src
 COPY integration-mocks/src integration-mocks/src
-# Тесты требуют Docker (Testcontainers) и запускаются в CI, а не внутри сборки образа
-RUN --mount=type=cache,target=/home/gradle/.gradle/caches \
-    gradle :api:bootJar :integration-mocks:bootJar -x test --console=plain
+RUN mkdir -p api
+RUN --mount=type=cache,id=sigmabank-gradle-mocks,target=/home/gradle/.gradle/caches,sharing=locked \
+    gradle :integration-mocks:bootJar -x test --console=plain
 
 FROM eclipse-temurin:21-jre-noble AS runtime-base
 RUN apt-get update \
@@ -33,7 +38,7 @@ FROM runtime-base AS integration-mocks
 USER root
 RUN mkdir -p /data/operations && chown app:app /data/operations
 ENV MOCKS_OPERATIONS_DIR=/data/operations
-COPY --from=build /workspace/integration-mocks/build/libs/integration-mocks.jar /app/app.jar
+COPY --from=mocks-build /workspace/integration-mocks/build/libs/integration-mocks.jar /app/app.jar
 USER app
 EXPOSE 8090
 HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=10 \
@@ -47,7 +52,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-rus \
  && rm -rf /var/lib/apt/lists/* \
  && mkdir -p /data/documents/.tmp /data/keys && chown -R app:app /data/documents /data/keys
-COPY --from=build /workspace/api/build/libs/api.jar /app/app.jar
+COPY --from=api-build /workspace/api/build/libs/api.jar /app/app.jar
 USER app
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=60s --retries=12 \

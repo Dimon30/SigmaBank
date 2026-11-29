@@ -6,8 +6,9 @@ const clientUrl = process.env.CLIENT_URL ?? 'http://localhost:3000';
 test('регистрация из приглашения возвращает к его подтверждению', async ({ page: client, browser, request }) => {
   const agent = await browser.newPage();
   try {
-    await agent.goto(clientUrl + '/sales/login');
+    await agent.goto(clientUrl + '/sales?section=invitations');
     await agent.getByRole('button', { name: /Анна Орлова/ }).click();
+    await expect(agent.getByRole('link', { name: 'Приглашения', exact: true })).toHaveAttribute('aria-current', 'page');
     await agent.getByRole('button', { name: 'Создать приглашение', exact: true }).click();
     const shareLink = agent.getByRole('textbox', { name: 'Ссылка для клиента' });
     await expect(shareLink).toBeVisible();

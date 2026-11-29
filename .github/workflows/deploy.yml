@@ -22,6 +22,15 @@ jobs:
     environment: production
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: paths
+        name: Выбрать образы, затронутые коммитом
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+        run: python3 scripts/ci/changed_paths.py >> "$GITHUB_OUTPUT"
       - name: Проверить актуальность коммита
         id: revision
         shell: bash
@@ -50,12 +59,13 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/deploy_key"
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
           chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
-      - name: Подготовить секреты мониторинга для передачи на сервер
+      - name: Подготовить секреты приложения и мониторинга для передачи на сервер
         if: steps.revision.outputs.current == 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           MONITORING_HEARTBEAT_URL: ${{ secrets.MONITORING_HEARTBEAT_URL }}
+          KONTRAGENTPRO_API_KEY: ${{ secrets.KONTRAGENTPRO_API_KEY }}
           PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
           PUBLIC_CLIENT_URL: ${{ vars.PUBLIC_CLIENT_URL }}
           PUBLIC_BANK_URL: ${{ vars.PUBLIC_BANK_URL }}
@@ -104,6 +114,10 @@ jobs:
           ALERTMANAGER_EXTERNAL_URL=$ALERTMANAGER_EXTERNAL_URL
           EOF
           chmod 600 "$secrets_dir"/*
+          if [[ -n "$KONTRAGENTPRO_API_KEY" ]]; then
+            printf '%s' "$KONTRAGENTPRO_API_KEY" > "$secrets_dir/kontragentpro-api-key"
+            chmod 600 "$secrets_dir/kontragentpro-api-key"
+          fi
           tar -C "$secrets_dir" -cf "$RUNNER_TEMP/monitoring-secrets.tar" .
           chmod 600 "$RUNNER_TEMP/monitoring-secrets.tar"
       - name: Передать и развернуть коммит
@@ -135,8 +149,8 @@ jobs:
           print(ip)
           PYTHON
             )
-            release_args+=("$public_ip")
           fi
+          release_args+=("${public_ip:-}" "${{ steps.paths.outputs.service_images }}" "${{ steps.paths.outputs.monitoring_images }}")
           ssh_options=(-i "$HOME/.ssh/deploy_key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
           cleanup_remote_secrets() {
             ssh "${ssh_options[@]}" -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" "rm -rf /tmp/sigmabank-$run_id" || true

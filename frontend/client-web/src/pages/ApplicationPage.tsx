@@ -35,6 +35,7 @@ import { DraftCollateralStep } from '../components/application/DraftCollateralSt
 import { selectableTerms } from '../components/credit/termOptions';
 import { DraftSaveError } from '../components/application/DraftSaveError';
 import { DraftReviewStep } from '../components/application/DraftReviewStep';
+import { stepOf, validateDraft } from '../components/application/draftValidation';
 import { DraftAssistant } from '../assistant/DraftAssistant';
 
 export function ApplicationPage() {
@@ -55,13 +56,6 @@ export function ApplicationPage() {
 // ------------------------------------------------------------------ мастер черновика
 
 const STEPS = ['Условия', 'Финансы', 'Обеспечение', 'Проверка и отправка'];
-
-function stepOf(field: string): number {
-  if (field.startsWith('form.finance')) return 1;
-  if (field.startsWith('form.collateral') || field.startsWith('form.guarantee')) return 2;
-  if (field === 'bkiConsent' || field.startsWith('form.confirmations')) return 3;
-  return 0;
-}
 
 function draftSubtitle(state: string): string {
   if (state === 'saving') return 'Сохраняем…';
@@ -111,18 +105,48 @@ function DraftWizard({ app }: { app: ApplicationView }) {
   const [step, setStep] = useState(0);
   useEffect(() => { trackProductEvent(token, 'DRAFT_OPENED', app.id); }, [token, app.id]);
   useEffect(() => { trackProductEvent(token, 'FORM_STEP_VIEWED', app.id, ['terms', 'finance', 'collateral', 'review'][step]); }, [token, app.id, step]);
-  const [problems, setProblems] = useState<FieldProblem[]>([]);
+  const [serverProblems, setServerProblems] = useState<FieldProblem[]>([]);
+  const [inputProblems, setInputProblems] = useState<FieldProblem[]>([]);
+  const [navigating, setNavigating] = useState(false);
+  const navigationLock = useRef(false);
   const { draft, saveState, saveError, conflict, retry, change, setForm, flush, discardPending, currentVersion } = useDraftAutosave(app, (touched) => {
-    setProblems((ps) => ps.filter((p) => !touched.some((f) => p.field === f || p.field.startsWith(`${f}.`))));
+    setServerProblems((ps) => ps.filter((p) => !touched.some((f) => p.field === f || p.field.startsWith(`${f}.`))));
   });
 
   const product = useMemo(() => products.data?.find((p) => p.code === draft.productCode), [products.data, draft.productCode]);
+  const problems = [...new Map([
+    ...serverProblems, ...validateDraft(draft, product), ...inputProblems.filter(problem => product?.collateral !== 'NONE' || !problem.field.startsWith('form.collateral')),
+  ].map(problem => [problem.field, problem])).values()];
+  const currentProblems = problems.filter(problem => stepOf(problem.field) <= step);
+  const latestProblems = useRef(problems);
+  latestProblems.current = problems;
+  const canVisit = (target: number) => target <= step || !problems.some(problem => stepOf(problem.field) < target);
   const problemFor = (field: string) => problems.find((p) => p.field === field)?.message;
+  const onInputProblem = (field: string, message: string | undefined) => setInputProblems(current => [
+    ...current.filter(item => item.field !== field), ...(message ? [{ field, message }] : []),
+  ]);
+  const goTo = async (target: number) => {
+    if (navigationLock.current || submit.isPending || cancel.isPending || !canVisit(target)) return;
+    if (target < step) {
+      setInputProblems(current => current.filter(problem => stepOf(problem.field) !== step));
+      setStep(target);
+      return;
+    }
+    navigationLock.current = true;
+    setNavigating(true);
+    try {
+      if (await flush() && !latestProblems.current.some(problem => stepOf(problem.field) < target)) setStep(target);
+    } finally {
+      navigationLock.current = false;
+      setNavigating(false);
+    }
+  };
 
   /** Цифры из распознанного документа — в поля «Финансы». */
   const applyDocument = (doc: DocumentView) => {
     const revenue = doc.annualizedRevenue ?? doc.revenue;
     if (revenue == null) return;
+    setInputProblems(current => current.filter(problem => problem.field !== 'form.finance.annualRevenue' && (doc.netProfit == null || problem.field !== 'form.finance.netProfit')));
     setForm({ finance: { annualRevenue: revenue, ...(doc.netProfit != null ? { netProfit: doc.netProfit } : {}) } });
   };
   /** После загрузки заполняем выручку сами, если клиент её ещё не указал. */
@@ -137,19 +161,25 @@ function DraftWizard({ app }: { app: ApplicationView }) {
     const doc = fresh.find(d => d.usedAsEvidence);
     if (doc && draft.form.finance?.annualRevenue == null) {
       const revenue = doc.annualizedRevenue ?? doc.revenue;
-      if (revenue != null) setForm({ finance: { annualRevenue: revenue, ...(doc.netProfit != null ? { netProfit: doc.netProfit } : {}) } });
+      if (revenue != null) {
+        setInputProblems(current => current.filter(problem => problem.field !== 'form.finance.annualRevenue' && (doc.netProfit == null || problem.field !== 'form.finance.netProfit')));
+        setForm({ finance: { annualRevenue: revenue, ...(doc.netProfit != null ? { netProfit: doc.netProfit } : {}) } });
+      }
     }
   }, [app.documents, draft.form.finance?.annualRevenue, setForm]);
 
   const send = async () => {
+    if (submit.isPending || navigationLock.current) return;
+    if (problems.length) { setStep(Math.min(...problems.map(problem => stepOf(problem.field)))); return; }
     if (!await flush()) return;
+    if (latestProblems.current.length) { setStep(Math.min(...latestProblems.current.map(problem => stepOf(problem.field)))); return; }
     try {
       await submit.mutateAsync({ idempotencyKey: requestId(), version: currentVersion() });
     } catch (e) {
       const details = e instanceof ApiError ? fieldProblems(e.details) : [];
       if (e instanceof ApiError && e.code === 'INCOMPLETE_APPLICATION' && details.length > 0) {
         trackProductEvent(token, 'FORM_VALIDATION_FAILED', app.id);
-        setProblems(details);
+        setServerProblems(details);
         setStep(Math.min(...details.map((p) => stepOf(p.field))));
       }
     }
@@ -186,7 +216,10 @@ function DraftWizard({ app }: { app: ApplicationView }) {
                 className={`sc-wizard__step ${i === step ? 'sc-wizard__step--active' : ''} ${
                   problems.some((p) => stepOf(p.field) === i) ? 'sc-wizard__step--error' : ''
                 }`}
-                onClick={() => setStep(i)}
+                aria-current={i === step ? 'step' : undefined}
+                disabled={!canVisit(i) || navigating || submit.isPending || cancel.isPending}
+                title={!canVisit(i) ? 'Сначала заполните обязательные поля предыдущих шагов' : undefined}
+                onClick={() => void goTo(i)}
               >
                 <span className='sc-wizard__num'>{i + 1}</span>
                 {title}
@@ -198,15 +231,24 @@ function DraftWizard({ app }: { app: ApplicationView }) {
         <div className='sc-stack' key={step}>
           <DraftSaveError message={saveError} conflict={conflict} saving={saveState === 'saving'} retry={retry} />
 
+          {(products.error || purposes.error || inputOptions.error) && <div className='sc-stack'>
+            <ErrorPlate error={products.error ?? purposes.error ?? inputOptions.error} title='Не удалось загрузить условия кредита' />
+            <Button view='secondary' onClick={() => { void products.refetch(); void purposes.refetch(); void inputOptions.refetch(); }}>Повторить загрузку условий</Button>
+          </div>}
+
           {step === 0 && (
             <DraftTermsStep
               draft={draft}
               {...termsPresentation}
               estimate={app.estimate}
               problemFor={problemFor}
+              onInputProblem={onInputProblem}
               onProductChange={(productCode) => change({ productCode }, { productCode })}
               onPurposeChange={(purpose) => change({ purpose }, { purpose })}
-              onAmountChange={(amount) => change({ amount }, amount == null ? { clearAmount: true } : { amount, clearAmount: false })}
+              onAmountChange={(value) => {
+                const amount = value != null && value > 0 ? value : null;
+                change({ amount }, amount == null ? { clearAmount: true } : { amount, clearAmount: false });
+              }}
               onTermChange={(termMonths) => change({ termMonths }, { termMonths })}
               onDescriptionChange={(purposeDescription) => change({ purposeDescription }, { purposeDescription })}
             />
@@ -217,6 +259,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
               app={app}
               finance={f.finance}
               problemFor={problemFor}
+              onInputProblem={onInputProblem}
               onFinanceChange={(finance) => setForm({ finance })}
               onDocumentUploaded={autofill}
               onDocumentApply={applyDocument}
@@ -230,6 +273,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
               collateral={f.collateral}
               ownerGuarantee={f.guarantee?.ownerGuarantee ?? false}
               problemFor={problemFor}
+              onInputProblem={onInputProblem}
               onCollateralChange={(collateral) => setForm({ collateral })}
               onGuaranteeChange={(checked) => setForm({ guarantee: { ownerGuarantee: checked } })}
             />
@@ -239,6 +283,8 @@ function DraftWizard({ app }: { app: ApplicationView }) {
             <DraftReviewStep
               draft={draft}
               company={company.data}
+              companyError={company.error}
+              onRetryCompany={() => void company.refetch()}
               productName={product?.name}
               requiredDocuments={app.requiredDocuments}
               problemFor={problemFor}
@@ -247,10 +293,10 @@ function DraftWizard({ app }: { app: ApplicationView }) {
             />
           )}
 
-          {problems.length > 0 && (
-            <Plate view='attention' title='Чтобы отправить заявку, заполните поля'>
+          {currentProblems.length > 0 && (
+            <Plate view='attention' title={step === 3 ? 'Проверьте заявку перед отправкой' : 'Заполните обязательные поля, чтобы продолжить'}>
               <ul className='sc-problems'>
-                {problems.map((p) => (
+                {currentProblems.map((p) => (
                   <li key={p.field}>
                     <button type='button' className='sc-link-button' onClick={() => setStep(stepOf(p.field))}>
                       {p.message}
@@ -266,11 +312,12 @@ function DraftWizard({ app }: { app: ApplicationView }) {
 
           <DraftNavigation
             step={step}
-            saving={saveState === 'saving'}
+            saving={saveState === 'saving' || navigating}
+            blocked={currentProblems.length > 0 || !product || products.isLoading || purposes.isLoading || inputOptions.isLoading || conflict || Boolean(products.error || purposes.error || inputOptions.error) || (step === 3 && (!company.data || Boolean(company.error)))}
             submitting={submit.isPending}
             cancelling={cancel.isPending}
-            onPrevious={() => setStep(step - 1)}
-            onNext={async () => { if (await flush()) setStep(step + 1); }}
+            onPrevious={() => void goTo(step - 1)}
+            onNext={() => goTo(step + 1)}
             onSubmit={() => void send()}
             onDelete={() => {
               if (window.confirm('Удалить черновик заявки?')) cancel.mutate(undefined, { onSuccess: () => {
@@ -341,9 +388,10 @@ function StatusView({ app }: { app: ApplicationView }) {
   );
 }
 
-function DraftNavigation({ step, saving, submitting, cancelling, onPrevious, onNext, onSubmit, onDelete }: {
+function DraftNavigation({ step, saving, blocked, submitting, cancelling, onPrevious, onNext, onSubmit, onDelete }: {
   step: number;
   saving: boolean;
+  blocked: boolean;
   submitting: boolean;
   cancelling: boolean;
   onPrevious: () => void;
@@ -354,16 +402,16 @@ function DraftNavigation({ step, saving, submitting, cancelling, onPrevious, onN
   return (
     <div className='sc-row sc-wizard__nav'>
       {step > 0 && (
-        <Button view='secondary' onClick={onPrevious}>
+        <Button view='secondary' disabled={submitting || cancelling} onClick={onPrevious}>
           Назад
         </Button>
       )}
       {step < STEPS.length - 1 ? (
-        <Button view='accent' loading={saving} onClick={onNext}>
+        <Button view='accent' loading={saving} disabled={blocked || submitting || cancelling || saving} onClick={onNext}>
           Далее
         </Button>
       ) : (
-        <Button view='accent' loading={submitting || saving} onClick={onSubmit}>
+        <Button view='accent' loading={submitting || saving} disabled={blocked || submitting || cancelling || saving} onClick={onSubmit}>
           Отправить заявку
         </Button>
       )}

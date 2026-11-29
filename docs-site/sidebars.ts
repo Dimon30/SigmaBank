@@ -8,7 +8,7 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Продукт',
       collapsed: false,
-      items: ['process', 'state-machine', 'scoring-and-decision', 'test-scenarios', 'product-analytics'],
+      items: ['process', 'state-machine', 'scoring-and-decision', 'sales-referrals', 'order-checkout', 'test-scenarios', 'product-analytics'],
     },
     {
       type: 'category',
@@ -37,7 +37,7 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'О решении',
       collapsed: false,
-      items: ['research', 'assumptions', 'roadmap', 'github-pages', 'third-party-notices'],
+      items: ['research', 'assumptions', 'roadmap', 'final-feedback-evidence', 'github-pages', 'third-party-notices'],
     },
   ],
 };

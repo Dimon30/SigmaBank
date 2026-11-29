@@ -176,16 +176,29 @@ flowchart TD
 
 ## 📐 Архитектура
 
-В базовом режиме три прикладных блока работают в отдельных контейнерах: кабинет клиента, сервер и рабочее место сотрудника банка; рядом запускаются БД и симулятор внешних систем. В раздельном режиме серверные роли вынесены в отдельные процессы, а документы хранятся в S3-совместимом хранилище.
+В базовом режиме кабинеты клиента и банка обращаются к одному серверному процессу, который совмещает API и фоновые роли. В раздельном режиме API, кредитный и документный воркеры, SSE-шлюз и помощник запускаются отдельно; запросы идут через `edge`, а документы хранятся в S3-совместимом хранилище. Оба режима используют PostgreSQL и симулятор внешних банковских систем. По умолчанию помощник использует локальный Ollama или шаблонный ответ; RouterAI подключается отдельно и требует ключ и доступ к сети.
 
 ```mermaid
 flowchart LR
-    cw["client-web :3000<br/>кабинет клиента"] -- "/api/v1 + SSE" --> api["api :8080<br/>Kotlin · Spring Boot 4.1<br/>конвейер, скоринг, политика,<br/>распознавание документов"]
-    bw["bank-web :3001<br/>рабочее место"] -- "/api/v1 + SSE" --> api
-    api --> pg[("postgres<br/>данные, очередь задач,<br/>журнал событий")]
-    api --> docs[("volume documents<br/>файлы клиентов")]
-    api --> mocks["integration-mocks :8090<br/>ЕГРЮЛ/ЕГРИП, ФНС, ГИР БО, БКИ,<br/>АБС, подписание, бухгалтерия клиента"]
-    api -.-> llm["llm (профиль ai)<br/>Qwen3-4B, открытые веса"]
+    cw["client-web :3000<br/>кабинет клиента"] --> api["api :8080<br/>базовый режим: API + фоновые роли<br/>раздельный: только API"]
+    bw["bank-web :3001<br/>рабочее место банка"] --> api
+    subgraph split["Только раздельный режим"]
+      edge["edge :8080<br/>REST + SSE-маршрутизация"]
+      workers["credit-worker<br/>document-worker<br/>assistant-worker"]
+      events["event-gateway"]
+      s3[("object-store<br/>S3")]
+      edge --> api
+      edge --> events
+      api --> workers
+      workers --> s3
+    end
+    api --> pg[("postgres<br/>данные, очереди,<br/>события и аудит")]
+    api --> docs[("volume documents<br/>в базовом режиме")]
+    workers --> pg
+    api --> mocks["integration-mocks :8090<br/>симуляторы реестров,<br/>источников и банковских операций"]
+    api -.-> llm["LLM-провайдер<br/>Ollama локально или RouterAI"]
+    backup["document-backup"] --> pg
+    backup --> docs
 
     classDef default fill:#FFFFFF,stroke:#B8B5AA,color:#252923
     classDef web fill:#F6DACB,stroke:#E85A43,color:#252923
@@ -285,16 +298,18 @@ LLM_BASE_URL=http://host.docker.internal:11434 LLM_MODEL=<модель из olla
 
 </details>
 
+На сервере с HTTPS доступны четыре отдельных входа: клиент `https://<PUBLIC_IP>/login`, банк `https://<PUBLIC_IP>:8444/login`, агент `https://<PUBLIC_IP>:8445/`, магазин `https://<PUBLIC_IP>:8446/`. Последние два используют клиентскую сборку с разными начальными маршрутами. Настройка портов и сертификата — в [инструкции по деплою](docs/server-deployment.md).
+
 Для раздельного режима `DB_POOL_SIZE` в Compose зафиксирован на 6 соединениях на процесс; изменение `.env` само по себе его не переопределяет. `LLM_BASE_URL` там также задан в Compose. Подробнее — [настройка раздельного режима](docs/scalable-deployment.md).
 
 ## 📦 Компоненты
 
 | Компонент | Технологии | Назначение |
 |---|---|---|
-| `frontend/client-web` | React 19, TypeScript, Vite, дизайн-система Альфа-Банка `@alfalab/core-components` (MIT) | Кабинет клиента |
+| `frontend/client-web` | React 19, TypeScript, Vite, дизайн-система Альфа-Банка `@alfalab/core-components` (MIT) | Кабинет клиента, агентский интерфейс и магазин |
 | `frontend/bank-web` | то же | Рабочее место сотрудника банка |
-| `frontend/shared` | TypeScript | Общий API-клиент, форматирование, темы, стили и визуальные компоненты обоих кабинетов |
-| `backend/api` | Kotlin 2.3, Spring Boot 4.1, Spring JDBC, PostgreSQL 17, Flyway, springdoc-openapi | Кредитный конвейер: заявки, машина состояний, скоринг, решение, документы, лента, события |
+| `frontend/shared` | TypeScript | Общий API-клиент, форматирование, темы, стили и визуальные компоненты интерфейсов |
+| `backend/api` | Kotlin 2.3, Spring Boot 4.1, Spring JDBC, PostgreSQL 17, Flyway, springdoc-openapi | API и бизнес-модули: кредитные заявки, скоринг, документы и оформление, а также приглашения, партнёрские начисления и заказ оборудования |
 | `backend/fns-common` | Kotlin | Форматы ФНС: реквизиты, ОКВЭД, выписки ЕГРЮЛ/ЕГРИП и официальные XSD |
 | `backend/integration-mocks` | Kotlin, Spring Boot 4.1 | Симулятор внешних систем по официальным форматам ([docs/sources.md](docs/sources.md)) |
 | `llm` (опционально) | Ollama + Qwen3-4B-Instruct-2507 (Apache-2.0) | ИИ-помощник клиента и саммари для аналитика |
@@ -357,8 +372,8 @@ LLM_BASE_URL=http://host.docker.internal:11434 LLM_MODEL=<модель из olla
 | `demo-soft` | ООО «Логос Софт» | БКИ недоступно → ручное рассмотрение |
 | `demo-agent` | Анна Орлова, внешний агент | приглашения клиентов и вознаграждение |
 | `demo-agent-internal` | Павел Соколов, персона предыдущего прототипа | сохранена в текущей сборке, для финального агентского сценария используйте Анну Орлову |
-| `analyst` | кредитный аналитик | рабочее место банка (http://localhost:3001) |
-| `head` | руководитель | рабочее место банка, дашборд конвейера, решения сверх лимита аналитика (30 млн ₽) |
+| `analyst` | единый тестовый представитель банка; видит и может забрать свободные заявки ручного рассмотрения | рабочее место банка (http://localhost:3001), быстрый демо-вход |
+| `head` | руководитель; дашборд и решения сверх лимита аналитика (30 млн ₽) | рабочее место банка (http://localhost:3001), отдельная повышенная роль |
 
 Все данные синтетические: см. [docs/test-scenarios.md](docs/test-scenarios.md) и [docs/assumptions.md](docs/assumptions.md).
 
@@ -371,7 +386,9 @@ LLM_BASE_URL=http://host.docker.internal:11434 LLM_MODEL=<модель из olla
 | [docs/architecture.md](docs/architecture.md) | Базовая архитектура, модули, конвейер, безопасность |
 | [docs/target-architecture.md](docs/target-architecture.md), [docs/scalable-deployment.md](docs/scalable-deployment.md), [docs/scalable-validation.md](docs/scalable-validation.md) | Раздельные процессы, запуск и результаты функциональных проверок |
 | [docs/metrics.md](docs/metrics.md), [docs/product-analytics.md](docs/product-analytics.md) | Метрики проекта и продуктовая аналитика |
-| [docs/server-deployment.md](docs/server-deployment.md) | CI/CD и доставка базового стенда на сервер по SSH |
+| [docs/server-deployment.md](docs/server-deployment.md) | CI/CD, HTTPS-адреса и доставка стенда на сервер по SSH |
+| [docs/sales-referrals.md](docs/sales-referrals.md), [docs/order-checkout.md](docs/order-checkout.md) | Агентские продажи, заказ оборудования и оплата |
+| [docs/final-feedback-evidence.md](docs/final-feedback-evidence.md) | Исторический срез исправлений замечаний жюри |
 | [docs/scoring-and-decision.md](docs/scoring-and-decision.md) | Скоринг и правила принятия решений |
 | [docs/process.md](docs/process.md) | Модель кредитного процесса, роли, границы MVP |
 | [docs/state-machine.md](docs/state-machine.md) | Диаграмма состояний заявки и таблица переходов |
@@ -407,9 +424,9 @@ make docs-build      # сборка сайта документации и пр�
 
 Для браузеров используется установленный Chrome либо Chromium в `.metrics/browsers`; установка описана в `tests/README.md`.
 
-CI (GitHub Actions) на каждый push: тесты сервера (с Tesseract для теста распознавания сканов), сборка и проверка типов фронтенда, сборка сайта документации, проверка лицензий зависимостей сервера, фронтенда и сайта документации, сборка образов, smoke-проверка стенда, демо-сценарии через API, прогон коллекции запросов и сквозной тест в Chrome раннера.
+CI (GitHub Actions) на каждый push сначала определяет изменённые области. Тесты и сборки запускаются только для затронутых частей: backend, конкретного frontend-приложения, сайта документации, API-интеграции или браузерного контура. Полный набор остаётся для ручного запуска и тегов; нагрузочные измерения запускаются при изменении нагрузочных тестов.
 
-Каждый push в `dev` также запускает отдельный **Deploy dev**: архив коммита отправляется по SSH, сервер собирает образы, обновляет контейнеры и проверяет их готовность. Доставка не ждёт завершения CI. Настройка secrets и сервера — в [инструкции](docs/server-deployment.md).
+Каждый push в `dev` также запускает отдельный **Deploy dev**: архив коммита отправляется по SSH, сервер собирает образы изменённых сервисов, обновляет контейнеры и проверяет их готовность. Первая установка собирает весь комплект. Доставка не ждёт завершения CI. Настройка secrets и сервера — в [инструкции](docs/server-deployment.md).
 
 Документация работает локально на http://localhost:3002; CI проверяет её сборку и ссылки. Отдельный workflow публикации клиентского кабинета на GitHub Pages описан в [инструкции](docs/github-pages.md).
 

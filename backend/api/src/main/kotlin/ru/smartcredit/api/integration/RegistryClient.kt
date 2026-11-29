@@ -3,6 +3,7 @@ package ru.smartcredit.api.integration
 import ru.smartcredit.fns.RegistryXmlSchemas
 import ru.smartcredit.fns.RegistryXmlReader
 import org.slf4j.LoggerFactory
+import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
 import org.springframework.http.client.JdkClientHttpRequestFactory
 import org.springframework.stereotype.Component
@@ -17,7 +18,7 @@ import java.net.http.HttpClient
 class SourceUnavailableException(val source: String, message: String) : RuntimeException(message)
 
 /** Источник ответил, но данные не соответствуют формату или запросу. */
-class SourceDataException(val source: String, message: String) : RuntimeException(message)
+open class SourceDataException(val source: String, message: String) : RuntimeException(message)
 
 /** Общая настройка HTTP-клиентов интеграций: таймауты подключения и чтения. */
 @Component
@@ -37,14 +38,19 @@ class IntegrationHttp(props: AppProperties, builder: RestClient.Builder) {
  * Ответ проверяется по официальной XSD до разбора — на границе интеграции.
  */
 @Component
-class RegistryClient(private val http: IntegrationHttp) {
+class RegistryClient(private val http: IntegrationHttp, private val liveRegistry: KontragentProRegistryClient) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     fun extract(inn: String): RegistryExtract {
         val kind = TaxpayerId.kindOf(inn) ?: throw SourceDataException(SOURCE, "ИНН должен содержать 10 или 12 цифр")
+        // 0199 is reserved for synthetic personas in local demo scenarios; all other lookups use real registry data.
+        if (!inn.startsWith("0199")) return liveRegistry.extract(inn)
         val xml = try {
             http.client.get().uri { it.path("/egrul/v1/extract").queryParam("inn", inn).build() }
                 .retrieve()
+                .onStatus({ it.value() == HttpStatus.NOT_FOUND.value() }) { _, _ ->
+                    throw RegistryNotFoundException(SOURCE, inn)
+                }
                 .onStatus(HttpStatusCode::is4xxClientError) { _, response ->
                     throw SourceDataException(SOURCE, "Реестр отклонил запрос: HTTP ${response.statusCode.value()}")
                 }

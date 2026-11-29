@@ -19,6 +19,7 @@ x-runtime: &runtime
     DB_PASSWORD: ${DB_PASSWORD:-smartcredit}
     JWT_SECRET: ${JWT_SECRET:-change-me-local-demo-secret-at-least-32-bytes}
     MOCKS_BASE_URL: http://integration-mocks:8090
+    KONTRAGENTPRO_API_KEY: ${KONTRAGENTPRO_API_KEY:-}
     DOCUMENT_STORAGE: s3
     S3_ENDPOINT: http://object-store:9000
     S3_BUCKET: documents
@@ -30,6 +31,8 @@ x-runtime: &runtime
     SALES_REWARD_RATE_PERCENT: ${SALES_REWARD_RATE_PERCENT:-0.5}
     SALES_REWARD_CAP_RUB: ${SALES_REWARD_CAP_RUB:-100000}
     DEMO_MODE: ${DEMO_MODE:-true}
+    SSE_MAX_SUBSCRIBERS: ${SSE_MAX_SUBSCRIBERS:-512}
+    SSE_MAX_PER_USER: ${SSE_MAX_PER_USER:-8}
     LLM_ENABLED: 'false'
     CONVEYOR_STAGE_DELAY: ${CONVEYOR_STAGE_DELAY:-0s}
   deploy:

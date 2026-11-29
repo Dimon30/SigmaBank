@@ -1,11 +1,18 @@
 import { Button } from '@alfalab/core-components-button';
 import { Typography } from '@alfalab/core-components-typography';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Card, ErrorPlate, formatDateTime, formatMoney, formatMonths, Loading, Page, StatusBadge } from '@smartcredit/shared';
 import { useApplications } from '../api';
+import { usePossibleApplications } from '../inPerson/api';
+import { PossibleApplications } from '../inPerson/PossibleApplications';
+import '../inPerson/in-person.css';
 
 export function ApplicationsPage() {
   const navigate = useNavigate();
+  const [search] = useSearchParams();
+  const showPossible = search.get('section') === 'possible';
+  const possible = usePossibleApplications();
+  const possibleCount = possible.isSuccess && possible.data.authorityConfirmed ? possible.data.items.length : 0;
   const { data, isLoading, error } = useApplications();
   return (
     <Page
@@ -17,7 +24,13 @@ export function ApplicationsPage() {
         </Button>
       }
     >
-      <Card>
+      <nav className='application-sections' aria-label='Разделы заявок'>
+        <Link to='/applications' aria-current={showPossible ? undefined : 'page'}>Мои черновики и заявки</Link>
+        <Link to='?section=possible' aria-current={showPossible ? 'page' : undefined}>
+          Возможные заявки{possibleCount > 0 ? ' (' + possibleCount + ')' : ''}
+        </Link>
+      </nav>
+      {showPossible ? <PossibleApplications query={possible} /> : <Card>
         {isLoading && <Loading />}
         {error && <ErrorPlate error={error} />}
         {data && data.length === 0 && (
@@ -38,7 +51,7 @@ export function ApplicationsPage() {
             <StatusBadge status={a.status} title={a.stage.title} />
           </button>
         ))}
-      </Card>
+      </Card>}
     </Page>
   );
 }

@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import ru.smartcredit.api.application.ApplicationRepository
+import ru.smartcredit.api.application.ClientApplicationVisibility
+import ru.smartcredit.api.application.ApplicationStatus
 import ru.smartcredit.api.document.DocumentPermissionRepository
 import ru.smartcredit.api.application.ApplicationEvent
 import ru.smartcredit.api.application.EventRepository
@@ -51,6 +53,8 @@ class EventStream(
     private val json: Jsonb,
     private val applications: ApplicationRepository,
     private val documentPermissions: DocumentPermissionRepository,
+    private val clientVisibility: ClientApplicationVisibility,
+    private val props: ru.smartcredit.api.config.AppProperties = ru.smartcredit.api.config.AppProperties(),
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -60,7 +64,9 @@ class EventStream(
         val companyId: UUID?,
         @Volatile var cursor: Long,
         val expiresAt: Instant,
-    )
+    ) {
+        @Volatile var initialized = false
+    }
 
     private val subscribers = ConcurrentHashMap<UUID, Subscriber>()
     private val dirty = AtomicBoolean(false)
@@ -73,13 +79,28 @@ class EventStream(
         }
         val emitter = SseEmitter(Duration.ofMinutes(30).toMillis())
         val id = UUID.randomUUID()
-        val subscriber = Subscriber(emitter, user, companyId, lastEventId ?: events.latestId(), expiresAt)
-        subscribers[id] = subscriber
+        // Reserve before querying the journal; concurrent reconnects cannot exceed either limit.
+        val subscriber = Subscriber(emitter, user, companyId, lastEventId ?: 0, expiresAt)
+        synchronized(subscribers) {
+            if (subscribers.size >= props.events.maxSubscribers ||
+                subscribers.values.count { it.user.id == user.id } >= props.events.maxPerUser) {
+                throw ApiException(HttpStatus.TOO_MANY_REQUESTS, "STREAM_LIMIT", "Слишком много открытых потоков. Закройте лишние вкладки и повторите попытку.")
+            }
+            subscribers[id] = subscriber
+        }
         emitter.onCompletion { subscribers.remove(id) }
         emitter.onTimeout { subscribers.remove(id) }
         emitter.onError { subscribers.remove(id) }
-        catchUp(id, subscriber)
-        if (subscribers.containsKey(id)) runCatching { emitter.send(SseEmitter.event().name("ready").data("{}", MediaType.APPLICATION_JSON)) }
+        try {
+            if (lastEventId == null) subscriber.cursor = events.latestId()
+            catchUp(id, subscriber)
+            if (subscribers.containsKey(id)) emitter.send(SseEmitter.event().name("ready").data("{}", MediaType.APPLICATION_JSON))
+            subscriber.initialized = true
+        } catch (ex: Exception) {
+            subscribers.remove(id)
+            emitter.completeWithError(ex)
+            throw ex
+        }
         return emitter
     }
 
@@ -94,7 +115,7 @@ class EventStream(
 
     @Scheduled(fixedDelay = 2_000)
     fun reconcile() {
-        subscribers.entries.groupBy { it.value.companyId }.forEach { (companyId, group) ->
+        subscribers.entries.filter { it.value.initialized }.groupBy { it.value.companyId }.forEach { (companyId, group) ->
             val cursor = group.minOf { it.value.cursor }
             // listSince фильтрует в SQL до limit: для банка — от события подачи, для клиента — по компании.
             val batch = events.listSince(cursor, companyId, BATCH_SIZE)
@@ -109,10 +130,16 @@ class EventStream(
 
     private fun deliver(id: UUID, subscriber: Subscriber, batch: List<ApplicationEvent>) = synchronized(subscriber) {
         if (!active(id, subscriber)) return@synchronized
-        for (event in batch) {
-            if (event.id <= subscriber.cursor) continue
+        val pending = batch.dropWhile { it.id <= subscriber.cursor }
+        if (pending.isEmpty()) return@synchronized
+        val user = subscriber.user
+        val allowed = if (user.role == Role.CLIENT)
+            clientVisibility.visibleIds(user, pending.map { it.applicationId }.distinct()) else emptySet()
+        for (event in pending) {
             if (!active(id, subscriber)) break
-            if (visible(subscriber.user, event) && !send(id, subscriber, event)) break
+            val visible = if (user.isEmployee) visibleToBank(user, event)
+                else event.companyId == user.companyId && event.applicationId in allowed
+            if (visible && !send(id, subscriber, event)) break
             subscriber.cursor = event.id
         }
     }
@@ -127,6 +154,7 @@ class EventStream(
     @Scheduled(fixedDelay = 15_000)
     fun heartbeat() {
         subscribers.forEach { (id, s) ->
+            if (!s.initialized) return@forEach
             if (!active(id, s)) return@forEach
             try {
                 s.emitter.send(SseEmitter.event().comment("ping"))
@@ -140,11 +168,11 @@ class EventStream(
 
     val subscriberCount: Int get() = subscribers.size
 
-    private fun visible(user: CurrentUser, event: ApplicationEvent): Boolean {
-        if (!user.isEmployee) return event.companyId == user.companyId
+    private fun visibleToBank(user: CurrentUser, event: ApplicationEvent): Boolean {
         val app = applications.findById(event.applicationId) ?: return false
         val hasDossier = when (user.role) {
-            Role.UNDERWRITER -> app.assigneeId == user.id
+            Role.UNDERWRITER -> app.assigneeId == user.id ||
+                (app.assigneeId == null && app.status == ApplicationStatus.MANUAL_REVIEW)
             Role.HEAD -> documentPermissions.inHeadPortfolio(app.companyId, user.id)
             Role.CLIENT, Role.SALES_AGENT -> false
         }

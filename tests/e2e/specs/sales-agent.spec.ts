@@ -13,6 +13,7 @@ test('приглашение продавца → собственная зая�
   try {
     await agent.goto(clientUrl + '/sales/login');
     await agent.getByRole('button', { name: /Анна Орлова/ }).click();
+    await agent.getByRole('link', { name: 'Приглашения', exact: true }).click();
     const created = agent.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/sales/referrals'));
     await button(agent, 'Создать приглашение').click();
     const { id } = await (await created).json() as { id: string };

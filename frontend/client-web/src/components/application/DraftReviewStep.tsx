@@ -1,12 +1,15 @@
 import { Checkbox } from '@alfalab/core-components-checkbox';
+import { Button } from '@alfalab/core-components-button';
 import { Plate } from '@alfalab/core-components-plate';
 import { Typography } from '@alfalab/core-components-typography';
-import { Card, COLLATERAL_TITLES, Fact, formatAge, formatMoney, formatMonths, Loading, type CompanyView } from '@smartcredit/shared';
+import { Card, COLLATERAL_TITLES, ErrorPlate, Fact, formatAge, formatMoney, formatMonths, Loading, type CompanyView } from '@smartcredit/shared';
 import type { LocalDraft } from '../../hooks/useDraftAutosave';
 
 interface Props {
   draft: LocalDraft;
   company: CompanyView | undefined;
+  companyError: unknown;
+  onRetryCompany: () => void;
   productName: string | undefined;
   requiredDocuments: string[];
   problemFor: (field: string) => string | undefined;
@@ -15,7 +18,7 @@ interface Props {
 }
 
 export function DraftReviewStep({
-  draft, company, productName, requiredDocuments, problemFor, onBkiConsentChange, onDataAccuracyChange,
+  draft, company, companyError, onRetryCompany, productName, requiredDocuments, problemFor, onBkiConsentChange, onDataAccuracyChange,
 }: Props) {
   const f = draft.form;
   return (
@@ -30,7 +33,7 @@ export function DraftReviewStep({
               {company.mainActivity ? `${company.mainActivity.code} — ${company.mainActivity.name}` : '—'}
             </Fact>
           </div>
-        ) : (
+        ) : companyError ? <div className='sc-stack'><ErrorPlate error={companyError} title='Не удалось загрузить компанию' /><Button view='secondary' onClick={onRetryCompany}>Повторить загрузку компании</Button></div> : (
           <Loading />
         )}
         <Typography.Text view='primary-small' color='secondary'>
@@ -41,7 +44,7 @@ export function DraftReviewStep({
         <div className='sc-facts'>
           <Fact label='Продукт'>{productName}</Fact>
           <Fact label='Сумма и срок'>
-            {formatMoney(draft.amount)} · {formatMonths(draft.termMonths)}
+            {formatMoney(draft.amount, 2)} · {formatMonths(draft.termMonths)}
           </Fact>
           <Fact label='Выручка за год'>{formatMoney(f.finance?.annualRevenue)}</Fact>
           <Fact label='Платежи по кредитам'>{formatMoney(f.finance?.monthlyLoanPayments)} в месяц</Fact>

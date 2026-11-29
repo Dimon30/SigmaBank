@@ -66,11 +66,15 @@ class GlobalExceptionHandler {
 
     @ExceptionHandler(MissingServletRequestPartException::class, MultipartException::class)
     fun badMultipart(e: Exception) =
-        response(HttpStatus.BAD_REQUEST, "NO_FILE", "Приложите файл в поле file", null)
+        response(HttpStatus.BAD_REQUEST, "NO_FILE", "Проверьте multipart-запрос и приложите обязательные файлы", null)
 
     @ExceptionHandler(NoResourceFoundException::class)
     fun noResource(e: NoResourceFoundException) =
         response(HttpStatus.NOT_FOUND, "NOT_FOUND", "Ресурс не найден", null)
+
+    // A closed SSE socket cannot receive an error response; it is normal client lifecycle.
+    @ExceptionHandler(org.springframework.web.context.request.async.AsyncRequestNotUsableException::class)
+    fun disconnected() = Unit
 
     @ExceptionHandler(Exception::class)
     fun unexpected(e: Exception): ResponseEntity<ErrorResponse> {

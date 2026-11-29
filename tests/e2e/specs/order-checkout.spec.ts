@@ -7,6 +7,7 @@ const bankUrl = process.env.BANK_URL ?? 'http://localhost:3001';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
 
+const baseQuantity = (page: Page) => page.getByRole('combobox', { name: 'Количество: Станок с ЧПУ и обязательная установка', exact: true });
 const feederQuantity = (page: Page) => page.getByRole('combobox', { name: 'Количество: Модуль автоматической подачи', exact: true });
 const kitTotal = (page: Page) => page.locator('.order-total').filter({ hasText: 'Стоимость комплекта' });
 const shopDeadline = /Условия действительны до\s+\d{1,2}\s+[а-я]+.*\d{1,2}:\d{2}/i;
@@ -67,6 +68,100 @@ async function takeApplication(bank: Page, loanNumber: string) {
   await bank.getByRole('row', { name: new RegExp(loanNumber) }).click();
   await openDecisionForm(bank);
 }
+
+const shopCatalog = {
+  merchantName: 'Станки для бизнеса',
+  items: [
+    { sku: 'CNC_BASE', name: 'Станок с ЧПУ и обязательная установка', unitPriceRub: 17_000_000 },
+    { sku: 'FEEDER', name: 'Модуль автоматической подачи', unitPriceRub: 5_000_000 },
+  ],
+};
+
+test.describe('История комплектации магазина', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/v1/**', route => route.fulfill({ status: 404 }));
+    await page.route('**/api/v1/public/shop/catalog', route => route.fulfill({ json: shopCatalog }));
+  });
+
+  test('кнопка Назад и перезагрузка восстанавливают 44 млн, новый переход с витрины начинает с 17 млн', async ({ page }) => {
+    const configure = page.getByRole('link', { name: 'Выбрать комплектацию', exact: true });
+    const base = baseQuantity(page);
+    const feeder = feederQuantity(page);
+    let creates = 0;
+    await page.route('**/api/v1/public/shop/orders', route => {
+      if (route.request().method() === 'POST') creates++;
+      return route.fulfill({ status: 503 });
+    });
+
+    await page.goto(clientUrl + '/shop');
+    await configure.click();
+    await base.selectOption('2');
+    await feeder.selectOption('2');
+    await expect(kitTotal(page)).toContainText(/44\s000\s000\s₽/);
+    await page.getByRole('link', { name: 'Вернуться к товару', exact: true }).click();
+    await expect(page).toHaveURL(clientUrl + '/shop');
+    await expect(configure).toBeVisible();
+    await page.goBack();
+    await expect(kitTotal(page)).toContainText(/44\s000\s000\s₽/);
+    await page.reload();
+    await expect(kitTotal(page)).toContainText(/44\s000\s000\s₽/);
+    await expect(base).toHaveValue('2');
+    await expect(feeder).toHaveValue('2');
+
+    await page.goForward();
+    await expect(page).toHaveURL(clientUrl + '/shop');
+    await configure.click();
+    await expect(page).toHaveURL(clientUrl + '/shop/checkout');
+    await expect(base).toHaveValue('1');
+    await expect(feeder).toHaveValue('0');
+    await expect(kitTotal(page)).toContainText(/17\s000\s000\s₽/);
+    expect(creates).toBe(0);
+  });
+
+  test('повтор после ошибки отправляет тот же заказ, возврат из созданного заказа не дублирует запрос', async ({ page }) => {
+    const attempts: { key: string | undefined; body: unknown }[] = [];
+    const order = {
+      id: '00000000-0000-4000-8000-000000000001', number: 'ЗК-00001',
+      source: 'SHOP', merchantName: shopCatalog.merchantName,
+      items: shopCatalog.items.map(item => ({ ...item, quantity: 2 })), totalRub: 44_000_000,
+      expiresAt: '2099-12-31T20:00:00Z', paymentStatus: 'AWAITING_PAYMENT',
+      paymentReference: 'Оплата заказа ЗК-00001', paymentAccount: '', paymentBic: '', paymentBank: '',
+    };
+    await page.route('**/api/v1/public/shop/orders', route => {
+      const req = route.request();
+      if (req.method() !== 'POST') return route.fulfill({ status: 405 });
+      attempts.push({ key: req.headers()['idempotency-key'], body: req.postDataJSON() });
+      return attempts.length === 1
+        ? route.fulfill({ status: 503, json: { message: 'Заказ временно недоступен' } })
+        : route.fulfill({ json: { token: 'shop-history-test', order } });
+    });
+    await page.route('**/api/v1/public/referrals/preview', route => route.fulfill({ json: { order, agentName: '' } }));
+
+    await page.goto(clientUrl + '/shop/checkout');
+    await baseQuantity(page).selectOption('2');
+    await feederQuantity(page).selectOption('2');
+    expect(attempts).toHaveLength(0);
+    const submit = button(page, 'Перейти к заказу');
+    await submit.click();
+    await expect(page.getByText('Не удалось создать заказ. Попробуйте ещё раз', { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(kitTotal(page)).toContainText(/44\s000\s000\s₽/);
+    expect(attempts).toHaveLength(1);
+    await submit.click();
+    const heading = page.getByRole('heading', { name: 'Заказ № ЗК-00001', exact: true });
+    await expect(heading).toBeVisible();
+    expect(attempts).toHaveLength(2);
+    expect(attempts[0].key).toBeTruthy();
+    expect(attempts[0].body).toEqual({ items: [{ sku: 'CNC_BASE', quantity: 2 }, { sku: 'FEEDER', quantity: 2 }] });
+    expect(attempts[1]).toEqual(attempts[0]);
+
+    await page.goBack();
+    await expect(submit).toBeVisible();
+    await page.goForward();
+    await expect(heading).toBeVisible();
+    expect(attempts).toHaveLength(2);
+  });
+});
 
 test('гость осматривает витрину, возвращается к комплектации и оформляет только базовый станок', async ({ page: client }) => {
   let ordersCreated = 0;
@@ -150,6 +245,7 @@ test('заказ агента → предложение банка → выда
   try {
     await agent.goto(clientUrl + '/sales/login');
     await agent.getByRole('button', { name: /Анна Орлова/ }).click();
+    await agent.getByRole('link', { name: 'Заказы магазина', exact: true }).click();
     const moduleQuantity = agent.getByRole('group', { name: 'Модуль автоматической подачи' }).getByRole('combobox');
     await moduleQuantity.click();
     await agent.getByRole('option', { name: 'Не включать' }).click();
@@ -224,6 +320,7 @@ test('оплата покупки своими средствами закрыв
   try {
     await agent.goto(clientUrl + '/sales/login');
     await agent.getByRole('button', { name: /Анна Орлова/ }).click();
+    await agent.getByRole('link', { name: 'Заказы магазина', exact: true }).click();
     const orderCard = agent.getByRole('listitem').filter({ hasText: number });
     await expect(orderCard).toContainText('Заказ создан');
     await expect(orderCard).not.toContainText(/приглаш/i);

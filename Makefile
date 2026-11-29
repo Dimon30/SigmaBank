@@ -5,7 +5,7 @@ PNPM ?= npx -y pnpm@10.34.7
 TEST_CONFIG ?= tests/config.json
 TEST_ENV_ARGS := $(if $(TEST_ENV),--environment $(TEST_ENV),)
 
-.PHONY: test-unit test-api test-load test-up test-history metrics-isolated help up up-ai down reset logs ps stats test test-backend test-frontend lock-backend check e2e collection docs docs-build metrics-up metrics-down metrics-code metrics-benchmark metrics-credentials metrics-import metrics-sync metrics-telegram-setup
+.PHONY: test-resilience test-unit test-api test-load test-up test-history metrics-isolated help up up-ai down reset logs ps stats test test-backend test-frontend lock-backend check e2e collection docs docs-build metrics-up metrics-down metrics-code metrics-benchmark metrics-credentials metrics-import metrics-sync metrics-telegram-setup
 
 help: ## Список команд
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -44,6 +44,9 @@ test-api: ## Health, семь сценариев и коллекция с про
 
 test-load: ## Нагрузка: генератор запускается локально или на сервере из tests/config.json
 	python3 tests/load/run.py --config "$(TEST_CONFIG)" $(TEST_ENV_ARGS)
+
+test-resilience: ## SSE под нагрузкой, HTTP-перегрузка и границы ИИ на отдельном localhost-стенде
+	python3 tests/load/resilience.py
 
 test-up: ## Локальный стенд со source maps для браузерного покрытия
 	APP_COMMIT=$$(python3 scripts/metrics/manage.py version) $(COMPOSE) -f docker-compose.yml -f tests/e2e/compose.yml up -d --build --wait --wait-timeout 300

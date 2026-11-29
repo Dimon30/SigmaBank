@@ -875,22 +875,114 @@ paths:
     post:
       tags:
       - auth
-      summary: "Регистрация представителя компании: сведения о компании подтягиваю\
-        тся из ЕГРЮЛ/ЕГРИП, сразу выдаётся токен"
+      summary: Отправить заявку на подключение кабинета с фото разворота паспорта
       operationId: register
       requestBody:
         content:
-          application/json:
+          multipart/form-data:
             schema:
-              $ref: "#/components/schemas/RegistrationRequest"
+              $ref: "#/components/schemas/RegistrationApplicationUpload"
+            encoding:
+              request:
+                contentType: application/json
         required: true
       responses:
-        "201":
-          description: Created
+        "202":
+          description: Accepted
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/TokenResponse"
+                $ref: "#/components/schemas/RegistrationSubmitted"
+  /api/v1/auth/registration-requests/{id}/status:
+    post:
+      tags:
+      - auth
+      summary: Получить статус заявки по одноразовому токену наблюдения
+      operationId: registrationApplicationStatus
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistrationStatusRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RegistrationStatusView"
+  /api/v1/bank/registration-requests:
+    get:
+      tags:
+      - bank
+      summary: Очередь общих заявок на регистрацию
+      operationId: pendingRegistrationRequests
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RegistrationReviewItem"
+  /api/v1/bank/registration-requests/{id}/passport/{page}:
+    get:
+      tags:
+      - bank
+      summary: Посмотреть фото страницы паспорта по заявке
+      operationId: registrationPassportPage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: Изображение JPEG, доступно сотрудникам банка только пока заявка ожидает решения
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+  /api/v1/bank/registration-requests/{id}/decision:
+    post:
+      tags:
+      - bank
+      summary: Одобрить или отклонить заявку на регистрацию
+      operationId: decideRegistrationRequest
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistrationDecisionRequest"
+      responses:
+        "204":
+          description: Решение сохранено, фото и данные заявки удалены из хранилища ожидания
   /api/v1/auth/login:
     post:
       tags:
@@ -1105,7 +1197,7 @@ paths:
     get:
       tags:
       - client-documents
-      summary: Документы из бухгалтерии клиента для проверки загрузки (только в демо-режиме)
+      summary: Документы из бухгалтерии и TEST_REVENUE с тестовой выручкой для текущего клиента (только в демо-режиме)
       operationId: list_3
       responses:
         "200":
@@ -1149,6 +1241,24 @@ paths:
       - client-company
       summary: Сведения о компании (при первом обращении — из ЕГРЮЛ/ЕГРИП)
       operationId: get_3
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CompanyView"
+    put:
+      tags:
+      - client-company
+      summary: Обновить название, контакты и описание своей компании
+      operationId: updateCompanyProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyProfileUpdate"
       responses:
         "200":
           description: OK
@@ -1416,6 +1526,25 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/UserView"
+  /api/v1/auth/profile:
+    put:
+      tags:
+      - auth
+      summary: Обновить контактные данные и ФИО текущего пользователя
+      operationId: updateProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileUpdateRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
   /api/v1/auth/demo-accounts:
     get:
       tags:
@@ -1496,6 +1625,171 @@ paths:
       responses:
         "204":
           description: No Content
+  /api/v1/sales/company-lookup:
+    get:
+      tags:
+      - sales-company-lookup
+      summary: Сведения ЕГРЮЛ/ЕГРИП для очной сверки
+      operationId: lookupSalesCompany
+      parameters:
+      - name: inn
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SalesCompanyCard"
+  /api/v1/sales/in-person-drafts:
+    get:
+      tags:
+      - sales-in-person-draft-controller
+      summary: Очные черновики вошедшего агента
+      operationId: listInPersonDrafts
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InPersonDraftView"
+    post:
+      tags:
+      - sales-in-person-draft-controller
+      summary: Создать очный черновик для организации или ИП
+      operationId: createInPersonDraft
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InPersonDraftRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InPersonDraftView"
+  /api/v1/client/possible-applications/{id}/decline:
+    post:
+      tags:
+      - possible-application-controller
+      summary: Отклонить возможную заявку своей компании
+      operationId: declinePossibleApplication
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+  /api/v1/client/possible-applications/{id}/accept:
+    post:
+      tags:
+      - possible-application-controller
+      summary: Принять возможную заявку в свои черновики
+      operationId: acceptPossibleApplication
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AcceptedReferral"
+  /api/v1/bank/company-authorities/{id}/decision:
+    post:
+      tags:
+      - authority-controller
+      summary: Зафиксировать подтверждение или отзыв полномочий представителя
+      operationId: decideCompanyAuthority
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthorityDecision"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CompanyAuthorityCase"
+  /api/v1/client/possible-applications:
+    get:
+      tags:
+      - possible-application-controller
+      summary: Получить возможные заявки своей компании
+      operationId: listPossibleApplications
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PossibleApplications"
+  /api/v1/bank/company-authorities:
+    get:
+      tags:
+      - authority-controller
+      summary: Проверки полномочий назначенного руководителя
+      operationId: listCompanyAuthorityReviews
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          default: PENDING
+          enum:
+          - PENDING
+          - CONFIRMED
+          - REVOKED
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CompanyAuthorityPage"
 components:
   schemas:
     VitalRequest:
@@ -1877,6 +2171,21 @@ components:
           type:
           - string
           - "null"
+    CompanyProfileUpdate:
+      type: object
+      properties:
+        brand:
+          type: string
+        contactPhone:
+          type: string
+        contactEmail:
+          type: string
+        website:
+          type: string
+        actualAddress:
+          type: string
+        description:
+          type: string
     CompanyView:
       type: object
       properties:
@@ -1973,6 +2282,26 @@ components:
           - "null"
         source:
           $ref: "#/components/schemas/RegistrySource"
+        contactPhone:
+          type:
+          - string
+          - "null"
+        contactEmail:
+          type:
+          - string
+          - "null"
+        website:
+          type:
+          - string
+          - "null"
+        actualAddress:
+          type:
+          - string
+          - "null"
+        description:
+          type:
+          - string
+          - "null"
     Founder:
       type: object
       properties:
@@ -3260,6 +3589,96 @@ components:
           type: boolean
         authorityConfirmed:
           type: boolean
+    RegistrationApplicationUpload:
+      type: object
+      required:
+      - request
+      - passportSpread
+      properties:
+        request:
+          $ref: "#/components/schemas/RegistrationRequest"
+        passportSpread:
+          type: string
+          format: binary
+    RegistrationApplicationStatus:
+      type: string
+      enum:
+      - PENDING
+      - APPROVED
+      - REJECTED
+    RegistrationSubmitted:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        accessToken:
+          type: string
+        status:
+          $ref: "#/components/schemas/RegistrationApplicationStatus"
+        submittedAt:
+          type: string
+          format: date-time
+    RegistrationStatusRequest:
+      type: object
+      properties:
+        accessToken:
+          type: string
+    RegistrationStatusView:
+      type: object
+      properties:
+        status:
+          $ref: "#/components/schemas/RegistrationApplicationStatus"
+        statusTitle:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        reviewedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        message:
+          type:
+          - string
+          - "null"
+    RegistrationReviewItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        inn:
+          type: string
+        companyName:
+          type: string
+        companyKind:
+          type: string
+        ogrn:
+          type: string
+        applicantName:
+          type: string
+        position:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        hasSeparatePassportPages:
+          type: boolean
+    RegistrationDecisionRequest:
+      type: object
+      properties:
+        approved:
+          type: boolean
+        rejectionMessage:
+          type:
+          - string
+          - "null"
     TokenResponse:
       type: object
       properties:
@@ -3300,6 +3719,30 @@ components:
           type:
           - string
           - "null"
+        phone:
+          type:
+          - string
+          - "null"
+        email:
+          type:
+          - string
+          - "null"
+    ProfileUpdateRequest:
+      type: object
+      required:
+      - fullName
+      - position
+      - phone
+      - email
+      properties:
+        fullName:
+          type: string
+        position:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
     LoginRequest:
       type: object
       properties:
@@ -4019,6 +4462,159 @@ components:
       - enabled
       properties:
         enabled:
+          type: boolean
+    InPersonDraftRequest:
+      type: object
+      properties:
+        inn:
+          type: string
+        passportChecked:
+          type: boolean
+        productCode:
+          type: string
+        purpose:
+          type: string
+          enum:
+          - WORKING_CAPITAL
+          - EQUIPMENT
+          - EXPANSION
+          - CASH_GAP
+          - CONTRACT
+        amount:
+          type: number
+        termMonths:
+          type: integer
+          format: int32
+        description:
+          type:
+          - string
+          - "null"
+        purchaseOrder:
+          oneOf:
+          - $ref: "#/components/schemas/InPersonPurchaseOrder"
+          - type: "null"
+    InPersonPurchaseOrder:
+      type: object
+      properties:
+        item:
+          type: string
+        price:
+          type: number
+        ownContribution:
+          type: number
+    InPersonDraftView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        inn:
+          type: string
+        agentName:
+          type: string
+        productCode:
+          type: string
+        purpose:
+          type: string
+          enum:
+          - WORKING_CAPITAL
+          - EQUIPMENT
+          - EXPANSION
+          - CASH_GAP
+          - CONTRACT
+        amount:
+          type: number
+        termMonths:
+          type: integer
+          format: int32
+        description:
+          type:
+          - string
+          - "null"
+        createdAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - PENDING
+          - ACCEPTED
+          - DECLINED
+        purchaseOrder:
+          oneOf:
+          - $ref: "#/components/schemas/InPersonPurchaseOrder"
+          - type: "null"
+    AuthorityDecision:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+          - CONFIRM
+          - REVOKE
+        version:
+          type: integer
+          format: int32
+    CompanyAuthorityCase:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        companyName:
+          type: string
+        inn:
+          type: string
+        representativeName:
+          type: string
+        position:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING
+          - CONFIRMED
+          - REVOKED
+        version:
+          type: integer
+          format: int32
+    SalesCompanyCard:
+      type: object
+      properties:
+        inn:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - UL
+          - IP
+        ogrn:
+          type: string
+        representativeName:
+          type:
+          - string
+          - "null"
+        active:
+          type: boolean
+    PossibleApplications:
+      type: object
+      properties:
+        authorityConfirmed:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InPersonDraftView"
+    CompanyAuthorityPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompanyAuthorityCase"
+        hasNext:
           type: boolean
   securitySchemes:
     bearer:

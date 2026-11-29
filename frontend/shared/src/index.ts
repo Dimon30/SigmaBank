@@ -10,6 +10,7 @@ export * from './ui/AppHeader';
 export * from './ui/Theme';
 export * from './ui/LoginScreen';
 export * from './ui/common';
+export { MobilePhoneInput } from './ui/MobilePhoneInput';
 export * from './ui/Documents';
 export * from './ui/AiNote';
 export { SystemStatus } from './SystemStatus';

@@ -2,23 +2,29 @@ package ru.smartcredit.api.auth
 
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
+import org.springframework.http.MediaType
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
-import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
-import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.multipart.MultipartFile
 
 @RestController
 @RequestMapping("/api/v1/auth")
 @Tag(name = "auth")
-class RegistrationController(private val registration: RegistrationService) {
-    @PostMapping("/register")
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Регистрация представителя компании: сведения о компании подтягиваются из ЕГРЮЛ/ЕГРИП, сразу выдаётся токен", security = [])
-    fun register(@RequestBody request: RegistrationRequest) = registration.register(request)}
+class RegistrationController(private val applications: RegistrationApplicationService) {
+    @PostMapping("/register", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(summary = "Отправить заявку на подключение кабинета с фото разворота паспорта", security = [])
+    fun register(
+        @RequestPart("request") request: RegistrationRequest,
+        @RequestPart("passportSpread") passportSpread: MultipartFile,
+    ) = applications.submit(request, passportSpread)
+}
 
 @RestController
 @RequestMapping("/api/v1/auth")

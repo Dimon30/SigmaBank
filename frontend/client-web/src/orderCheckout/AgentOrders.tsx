@@ -16,7 +16,7 @@ const shopStages = {
 };
 
 function AgentOrder({ order, referral }: { order: Order; referral: Referral | undefined }) {
-  const { api } = useAuth();
+  const { api, user } = useAuth();
   const cache = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const share = useMutation({
@@ -25,8 +25,8 @@ function AgentOrder({ order, referral }: { order: Order; referral: Referral | un
   const confirm = useMutation({
     mutationFn: () => unwrap(api.POST('/api/v1/sales/orders/{id}/payment-confirmation', { params: { path: { id: order.id } } })),
     onSuccess: (updated) => {
-      cache.setQueryData<Order[]>(salesOrdersKey, (orders) => orders?.map((item) => item.id === updated.id ? updated : item));
-      void cache.invalidateQueries({ queryKey: salesOrdersKey });
+      cache.setQueryData<Order[]>(salesOrdersKey(user), (orders) => orders?.map((item) => item.id === updated.id ? updated : item));
+      void cache.invalidateQueries({ queryKey: salesOrdersKey(user), exact: true });
       setConfirming(false);
     },
   });
@@ -38,7 +38,8 @@ function AgentOrder({ order, referral }: { order: Order; referral: Referral | un
   const nextStep = paid ? 'Продавец выполняет заказ.' : referral?.stage === 'ISSUED'
     ? 'Покупатель оплачивает заказ. Продавец подтверждает поступление.' : stage?.next ?? 'Проверьте поступление оплаты или обновите банковский этап.';
   return <li className='sc-stack'>
-    <strong>Заказ № {order.number}</strong>
+    <div className='sales-deal-heading'><strong>Заказ № {order.number}</strong>
+      <span className={'sales-stage' + (paid ? ' sales-stage--issued' : '')}>{paid ? 'Оплачен' : 'Ожидаем оплату'}</span></div>
     <div>{order.items.map((item) => item.quantity + ' × ' + item.name).join(', ')}</div>
     <div className='sc-facts'>
       <Fact label='Стоимость заказа'>{formatMoney(order.totalRub)}</Fact>
@@ -70,14 +71,15 @@ function AgentOrder({ order, referral }: { order: Order; referral: Referral | un
 
 export function AgentOrders({ orders, referrals }: { orders: Order[]; referrals: Referral[] | undefined }) {
   const stageById = new Map(referrals?.map((r) => [r.id, r]));
-  return <Card title='Заказы и заявки'>
+  return <Card title='Заказы и заявки' aside={<span className='sales-count'>{orders.length}</span>}>
     {orders.length ? <ul className='referral-list'>{orders.map((order) =>
       <AgentOrder key={order.id} order={order} referral={stageById.get(order.id)} />)}</ul>
-      : <p>Здесь появятся покупки из магазина и предложения, которые вы создадите для клиентов.</p>}
+      : <p className='sc-muted'>Заказов нет. Создайте предложение клиенту или измените фильтры.</p>}
   </Card>;
 }
 
 export function AgentComposer({ portfolio }: { portfolio: ReferralPortfolio | undefined }) {
+  const { user } = useAuth();
   const cache = useQueryClient();
   const [created, setCreated] = useState<{ order: Order; token: string } | null>(null);
   return <Card title='Предложить покупку клиенту'><div className='sc-stack'>
@@ -89,8 +91,8 @@ export function AgentComposer({ portfolio }: { portfolio: ReferralPortfolio | un
       <div><Button view='secondary' size={40} onClick={() => setCreated(null)}>Подготовить следующий заказ</Button></div>
     </> : <OrderComposer source='AGENT' onCreated={(result) => {
       setCreated(result);
-      void cache.invalidateQueries({ queryKey: salesOrdersKey });
-      void cache.invalidateQueries({ queryKey: referralsKey });
+      void cache.invalidateQueries({ queryKey: salesOrdersKey(user), exact: true });
+      void cache.invalidateQueries({ queryKey: referralsKey(user), exact: true });
     }} />}
   </div></Card>;
 }

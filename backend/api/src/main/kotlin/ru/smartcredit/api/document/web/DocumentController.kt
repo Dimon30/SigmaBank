@@ -24,6 +24,7 @@ import ru.smartcredit.api.document.DocumentEvidencePolicy
 import ru.smartcredit.api.document.DocumentFile
 import ru.smartcredit.api.document.FileType
 import ru.smartcredit.api.document.query.*
+import ru.smartcredit.api.document.SampleRevenueDocument
 import java.nio.charset.StandardCharsets
 import java.util.UUID
 
@@ -45,19 +46,25 @@ class DemoDocumentController(
     private val accounting: AccountingClient,
     private val company: DemoDocumentCompany,
     private val props: AppProperties,
+    private val samples: SampleRevenueDocument,
 ) {
 
     @GetMapping
     @Operation(summary = "Документы из бухгалтерии клиента для проверки загрузки (только в демо-режиме)")
     fun list(@AuthenticationPrincipal jwt: Jwt): List<DemoDocument> {
         if (!props.demoMode) return emptyList()
-        return accounting.list(company.innOf(jwt))
+        return accounting.list(company.innOf(jwt)) + DemoDocument("TEST_REVENUE", "Тестовый файл с выручкой за ${DocumentEvidencePolicy.latestYear()} год", DocumentEvidencePolicy.latestYear(), listOf("pdf"))
     }
 
     @GetMapping("/{form}")
     @Operation(summary = "Скачать документ из бухгалтерии клиента: format=pdf — файл, format=png — скан (только в демо-режиме)")
     fun download(@AuthenticationPrincipal jwt: Jwt, @PathVariable form: String, @RequestParam(defaultValue = "pdf") format: String): ResponseEntity<ByteArray> {
         if (!props.demoMode) throw NotFoundException("Документ не найден")
+        if (form == "TEST_REVENUE") {
+            if (format != "pdf") throw BadRequestException("BAD_FORMAT", "Тестовый файл доступен в PDF")
+            val current = company.get(jwt)
+            return downloadDocument(DocumentFile("Тестовая выручка ${DocumentEvidencePolicy.latestYear()} (${current.inn}).pdf", FileType.PDF.contentType, samples.generate(current)))
+        }
         if (format !in setOf("pdf", "png")) throw BadRequestException("BAD_FORMAT", "Формат: pdf или png")
         val inn = company.innOf(jwt)
         val bytes = accounting.download(inn, form, format)
@@ -80,6 +87,7 @@ internal fun downloadDocument(file: DocumentFile): ResponseEntity<ByteArray> = R
 
 @org.springframework.stereotype.Component
 class DemoDocumentCompany(private val companies: CompanyRepository) {
+    fun get(jwt: Jwt) = companies.findById(CurrentUser.from(jwt).requireCompany()) ?: throw NotFoundException("Компания не найдена")
     fun innOf(jwt: Jwt): String {
         val user = CurrentUser.from(jwt)
         return companies.findById(user.requireCompany())?.inn ?: throw NotFoundException("Компания не найдена")

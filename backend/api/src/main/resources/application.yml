@@ -19,7 +19,8 @@ spring:
   servlet:
     multipart:
       max-file-size: 10MB
-      max-request-size: 12MB
+      max-request-size: 11MB
+      file-size-threshold: 12MB
 
 server:
   port: 8080
@@ -72,8 +73,12 @@ app:
     ttl: ${JWT_TTL:8h}
   integrations:
     mocks-base-url: ${MOCKS_BASE_URL:http://localhost:8090}
+    kontragent-pro-api-key: ${KONTRAGENTPRO_API_KEY:}
     connect-timeout: 2s
     read-timeout: ${INTEGRATION_READ_TIMEOUT:5s}
+  events:
+    max-subscribers: ${SSE_MAX_SUBSCRIBERS:512}
+    max-per-user: ${SSE_MAX_PER_USER:8}
   llm:
     provider: ${LLM_PROVIDER:OLLAMA}
     router-ai:

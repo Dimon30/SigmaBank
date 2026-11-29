@@ -4,6 +4,7 @@ import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import ru.smartcredit.api.common.Jsonb
+import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.product.Purpose
 import java.math.BigDecimal
 import java.time.OffsetDateTime
@@ -96,6 +97,11 @@ class ApplicationRepository(private val jdbc: JdbcClient) {
     fun lockById(id: UUID): Application? =
         jdbc.sql("select * from applications where id = :id for update").param("id", id).query(mapper).optional().orElse(null)
 
+    fun listVisible(user: CurrentUser, demo: Boolean): List<Application> =
+        jdbc.sql("""select * from applications where company_id = :company
+            and client_application_visible(id, :user, :company, :demo) order by created_at desc""")
+            .param("company", user.requireCompany()).param("user", user.id).param("demo", demo).query(mapper).list()
+
     fun listByCompany(companyId: UUID): List<Application> =
         jdbc.sql("select * from applications where company_id = :company order by created_at desc")
             .param("company", companyId).query(mapper).list()
@@ -105,6 +111,11 @@ class ApplicationRepository(private val jdbc: JdbcClient) {
         jdbc.sql("update applications set assignee_id = :user, updated_at = now() where id = :id")
             .param("user", assigneeId).param("id", id).update()
     }
+
+    /** Атомарно забирает свободную заявку ручного рассмотрения; повторный конкурентный захват проигрывает. */
+    fun claimManualReview(id: UUID, assigneeId: UUID): Boolean = jdbc.sql(
+        "update applications set assignee_id = :user, updated_at = now() where id = :id and status = 'MANUAL_REVIEW' and (assignee_id is null or assignee_id = :user)",
+    ).param("user", assigneeId).param("id", id).update() == 1
 
     /** Сохранение черновика с оптимистичной блокировкой. false — версия устарела. */
     fun updateDraft(id: UUID, expectedVersion: Long, c: DraftChanges): Boolean = jdbc.sql(

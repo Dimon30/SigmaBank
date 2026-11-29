@@ -575,8 +575,76 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Регистрация представителя компании: сведения о компании подтягиваются из ЕГРЮЛ/ЕГРИП, сразу выдаётся токен */
+        /** Отправить заявку на подключение кабинета с фото разворота паспорта */
         post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/registration-requests/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Получить статус заявки по одноразовому токену наблюдения */
+        post: operations["registrationApplicationStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank/registration-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Очередь общих заявок на регистрацию */
+        get: operations["pendingRegistrationRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank/registration-requests/{id}/passport/{page}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Посмотреть фото страницы паспорта по заявке */
+        get: operations["registrationPassportPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank/registration-requests/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Одобрить или отклонить заявку на регистрацию */
+        post: operations["decideRegistrationRequest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -814,7 +882,8 @@ export interface paths {
         };
         /** Сведения о компании (при первом обращении — из ЕГРЮЛ/ЕГРИП) */
         get: operations["get_3"];
-        put?: never;
+        /** Обновить название, контакты и описание своей компании */
+        put: operations["updateCompanyProfile"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1008,6 +1077,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Обновить контактные данные и ФИО текущего пользователя */
+        put: operations["updateProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/demo-accounts": {
         parameters: {
             query?: never;
@@ -1085,6 +1171,126 @@ export interface paths {
         post?: never;
         /** Удалить документ (пока заявка — черновик или ждёт ответа на запрос банка) */
         delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/company-lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Сведения ЕГРЮЛ/ЕГРИП для очной сверки */
+        get: operations["lookupSalesCompany"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/in-person-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Очные черновики вошедшего агента */
+        get: operations["listInPersonDrafts"];
+        put?: never;
+        /** Создать очный черновик для организации или ИП */
+        post: operations["createInPersonDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/possible-applications/{id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Отклонить возможную заявку своей компании */
+        post: operations["declinePossibleApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/possible-applications/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Принять возможную заявку в свои черновики */
+        post: operations["acceptPossibleApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank/company-authorities/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Зафиксировать подтверждение или отзыв полномочий представителя */
+        post: operations["decideCompanyAuthority"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/possible-applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Получить возможные заявки своей компании */
+        get: operations["listPossibleApplications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank/company-authorities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Проверки полномочий назначенного руководителя */
+        get: operations["listCompanyAuthorityReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1268,6 +1474,14 @@ export interface components {
             section: string | null;
             sectionName: string | null;
         };
+        CompanyProfileUpdate: {
+            brand: string;
+            contactPhone: string;
+            contactEmail: string;
+            website: string;
+            actualAddress: string;
+            description: string;
+        };
         CompanyView: {
             /** Format: uuid */
             id: string;
@@ -1298,6 +1512,11 @@ export interface components {
             extraActivities: components["schemas"]["ActivityView"][];
             taxAuthority: string | null;
             source: components["schemas"]["RegistrySource"];
+            contactPhone: string | null;
+            contactEmail: string | null;
+            website: string | null;
+            actualAddress: string | null;
+            description: string | null;
         };
         Founder: {
             name: string;
@@ -1846,6 +2065,52 @@ export interface components {
             personalDataConsent: boolean;
             authorityConfirmed: boolean;
         };
+        RegistrationApplicationUpload: {
+            request: components["schemas"]["RegistrationRequest"];
+            /** Format: binary */
+            passportSpread: string;
+        };
+        /** @enum {string} */
+        RegistrationApplicationStatus: "PENDING" | "APPROVED" | "REJECTED";
+        RegistrationSubmitted: {
+            /** Format: uuid */
+            id: string;
+            accessToken: string;
+            status: components["schemas"]["RegistrationApplicationStatus"];
+            /** Format: date-time */
+            submittedAt: string;
+        };
+        RegistrationStatusRequest: {
+            accessToken: string;
+        };
+        RegistrationStatusView: {
+            status: components["schemas"]["RegistrationApplicationStatus"];
+            statusTitle: string;
+            /** Format: date-time */
+            submittedAt: string;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            message: string | null;
+        };
+        RegistrationReviewItem: {
+            /** Format: uuid */
+            id: string;
+            inn: string;
+            companyName: string;
+            companyKind: string;
+            ogrn: string;
+            applicantName: string;
+            position: string;
+            phone: string;
+            email: string;
+            /** Format: date-time */
+            submittedAt: string;
+            hasSeparatePassportPages: boolean;
+        };
+        RegistrationDecisionRequest: {
+            approved: boolean;
+            rejectionMessage: string | null;
+        };
         TokenResponse: {
             accessToken: string;
             /** Format: date-time */
@@ -1863,6 +2128,14 @@ export interface components {
             /** Format: uuid */
             companyId: string | null;
             companyName: string | null;
+            phone: string | null;
+            email: string | null;
+        };
+        ProfileUpdateRequest: {
+            fullName: string;
+            position: string;
+            phone: string;
+            email: string;
         };
         LoginRequest: {
             login: string;
@@ -2160,6 +2433,76 @@ export interface components {
         };
         DocumentAccessUpdate: {
             enabled: boolean;
+        };
+        InPersonDraftRequest: {
+            inn: string;
+            passportChecked: boolean;
+            productCode: string;
+            /** @enum {string} */
+            purpose: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT";
+            amount: number;
+            /** Format: int32 */
+            termMonths: number;
+            description: string | null;
+            purchaseOrder: components["schemas"]["InPersonPurchaseOrder"] | null;
+        };
+        InPersonPurchaseOrder: {
+            item: string;
+            price: number;
+            ownContribution: number;
+        };
+        InPersonDraftView: {
+            /** Format: uuid */
+            id: string;
+            inn: string;
+            agentName: string;
+            productCode: string;
+            /** @enum {string} */
+            purpose: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT";
+            amount: number;
+            /** Format: int32 */
+            termMonths: number;
+            description: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @enum {string} */
+            status: "PENDING" | "ACCEPTED" | "DECLINED";
+            purchaseOrder: components["schemas"]["InPersonPurchaseOrder"] | null;
+        };
+        AuthorityDecision: {
+            /** @enum {string} */
+            action: "CONFIRM" | "REVOKE";
+            /** Format: int32 */
+            version: number;
+        };
+        CompanyAuthorityCase: {
+            /** Format: uuid */
+            id: string;
+            companyName: string;
+            inn: string;
+            representativeName: string;
+            position: string;
+            /** @enum {string} */
+            status: "PENDING" | "CONFIRMED" | "REVOKED";
+            /** Format: int32 */
+            version: number;
+        };
+        SalesCompanyCard: {
+            inn: string;
+            name: string;
+            /** @enum {string} */
+            kind: "UL" | "IP";
+            ogrn: string;
+            representativeName: string | null;
+            active: boolean;
+        };
+        PossibleApplications: {
+            authorityConfirmed: boolean;
+            items: components["schemas"]["InPersonDraftView"][];
+        };
+        CompanyAuthorityPage: {
+            items: components["schemas"]["CompanyAuthorityCase"][];
+            hasNext: boolean;
         };
     };
     responses: never;
@@ -3078,18 +3421,111 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RegistrationRequest"];
+                "multipart/form-data": components["schemas"]["RegistrationApplicationUpload"];
             };
         };
         responses: {
-            /** @description Created */
-            201: {
+            /** @description Accepted */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["TokenResponse"];
+                    "*/*": components["schemas"]["RegistrationSubmitted"];
                 };
+            };
+        };
+    };
+    registrationApplicationStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrationStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RegistrationStatusView"];
+                };
+            };
+        };
+    };
+    pendingRegistrationRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RegistrationReviewItem"][];
+                };
+            };
+        };
+    };
+    registrationPassportPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                page: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Изображение JPEG, доступно сотрудникам банка только пока заявка ожидает решения */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+        };
+    };
+    decideRegistrationRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrationDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Решение сохранено, фото и данные заявки удалены из хранилища ожидания */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3420,6 +3856,30 @@ export interface operations {
             };
         };
     };
+    updateCompanyProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CompanyView"];
+                };
+            };
+        };
+    };
     state: {
         parameters: {
             query?: never;
@@ -3668,6 +4128,30 @@ export interface operations {
             };
         };
     };
+    updateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TokenResponse"];
+                };
+            };
+        };
+    };
     demoAccounts: {
         parameters: {
             query?: never;
@@ -3772,6 +4256,185 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    lookupSalesCompany: {
+        parameters: {
+            query: {
+                inn: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SalesCompanyCard"];
+                };
+            };
+        };
+    };
+    listInPersonDrafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InPersonDraftView"][];
+                };
+            };
+        };
+    };
+    createInPersonDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InPersonDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InPersonDraftView"];
+                };
+            };
+        };
+    };
+    declinePossibleApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    acceptPossibleApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AcceptedReferral"];
+                };
+            };
+        };
+    };
+    decideCompanyAuthority: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthorityDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CompanyAuthorityCase"];
+                };
+            };
+        };
+    };
+    listPossibleApplications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PossibleApplications"];
+                };
+            };
+        };
+    };
+    listCompanyAuthorityReviews: {
+        parameters: {
+            query?: {
+                status?: "PENDING" | "CONFIRMED" | "REVOKED";
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CompanyAuthorityPage"];
+                };
             };
         };
     };

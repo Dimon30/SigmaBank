@@ -1,5 +1,6 @@
 package ru.smartcredit.api.checkout.usecase
 
+import ru.smartcredit.api.application.ClientApplicationVisibility
 import ru.smartcredit.api.checkout.ApplicationOrder
 import ru.smartcredit.api.checkout.EquipmentStore
 import ru.smartcredit.api.checkout.OrderInvitation
@@ -25,6 +26,7 @@ import java.util.UUID
 class OrderCheckout internal constructor(
     private val orders: OrderRepository,
     private val properties: AppProperties,
+    private val visibility: ClientApplicationVisibility,
     private val users: UserRepository,
     private val access: ReferralAccess,
     private val issuer: ReferralIssuer,
@@ -85,6 +87,7 @@ class OrderCheckout internal constructor(
     @Transactional(readOnly = true)
     fun forApplication(client: CurrentUser, id: UUID): ApplicationOrder {
         access.client(client)
+        visibility.requireVisible(client, id)
         return orders.byApplication(id, client.id, client.requireCompany())
     }
 }

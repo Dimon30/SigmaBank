@@ -18,14 +18,14 @@ for (const state of ['active', 'registered', 'closed'] as const) {
     await expect(page.getByText('1027700000000', { exact: true })).toBeVisible();
     if (state === 'active') {
       await expect(page.getByRole('textbox', { name: 'Фамилия', exact: true })).toHaveValue('Иванов');
-      await expect(page.getByRole('button', { name: 'Зарегистрироваться в SigmaBank', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Отправить заявку на проверку', exact: true })).toBeVisible();
     } else {
-      await expect(page.getByRole('button', { name: 'Зарегистрироваться в SigmaBank', exact: true })).toBeHidden();
+      await expect(page.getByRole('button', { name: 'Отправить заявку на проверку', exact: true })).toBeHidden();
       await expect(page.getByText(state === 'registered' ? 'Компания уже подключена к кабинету' : 'Компания не действует', { exact: true })).toBeVisible();
     }
     await page.getByRole('textbox', { name: 'ИНН организации или ИП', exact: true }).fill('7701234561');
     await expect(page.getByText('ООО «Проверка компании»', { exact: true })).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Зарегистрироваться в SigmaBank', exact: true })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Отправить заявку на проверку', exact: true })).toBeHidden();
   });
 }
 

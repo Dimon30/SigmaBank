@@ -20,19 +20,24 @@
 }
 .store-wrap { width: min(calc(100% - 64px), 1280px); margin-inline: auto; }
 .store-header { border-bottom: 1px solid var(--store-rule); }
-.store-header__inner, .store-brand, .store-nav { display: flex; align-items: center; }
+.store-header__inner, .store-brand { display: flex; align-items: center; }
 .store-header__inner { min-height: 80px; gap: 20px; justify-content: space-between; }
-.store-brand, .store-nav a, .store-back { color: var(--store-ink); text-decoration: none; }
+.store-brand, .store-back { color: var(--store-ink); text-decoration: none; }
 .store-brand { gap: 11px; font-size: clamp(1rem, 2vw, 1.3rem); font-weight: 750; letter-spacing: -.045em; }
 .store-brand__mark {
   display: flex; align-items: center; justify-content: center; gap: 2px;
   width: 35px; height: 35px; flex: none; background: var(--store-action); border-radius: 5px;
 }
 .store-brand__mark i { width: 4px; height: 16px; transform: skew(-18deg); background: var(--store-on-action); }
-.store-nav { gap: 18px; font-size: .9rem; }
-.store-nav a:hover, .store-back:hover { text-decoration: underline; }
+.store-back:hover { text-decoration: underline; }
 .store-main { padding-block: clamp(28px, 5vw, 78px); }
 .store-product { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap: clamp(28px,5.2vw,84px); align-items: center; }
+.store-loading {
+  display: grid;
+  place-items: center;
+  min-block-size: clamp(10rem, 32vh, 20rem);
+}
+.store-loading > .sc-loading { flex-direction: column; text-align: center; }
 .store-photo {
   overflow: hidden; border-radius: 12px; aspect-ratio: 1.15; background: #d1d4ce;
 }
@@ -67,8 +72,7 @@
   .store-header__inner { min-height: 62px; gap: 10px; }
   .store-brand { gap: 7px; }
   .store-brand__mark { width: 28px; height: 28px; }
-  .store-nav { gap: 8px; font-size: .8rem; }
-  .store-nav .sigma-theme { width: 34px; height: 34px; }
+  .store-header .sigma-theme { width: 34px; height: 34px; }
   .store-product { grid-template-columns: minmax(0,1fr); gap: 24px; }
   .store-photo { aspect-ratio: 1.55; }
   .store-main { padding-block: 18px 40px; }

@@ -35,7 +35,7 @@ class AccessTokenIssuer(private val encoder: JwtEncoder, private val props: AppP
 @Service
 class UserPresentation(private val companies: CompanyRepository) {
     fun view(user: User) = UserView(
-        user.id, user.login, user.role, user.fullName, user.position, user.companyId, companyName(user.companyId),
+        user.id, user.login, user.role, user.fullName, user.position, user.companyId, companyName(user.companyId), user.phone, user.email,
     )
 
     fun companyName(id: UUID?): String? = id?.let { companies.findById(it) }?.displayName

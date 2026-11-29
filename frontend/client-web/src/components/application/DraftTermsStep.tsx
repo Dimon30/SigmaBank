@@ -19,11 +19,12 @@ interface Props {
   onAmountChange: (amount: number | null) => void;
   onTermChange: (months: number) => void;
   onDescriptionChange: (description: string) => void;
+  onInputProblem: (field: string, message: string | undefined) => void;
 }
 
 export function DraftTermsStep({
   draft, productOptions, purposeOptions, termOptions, amountHint, estimate, productTerms, problemFor,
-  onProductChange, onPurposeChange, onAmountChange, onTermChange, onDescriptionChange,
+  onProductChange, onPurposeChange, onAmountChange, onTermChange, onDescriptionChange, onInputProblem,
 }: Props) {
   return (
     <Card title='Условия кредита'>
@@ -49,8 +50,10 @@ export function DraftTermsStep({
         />
         <MoneyField
           label='Сумма'
+          precision={2}
           value={draft.amount}
           error={problemFor('amount')}
+          onValidationChange={(message) => onInputProblem('amount', message)}
           hint={amountHint}
           onChange={onAmountChange}
         />
@@ -74,6 +77,7 @@ export function DraftTermsStep({
         minRows={2}
         maxLength={2000}
         value={draft.purposeDescription}
+        error={problemFor('purposeDescription')}
         onChange={(_, { value }) => onDescriptionChange(value)}
       />
       {estimate && (
