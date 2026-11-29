@@ -45,6 +45,18 @@ def folder(name, items, description=None):
     return f
 
 
+def registration_formdata():
+    request = {
+        "inn": "{{registrationInn}}", "lastName": "Лебедев", "firstName": "Николай", "middleName": "Петрович",
+        "position": "Генеральный директор", "phone": "+7 (912) 345-67-89", "email": "n.lebedev@example.com",
+        "login": "n.lebedev", "password": "Servis2026", "personalDataConsent": True, "authorityConfirmed": True,
+    }
+    return [
+        {"key": "request", "contentType": "application/json", "type": "text", "value": json.dumps(request, ensure_ascii=False, indent=2)},
+        {"key": "passportSpread", "type": "file", "src": "tests/api/fixtures/passport-sample.png"},
+    ]
+
+
 collection = {
     "info": {
         "_postman_id": "6f2b9c1e-5a7d-4c1b-9f3e-2d8a7b6c5e41",
@@ -93,11 +105,9 @@ collection = {
         folder("2. Регистрация компании", [
             req("Компания по ИНН из ЕГРЮЛ/ЕГРИП", "GET", "/auth/registration/company?inn={{registrationInn}}",
                 description="Сведения выдаёт симулятор реестра. Для повторного прогона укажите другой ИНН с верной контрольной суммой."),
-            req("Регистрация представителя", "POST", "/auth/register", body={
-                "inn": "{{registrationInn}}", "lastName": "Лебедев", "firstName": "Николай", "middleName": "Петрович",
-                "position": "Генеральный директор", "phone": "+7 912 345-67-89", "email": "n.lebedev@example.com",
-                "login": "n.lebedev", "password": "Servis2026", "personalDataConsent": True, "authorityConfirmed": True,
-            }, description="Повторный запрос с тем же ИНН вернёт 409 COMPANY_ALREADY_REGISTERED — это ожидаемо."),
+            req("Регистрация представителя", "POST", "/auth/register", formdata=registration_formdata(),
+                description="Заявка отправляется multipart/form-data: JSON-поле request и одно фото разворота паспорта со страницами 2 и 3 в поле passportSpread. "
+                            "В коллекции используется синтетическое изображение. После отправки требуется решение сотрудника банка; повторный запрос для уже подключённой компании вернёт 409 COMPANY_ALREADY_REGISTERED."),
         ]),
         folder("3. Клиент: от подбора до выдачи (кофейня)", [
             req("Каталог продуктов", "GET", "/products"),
@@ -183,6 +193,11 @@ collection["variable"].append({"key": "metalToken", "value": ""})
 collection["item"][1]["item"].insert(3, req("Вход клиента (металлообработка)", "POST", "/auth/demo-login", body={"login": "demo-metal"},
                                             events=save(("metalToken", ".accessToken"))))
 
-out = ROOT / "docs" / "api" / "SigmaBank.postman_collection.json"
-out.write_text(json.dumps(collection, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-print(f"{out.relative_to(ROOT)}: {sum(len(f['item']) for f in collection['item'])} запросов")
+def main():
+    out = ROOT / "docs" / "api" / "SigmaBank.postman_collection.json"
+    out.write_text(json.dumps(collection, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"{out.relative_to(ROOT)}: {sum(len(f['item']) for f in collection['item'])} запросов")
+
+
+if __name__ == "__main__":
+    main()
