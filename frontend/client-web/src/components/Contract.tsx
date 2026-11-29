@@ -29,8 +29,9 @@ export function SignCard({ app }: { app: ApplicationView }) {
         Договор подписывается простой электронной подписью (Федеральный закон № 63-ФЗ, ст. 9): ключом служит ваш пароль
         от кабинета. Банк сохранит хеш документа, поэтому его нельзя будет незаметно изменить.
       </Typography.Text>
+      {signing.error && <ErrorPlate error={signing.error} title='Не удалось обновить статус подписания' />}
       {pending && <Plate view='common' title='Подписываем договор'>Запрос принят. Результат появится здесь автоматически.</Plate>}
-      {signing.data?.state === 'FAILED' && <Plate view='common' title='Не удалось подписать договор'>Попробуйте ещё раз. Подтверждённые условия сохранены.</Plate>}
+      {signing.data?.state === 'FAILED' && <Plate view='negative' title='Не удалось подписать договор'>Попробуйте ещё раз. Подтверждённые условия сохранены.</Plate>}
       <div className='sc-sign-row'>
         <PasswordInput label='Пароль от кабинета' value={password} onChange={(_, { value }) => setPassword(value)} />
         <Button view='accent' disabled={!password || pending} loading={sign.isPending || pending} onClick={() => sign.mutate(password)}>

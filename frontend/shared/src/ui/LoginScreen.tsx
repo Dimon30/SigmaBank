@@ -137,10 +137,10 @@ export function LoginScreen({
             </ul>
           </section>
         )}
+        {demo.data === undefined && (
+          <SystemStatus status={demo.isPaused ? 'paused' : demo.status} onRetry={() => void demo.refetch()} />
+        )}
       </div>
-      {demo.data === undefined && (
-        <SystemStatus status={demo.isPaused ? 'paused' : demo.status} onRetry={() => void demo.refetch()} />
-      )}
     </div>
   );
 }

@@ -34,7 +34,16 @@ export function RegistrationPendingPage() {
   }, [api, tracking]);
 
   if (!tracking) {
-    return <div className='sc-login sc-register'><Plate view='attention' title='Заявка не найдена в этой вкладке'>Откройте страницу в той вкладке, где отправляли регистрацию, или подайте заявку заново.</Plate><Link to='/register'>Вернуться к регистрации</Link></div>;
+    return (
+      <main className='sc-login sc-register sc-register--missing'>
+        <div className='sc-card'>
+          <Plate view='negative' title='Заявка не найдена в этой вкладке'>
+            Откройте страницу в той вкладке, где отправляли регистрацию, или подайте заявку заново.
+          </Plate>
+          <Link to='/register'>Вернуться к регистрации</Link>
+        </div>
+      </main>
+    );
   }
 
   return (
@@ -53,7 +62,7 @@ export function RegistrationPendingPage() {
           {status?.status === 'REJECTED' && <Plate view='negative' title='Нужно исправить данные'>{status.message || 'Сотрудники банка не смогли подтвердить заявку.'}</Plate>}
           {!status && <Plate view='attention' title='Получаем статус заявки'>Номер заявки сохранён только в этой вкладке. Обновляем информацию автоматически.</Plate>}
         </div>
-        {error && <Typography.Text view='secondary-small' color='secondary'>{error}. Повторяем запрос…</Typography.Text>}
+        {error && <p className='sc-error-message'>{error}. Повторяем запрос…</p>}
         {status?.status === 'APPROVED' && <Link to={tracking.destinations.login}><Button view='accent'>Перейти ко входу</Button></Link>}
         {status?.status === 'REJECTED' && <Link to={tracking.destinations.retry}>Подать заявку повторно</Link>}
       </div>

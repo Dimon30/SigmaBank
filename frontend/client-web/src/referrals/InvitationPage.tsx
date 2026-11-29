@@ -24,7 +24,7 @@ function ClientInvitation({ token }: { token: string }) {
   if (preview.isPending) return <Page title='Приглашение на кредит'><Loading /></Page>;
   const unavailable = preview.error instanceof ApiError && [400, 403, 404, 409, 410].includes(preview.error.status);
   if (unavailable) return <Page title='Приглашение недоступно'>
-    <Card><p>Возможно, срок ссылки истёк или её уже использовали. Вы можете оформить кредит самостоятельно.</p>
+    <Card><p className='sc-error-message'>Возможно, срок ссылки истёк или её уже использовали. Вы можете оформить кредит самостоятельно.</p>
       <div className='sc-row'><Link to='/credit'>Подобрать кредит самостоятельно</Link>
         <Button view='text' onClick={logout}>Сменить учётную запись</Button></div>
     </Card>

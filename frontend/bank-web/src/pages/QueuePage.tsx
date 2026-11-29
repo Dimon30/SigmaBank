@@ -90,7 +90,8 @@ export function QueuePage() {
         </div>
         <div className='sc-row'>
           <div className='sc-queue-search'>
-            <Input label='Поиск: номер заявки, компания или ИНН' block value={q} onChange={(_, { value }) => updateFilter('q', value)} />
+            <label htmlFor='queue-search'>Поиск: номер заявки, компания или ИНН</label>
+            <Input id='queue-search' block value={q} onChange={(_, { value }) => updateFilter('q', value)} />
           </div>
           <Checkbox label='Только мои' checked={mine} onChange={(_, { checked }) => updateFilter('mine', checked ? 'true' : null)} />
         </div>

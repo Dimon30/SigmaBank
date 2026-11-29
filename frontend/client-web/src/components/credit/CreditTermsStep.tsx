@@ -8,6 +8,12 @@ import { selectableTerms } from './termOptions';
 export function CreditTermsStep({ selection }: { selection: CreditSelection }) {
   const { amount, setAmount, term, setTerm, canSearch, recommend, search, purpose, inputOptions } = selection;
   const terms = selectableTerms(inputOptions.data?.termOptions ?? [], term);
+  const limits = inputOptions.data;
+  let amountError: string | undefined;
+  if (limits && amount != null) {
+    if (amount > limits.maxAmount) amountError = `Максимальная сумма запроса — ${formatMoney(limits.maxAmount)}.`;
+    if (amount < limits.minAmount) amountError = `Минимальная сумма запроса — ${formatMoney(limits.minAmount)}.`;
+  }
   return (
         <Card title='2. Сколько и на какой срок?'>
           {inputOptions.error && <div className='sc-stack'>
@@ -17,7 +23,13 @@ export function CreditTermsStep({ selection }: { selection: CreditSelection }) {
             </Button>
           </div>}
           <div className='sc-grid sc-grid--2'>
-            <MoneyField label='Сумма' value={amount} onChange={setAmount} hint={inputOptions.data ? `От ${formatMoney(inputOptions.data.minAmount)} до ${formatMoney(inputOptions.data.maxAmount)}. Например: 1 500 000 или 1,5 млн` : 'Загружаем ограничения запроса…'} />
+            <MoneyField
+              label='Сумма'
+              value={amount}
+              onChange={setAmount}
+              error={amountError}
+              hint={limits ? `От ${formatMoney(limits.minAmount)} до ${formatMoney(limits.maxAmount)}. Например: 1 500 000 или 1,5 млн` : 'Загружаем ограничения запроса…'}
+            />
             <Select
               label='Срок'
               block
@@ -29,7 +41,6 @@ export function CreditTermsStep({ selection }: { selection: CreditSelection }) {
               }}
             />
           </div>
-          {inputOptions.data && amount != null && amount > inputOptions.data.maxAmount && <p role='alert'>Максимальная сумма запроса — {formatMoney(inputOptions.data.maxAmount)}.</p>}
           <div className='sc-row'>
             <Button view='accent' disabled={!canSearch} loading={recommend.isPending} onClick={search}>
               Подобрать

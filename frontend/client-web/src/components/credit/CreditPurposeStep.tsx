@@ -44,12 +44,11 @@ export function CreditPurposeStep({ selection }: { selection: CreditSelection })
             <Button view='secondary' size={40} disabled={description.trim().length < 3} loading={parse.isPending} onClick={understand}>
               Разобрать описание
             </Button>
-            {parse.data && (
-              <span className='sc-muted sc-small'>
-                {parse.data.purpose || parse.data.amount || parse.data.termMonths
-                  ? `Заполнили: ${[parse.data.purposeTitle, parse.data.amount ? formatMoney(parse.data.amount) : null, parse.data.termMonths ? formatMonths(parse.data.termMonths) : null].filter(Boolean).join(', ')}`
-                  : 'Не получилось понять задачу — выберите цель и сумму ниже'}
-              </span>
+            {parse.data && (parse.data.purpose || parse.data.amount || parse.data.termMonths
+              ? <span className='sc-muted sc-small'>
+                  Заполнили: {[parse.data.purposeTitle, parse.data.amount ? formatMoney(parse.data.amount) : null, parse.data.termMonths ? formatMonths(parse.data.termMonths) : null].filter(Boolean).join(', ')}
+                </span>
+              : <p className='sc-error-message'>Не получилось понять задачу — выберите цель и сумму ниже</p>
             )}
             {parse.data && <AiNote source={parse.data.source} model={null} role='client' />}
           </div>

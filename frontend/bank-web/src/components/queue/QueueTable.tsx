@@ -55,15 +55,15 @@ function QueueRow({ item: a, dossierState, onOpen }: Omit<TableProps, 'items'> &
                       <StatusBadge status={a.status} title={a.statusTitle} />
                       {a.assignee && <div className='sc-muted'>{a.assignee}</div>}
                     </td>
-                    <td>{a.score != null ? <span className={`sc-grade sc-grade--${a.grade}`}>{a.grade} · {a.score}</span> : '—'}</td>
-                    <td>
+                    <td data-label='Скоринг'>{a.score != null ? <span className={`sc-grade sc-grade--${a.grade}`}>{a.grade} · {a.score}</span> : '—'}</td>
+                    <td data-label='Почему у специалиста'>
                       {a.flags.map((f) => (
                         <span key={f} className='sc-flag'>
                           {f}
                         </span>
                       ))}
                     </td>
-                    <td className='sc-muted'>{formatDateTime(a.updatedAt)}</td>
+                    <td data-label='Обновлена' className='sc-muted'>{formatDateTime(a.updatedAt)}</td>
                   </tr>
   );
 }

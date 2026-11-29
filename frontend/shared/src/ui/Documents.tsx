@@ -2,10 +2,18 @@ import type { ReactNode } from 'react';
 import type { DocumentView } from '../api/types';
 import { formatMoney, formatSize } from '../format';
 
+const documentTone = {
+  UPLOADED: 'info',
+  PROCESSING: 'info',
+  RECOGNIZED: 'info',
+  UNRECOGNIZED: 'warn',
+  FAILED: 'error',
+} satisfies Record<DocumentView['status'], string>;
+
 /** Документ клиента: что это, как распознан и что показала сверка. Действия задаёт приложение. */
 export function DocumentItem({ doc, onDownload, actions }: { doc: DocumentView; onDownload: () => void; actions?: ReactNode }) {
   const status = doc.usedAsEvidence ? 'Подтверждает выручку' : doc.statusTitle;
-  const tone = doc.usedAsEvidence ? 'ok' : doc.status === 'RECOGNIZED' ? 'info' : 'warn';
+  const tone = doc.usedAsEvidence ? 'ok' : documentTone[doc.status];
   return (
     <li className='sc-doc'>
       <div className='sc-doc__head'>

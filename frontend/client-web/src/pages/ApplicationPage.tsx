@@ -307,7 +307,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
           )}
 
           {currentProblems.length > 0 && (
-            <Plate view='attention' title={step === 3 ? 'Проверьте заявку перед отправкой' : 'Заполните обязательные поля, чтобы продолжить'}>
+            <Plate view='negative' title={step === 3 ? 'Проверьте заявку перед отправкой' : 'Заполните обязательные поля, чтобы продолжить'}>
               <ul className='sc-problems'>
                 {currentProblems.map((p) => (
                   <li key={p.field}>
@@ -323,6 +323,7 @@ function DraftWizard({ app }: { app: ApplicationView }) {
             <ErrorPlate error={submitError} title='Не удалось отправить' />
           )}
 
+          {cancel.error && <ErrorPlate error={cancel.error} title='Не удалось удалить черновик' />}
           <DraftNavigation
             step={step}
             saving={saveState === 'saving' || navigating}

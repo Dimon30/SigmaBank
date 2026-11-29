@@ -52,7 +52,7 @@ export function ProposalForm({ id, busy, saving, request, clear, close }: {
     {answering && <Textarea aria-label='Ответ на уточнение' label='Ответ на уточнение' value={reply} block maxLength={limit} disabled={busy}
       placeholder='Например, «Срок кредита — 24 месяца»'
       onChange={(_, { value }) => setReply(value)} />}
-    {tooLong && <p role='alert'>Сократите уточнённую задачу до 1000 символов.</p>}
+    {tooLong && <p role='alert' className='sc-error-message'>Сократите уточнённую задачу до 1000 символов.</p>}
     <div className='sc-row'>
       <Button view='secondary' loading={busy && !saving}
         disabled={busy || tooLong || task.length < 3 || (answering && !reply.trim())}

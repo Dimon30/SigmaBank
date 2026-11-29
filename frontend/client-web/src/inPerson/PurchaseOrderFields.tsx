@@ -23,7 +23,7 @@ export function PurchaseOrderFields({ value, onChange, product }: {
     <div aria-live='polite'>
       <Fact label='Сумма финансирования'>{financing === null ? '—' : orderMoney(financing)}</Fact>
       {financing !== null && product && (financing < product.minAmount || financing > product.maxAmount) &&
-        <p role='status'>Для этого продукта сумма кредита должна быть от {orderMoney(product.minAmount)} до {orderMoney(product.maxAmount)}.</p>}
+        <p className='sc-error-message' role='status'>Для этого продукта сумма кредита должна быть от {orderMoney(product.minAmount)} до {orderMoney(product.maxAmount)}.</p>}
     </div>
   </>;
 }

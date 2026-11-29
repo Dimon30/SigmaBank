@@ -34,7 +34,7 @@ export function FinancingForm({ order, children }: {
     return () => clearTimeout(handle);
   }, [amount]);
 
-  return <div className='sc-stack'>
+  return <div className='sc-stack order-financing'>
     <div className='sc-grid sc-grid--2'>
       <MoneyField label='Собственные средства' value={ownFundsRub} onChange={(value) => update({ ownFundsRub: value })}
         hint='Сколько вы готовы внести в оплату заказа'
@@ -47,7 +47,7 @@ export function FinancingForm({ order, children }: {
     </div>
     {products.isPending && <Loading text='Загружаем кредитные условия…' />}
     {(products.error || (products.data && !product)) && <div className='sc-stack'>
-      <p role='alert'>Не удалось получить условия инвестиционного кредита.</p>
+      <p className='sc-error-message' role='alert'>Не удалось получить условия инвестиционного кредита.</p>
       <Button view='secondary' onClick={() => void products.refetch()}>Повторить загрузку условий</Button>
     </div>}
     {ownFundsRub != null && <Fact label='Потребуется в кредит'>{formatMoney(Math.max(0, amount))}</Fact>}

@@ -570,9 +570,9 @@ function DecisionForm({ d }: { d: Dossier }) {
           <Input label='Ставка, %' block value={rate} placeholder='по грейду' onChange={(_, { value }) => { setRate(value); setValidationError(null); }} />
         </div>
       )}
-      <Textarea label='Объяснение для клиента' aria-label='Объяснение для клиента' block minRows={3} value={message} onChange={(_, { value }) => { setMessage(value); setValidationError(null); }} />
+      <Textarea label='Объяснение для клиента' aria-label='Объяснение для клиента' hint='Минимум 5 символов' block minRows={3} value={message} onChange={(_, { value }) => { setMessage(value); setValidationError(null); }} />
       <Textarea label='Внутренний комментарий (аудит)' aria-label='Внутренний комментарий (аудит)' block minRows={2} value={comment} onChange={(_, { value }) => { setComment(value); setValidationError(null); }} />
-      {validationError && <Plate view='attention' title='Проверьте условия'>{validationError}</Plate>}
+      {validationError && <Plate view='negative' title='Проверьте условия'>{validationError}</Plate>}
       {actions.decisionLimit != null && (
         <Typography.Text view='primary-small' color='secondary'>
           Ваш лимит решения — {formatMoney(actions.decisionLimit)}; выше — решение руководителя.
@@ -594,7 +594,7 @@ function InfoRequestForm({ appId }: { appId: string }) {
   return (
     <details className='sc-details'>
       <summary>Запросить информацию у клиента</summary>
-      <Textarea label='Вопрос клиенту' aria-label='Вопрос клиенту' block minRows={2} value={question} onChange={(_, { value }) => setQuestion(value)} />
+      <Textarea label='Вопрос клиенту' aria-label='Вопрос клиенту' hint='Минимум 5 символов' block minRows={2} value={question} onChange={(_, { value }) => setQuestion(value)} />
       <Input label='Документы (через точку с запятой)' block value={docs} onChange={(_, { value }) => setDocs(value)} />
       <Button
         view='secondary'

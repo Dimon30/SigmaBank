@@ -25,8 +25,8 @@ export function CompanyPage() {
           {c.source.message ?? `${c.source.format}. Получены ${formatDateTime(c.source.syncedAt)}.`}
         </Plate>
 
+        {refresh.error && <ErrorPlate error={refresh.error} title='Не удалось обновить данные компании' />}
         <CompanyDetails c={c} />
-        {refresh.error && <ErrorPlate error={refresh.error} />}
       </div>
     </Page>
   );

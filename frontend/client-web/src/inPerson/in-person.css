@@ -39,7 +39,7 @@
   background: var(--sc-surface);
   color: inherit;
   font-weight: 600;
-  box-shadow: inset 0 0 0 1px var(--sc-border);
+  box-shadow: inset 0 0 0 1px var(--sc-accent);
 }
 .agent-sections a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .agent-meeting { max-width: 680px; margin-inline: auto; }
@@ -55,4 +55,23 @@
 .application-sections a[aria-current='page'] {
   border-color: currentColor;
   font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .agent-sections {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    align-items: stretch;
+  }
+  .agent-sections a {
+    display: grid;
+    place-items: center;
+    padding: 8px;
+    min-height: 44px;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
 }

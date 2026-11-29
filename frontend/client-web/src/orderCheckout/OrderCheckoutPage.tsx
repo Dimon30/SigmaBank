@@ -23,7 +23,7 @@ function ClientFinancing({ token, order }: { token: string; order: Order }) {
   return <FinancingForm order={order}>{(terms, ready) => <div className='sc-stack'>
     <div><Button view='accent' disabled={!ready} loading={accept.isPending} onClick={() => accept.mutate(terms)}>Создать заявку по заказу</Button></div>
     {accept.error instanceof ApiError && accept.error.status === 404 && order.source === 'SHOP'
-      ? <p role='alert'>Заказ недоступен для оформления. Вернитесь в каталог, чтобы посмотреть актуальную цену.</p>
+      ? <p className='sc-error-message' role='alert'>Заказ недоступен для оформления. Вернитесь в каталог, чтобы посмотреть актуальную цену.</p>
       : accept.error && <ErrorPlate error={accept.error} title='Не удалось создать заявку' />}
   </div>}</FinancingForm>;
 }
@@ -38,14 +38,14 @@ function Checkout({ token, order, agentName, applicationId }: { token: string; o
   };
 
   return <Page title='Оформление заказа' actions={<Link to='/shop'>К каталогу</Link>}>
-    <div className='sc-grid sc-grid--2'>
+    <div className='sc-grid sc-grid--2 order-checkout-grid'>
       <OrderSummary order={order} agentName={agentName} showDeadline={!applicationId && order.paymentStatus !== 'PAID'} />
       {order.paymentStatus === 'PAID'
         ? <OrderInvoice order={order} />
         : <Card title='Способ оплаты'><div className='sc-stack'>
           <div className='sc-row'>
-            <Button size={40} view={mode === 'invoice' ? 'primary' : 'secondary'} onClick={() => setQuery({ mode: 'invoice' })}>Оплатить по счёту</Button>
-            <Button size={40} view={mode === 'credit' ? 'primary' : 'secondary'} onClick={() => setQuery({ mode: 'credit' })}>Рассчитать кредит</Button>
+            <Button size={40} aria-pressed={mode === 'invoice'} view={mode === 'invoice' ? 'accent' : 'secondary'} onClick={() => setQuery({ mode: 'invoice' })}>Оплатить по счёту</Button>
+            <Button size={40} aria-pressed={mode === 'credit'} view={mode === 'credit' ? 'accent' : 'secondary'} onClick={() => setQuery({ mode: 'credit' })}>Рассчитать кредит</Button>
           </div>
           {mode === 'credit' && applicationId && <div className='sc-stack'>
             <p>По заказу уже создана заявка.</p><Link to={'/applications/' + applicationId}>Открыть мою заявку</Link>
@@ -69,7 +69,7 @@ function OrderLanding({ token }: { token: string }) {
   if (!preview.data || preview.error) {
     const unavailable = preview.error instanceof ApiError && [403, 404, 410].includes(preview.error.status);
     return <Page title={unavailable ? 'Заказ недоступен' : 'Заказ'}><Card><div className='sc-stack'>
-      {unavailable ? <p>Срок предложения мог истечь. Запросите актуальный заказ у продавца. Если вы уже начали заявку, откройте свой кабинет.</p>
+      {unavailable ? <p className='sc-error-message'>Срок предложения мог истечь. Запросите актуальный заказ у продавца. Если вы уже начали заявку, откройте свой кабинет.</p>
         : <><ErrorPlate error={preview.error} title='Не удалось загрузить заказ' />
           <Button view='secondary' onClick={() => void preview.refetch()}>Загрузить ещё раз</Button></>}
       <div className='sc-row'><Link to='/applications'>Мои заявки</Link><Link to='/shop'>К каталогу</Link></div>

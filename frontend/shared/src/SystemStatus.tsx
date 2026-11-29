@@ -15,14 +15,15 @@ export function SystemStatus({ status, onRetry }: { status: QueryStatus | 'pause
     message = 'Не удалось загрузить список для быстрого входа.';
   }
 
+  const unavailable = !API_AVAILABLE || status === 'paused' || status === 'error';
   return (
-    <footer className='sc-login__footer' role='status'>
-      <Typography.Text view='primary-small' color={status === 'error' ? 'negative' : 'secondary'}>
+    <div className={unavailable ? 'sc-login__status sc-error-message' : 'sc-login__status'} role='status'>
+      <Typography.Text view='primary-small' color={unavailable ? 'negative' : 'secondary'}>
         {message}
       </Typography.Text>
       {API_AVAILABLE && status === 'error' && (
         <Button view='secondary' size={32} onClick={onRetry}>Повторить загрузку</Button>
       )}
-    </footer>
+    </div>
   );
 }

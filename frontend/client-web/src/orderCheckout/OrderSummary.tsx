@@ -45,7 +45,7 @@ function InvoiceCopy({ order }: { order: Order }) {
   };
   return <div className='sc-stack'>
     <div><Button size={40} view='secondary' onClick={() => void copy()}>Скопировать реквизиты</Button></div>
-    <span role='status'>{feedback === 'copied' ? 'Реквизиты скопированы' :
+    <span role='status' className={feedback === 'manual' ? 'sc-error-message' : undefined}>{feedback === 'copied' ? 'Реквизиты скопированы' :
       feedback === 'manual' ? 'Браузер ограничил копирование. Выберите текст ниже и скопируйте вручную.' : ''}</span>
     {feedback === 'manual' && <label className='order-field'>Реквизиты для копирования
       <textarea className='order-choice order-url' readOnly rows={7} value={details} onFocus={(e) => e.target.select()} />

@@ -35,7 +35,7 @@ export function DocumentUpload({ appId, onUploaded }: { appId: string; onUploade
           aria-label='Загрузить документы'
           accept={ACCEPT}
           multiple
-          hidden
+          className='sc-dropzone__input'
           disabled={busy}
           onChange={(e) => {
             void uploadFiles(e.target.files);
@@ -54,6 +54,7 @@ export function DocumentUpload({ appId, onUploaded }: { appId: string; onUploade
           <Button view='text' size={40} disabled={busy} onClick={() => void attachDocument({ form: 'TEST_REVENUE', format: 'pdf' })}>Прикрепить тестовый файл</Button>
         </div>
       </div>}
+      {accounting.error && <ErrorPlate error={accounting.error} title='Не удалось загрузить список документов из бухгалтерии' />}
       {sample.error && <ErrorPlate error={sample.error} title='Не удалось скачать тестовый файл' />}
       {sources.length > 0 && (
         <div className='sc-upload__accounting'>

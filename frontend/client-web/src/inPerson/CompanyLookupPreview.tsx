@@ -12,10 +12,10 @@ function RegistryResult({ state, valid, onRetry }: Props) {
   if (!valid) return <p>Введите ИНН, чтобы увидеть сведения из реестра.</p>;
   if (state.status === 'idle' || state.status === 'loading') return <p role='status'>Ищем сведения по ИНН…</p>;
   if (state.status === 'error') {
-    if (state.error.code === 'REGISTRY_NOT_FOUND') return <p role='status'>Бизнес с таким ИНН не найден</p>;
-    if (state.error.code === 'BAD_INN') return <p role='status'>Проверьте цифры ИНН и введите его ещё раз.</p>;
+    if (state.error.code === 'REGISTRY_NOT_FOUND') return <p className='sc-error-message' role='status'>Бизнес с таким ИНН не найден</p>;
+    if (state.error.code === 'BAD_INN') return <p className='sc-error-message' role='status'>Проверьте цифры ИНН и введите его ещё раз.</p>;
     return <>
-      <p role='status'>Не удалось получить сведения о бизнесе</p>
+      <p className='sc-error-message' role='status'>Не удалось получить сведения о бизнесе</p>
       <Button type='button' view='secondary' size={32} onClick={onRetry}>Повторить поиск</Button>
     </>;
   }
@@ -29,7 +29,7 @@ function RegistryResult({ state, valid, onRetry }: Props) {
       <Fact label='ИНН'>{company.inn}</Fact>
       <Fact label={company.kind === 'UL' ? 'ОГРН' : 'ОГРНИП'}>{company.ogrn}</Fact>
     </div>
-    {!company.active && <p>Оформление доступно только для действующего бизнеса.</p>}
+    {!company.active && <p className='sc-error-message'>Оформление доступно только для действующего бизнеса.</p>}
   </>;
 }
 

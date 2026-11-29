@@ -121,7 +121,7 @@ function OfferActions({ appId, canAccept, canDecline }: { appId: string; canAcce
         <div className='sc-stack'>
           <Plate view='attention' title='Отказаться от предложения?'>Заявка будет закрыта. Причину можно не указывать.</Plate>
           <label className='sc-muted' htmlFor={`decline-reason-${appId}`}>Что не подошло?</label>
-          <select id={`decline-reason-${appId}`} value={reason} onChange={(e) => setReason(e.target.value)}>
+          <select className='sc-decline-reason' id={`decline-reason-${appId}`} value={reason} onChange={(e) => setReason(e.target.value)}>
             <option value=''>Не указывать</option>
             <option value='amount'>Сумма</option>
             <option value='rate'>Ставка</option>

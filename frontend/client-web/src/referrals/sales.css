@@ -73,12 +73,25 @@
   .sales-insights { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
-  .sales-workspace .sigma-header { flex-wrap: wrap; gap: 12px; }
-  .sales-workspace .sigma-actions { justify-content: flex-end; width: 100%; }
+  .sales-workspace .sigma-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 4px 12px;
+    padding-bottom: 12px;
+  }
+  .sales-workspace .sigma-actions { display: contents; }
+  .sales-workspace .sigma-actions > span {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    font-size: 14px;
+    color: var(--sc-text-secondary);
+    overflow-wrap: anywhere;
+  }
   .sales-nav { gap: 6px; }
   .sales-nav a { padding: 10px 12px; font-size: 12px; }
   .sales-metrics { grid-template-columns: 1fr; gap: 10px; }
   .sales-earnings { display: flex; }
+  .sales-earnings__amount { align-self: flex-start; }
   .sales-metric { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 20px; }
   .sales-metric > strong { grid-column: 2; grid-row: 1 / 3; align-self: center; }
   .sales-metric > small { grid-column: 1; }

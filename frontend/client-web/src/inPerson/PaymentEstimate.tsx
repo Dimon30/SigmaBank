@@ -20,7 +20,7 @@ export function PaymentEstimate({ code, amount, termMonths }: { code: string; am
   });
   if (!current || quote.isPending) return <p role='status'>Рассчитываем ориентировочный платёж…</p>;
   if (quote.isError) return <div className='sc-stack'>
-    <p role='status'>Расчёт платежа временно недоступен. Заказ можно сохранить.</p>
+    <p className='sc-error-message' role='status'>Расчёт платежа временно недоступен. Заказ можно сохранить.</p>
     <div><Button type='button' size={32} view='secondary' onClick={() => void quote.refetch()}>Повторить расчёт</Button></div>
   </div>;
   return <div aria-live='polite'>

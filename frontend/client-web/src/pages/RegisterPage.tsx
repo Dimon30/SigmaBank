@@ -5,7 +5,7 @@ import { PasswordInput } from '@alfalab/core-components-password-input';
 import { Plate } from '@alfalab/core-components-plate';
 import { Select } from '@alfalab/core-components-select';
 import { Typography } from '@alfalab/core-components-typography';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import {
   ApiError,
@@ -72,9 +72,25 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
 
   useEffect(() => { if (!user && form.inn) void lookup(true); }, []);
 
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusAfterSubmit = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusAfterSubmit.current || isSubmitting) return;
+    focusAfterSubmit.current = false;
+    const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (first) {
+      first.focus({ preventScroll: true });
+      first.scrollIntoView({ block: 'center', inline: 'nearest' });
+    }
+  }, [problems, isSubmitting]);
+
   if (user) return <Navigate to={destinations.success} replace />;
 
   const problem = (field: string) => problems.find((p) => p.field === field)?.message;
+  const fieldError = (field: string) => {
+    const message = problem(field);
+    return { error: message, 'aria-invalid': Boolean(message) };
+  };
   const set = (patch: Partial<RegistrationRequest>) => {
     const { password, personalDataConsent, authorityConfirmed, ...text } = patch;
     setFields(current => ({ ...current, ...text }));
@@ -117,10 +133,12 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
     e.preventDefault();
     if (!API_AVAILABLE || submitting.current) return;
     if (!passportSpread) {
+      focusAfterSubmit.current = true;
       setProblems((ps) => [...ps.filter((p) => p.field !== 'passportSpread'), { field: 'passportSpread', message: 'Загрузите одно фото разворота паспорта со страницами 2 и 3' }]);
       return;
     }
     if (form.password !== repeat) {
+      focusAfterSubmit.current = true;
       setProblems((ps) => [...ps, { field: 'repeat', message: 'Пароли не совпадают' }]);
       return;
     }
@@ -139,6 +157,7 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
     } catch (err) {
       const details = err instanceof ApiError ? fieldProblems(err.details) : [];
       if (err instanceof ApiError && details.length > 0) {
+        focusAfterSubmit.current = true;
         setProblems(details);
         setError(err.code === 'VALIDATION_ERROR' ? 'Проверьте поля, отмеченные красным' : err.message);
       } else {
@@ -161,8 +180,8 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
         <span className='sc-brand__name'>SigmaBank</span>
         <span className='sc-brand__product'>Кредитный кабинет</span>
       </div>
-      <form className='sc-card sc-register__form' onSubmit={submit} noValidate>
-        {!API_AVAILABLE && <Plate view='attention' title='Сервер кабинета не подключён'>Регистрация временно недоступна.</Plate>}
+      <form ref={formRef} className='sc-card sc-register__form' onSubmit={submit} noValidate>
+        {!API_AVAILABLE && <Plate view='negative' title='Сервер кабинета не подключён'>Регистрация временно недоступна.</Plate>}
         <Typography.Title tag='h1' view='small' font='system' weight='bold'>
           Регистрация в SigmaBank
         </Typography.Title>
@@ -182,6 +201,7 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
               inputMode='numeric'
               maxLength={12}
               value={form.inn}
+              aria-invalid={Boolean(problem('inn')) || registry.status === 'error'}
               error={problem('inn') ?? (registry.status === 'error' ? registry.error.message : undefined)}
               onChange={(_, { value }) => {
                 reset();
@@ -212,15 +232,15 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
                 2. Представитель компании
               </Typography.Title>
               <div className='sc-grid sc-grid--3'>
-                <Input label='Фамилия' block disabled={busy === 'submit'} value={form.lastName} error={problem('lastName')} autoComplete='family-name' onChange={(_, { value }) => set({ lastName: value })} />
-                <Input label='Имя' block disabled={busy === 'submit'} value={form.firstName} error={problem('firstName')} autoComplete='given-name' onChange={(_, { value }) => set({ firstName: value })} />
+                <Input label='Фамилия' block disabled={busy === 'submit'} value={form.lastName} {...fieldError('lastName')} autoComplete='family-name' onChange={(_, { value }) => set({ lastName: value })} />
+                <Input label='Имя' block disabled={busy === 'submit'} value={form.firstName} {...fieldError('firstName')} autoComplete='given-name' onChange={(_, { value }) => set({ firstName: value })} />
                 <Input
                   label='Отчество'
                   hint='Если есть'
                   block
                   disabled={busy === 'submit'}
                   value={form.middleName ?? ''}
-                  error={problem('middleName')}
+                  {...fieldError('middleName')}
                   autoComplete='additional-name'
                   onChange={(_, { value }) => set({ middleName: value })}
                 />
@@ -232,7 +252,8 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
                   disabled={busy === 'submit'}
                   options={[...company.positions.map((p) => ({ key: p, content: p })), { key: '__other', content: 'Другое' }]}
                   selected={otherPosition ? '__other' : form.position || null}
-                  {...(problem('position') ? { error: problem('position') } : {})}
+                  fieldProps={{ 'aria-invalid': !otherPosition && Boolean(problem('position')) }}
+                  {...(!otherPosition && problem('position') ? { error: problem('position') } : {})}
                   onChange={({ selected }) => {
                     if (!selected) return;
                     const other = selected.key === '__other';
@@ -247,13 +268,13 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
                   block
                   disabled={busy === 'submit'}
                   value={form.phone}
-                  error={problem('phone')}
+                  {...fieldError('phone')}
                   autoComplete='tel'
                   onChange={(value) => set({ phone: value })}
                 />
-                <Input label='Email' block disabled={busy === 'submit'} inputMode='email' value={form.email} error={problem('email')} autoComplete='email' onChange={(_, { value }) => set({ email: value })} />
+                <Input label='Email' block disabled={busy === 'submit'} inputMode='email' value={form.email} {...fieldError('email')} autoComplete='email' onChange={(_, { value }) => set({ email: value })} />
               </div>
-              {otherPosition && <Input label='Укажите должность' block disabled={busy === 'submit'} value={form.position} maxLength={100} error={problem('position')} autoComplete='organization-title' onChange={(_, { value }) => set({ position: value })} />}
+              {otherPosition && <Input label='Укажите должность' block disabled={busy === 'submit'} value={form.position} maxLength={100} {...fieldError('position')} autoComplete='organization-title' onChange={(_, { value }) => set({ position: value })} />}
             </section>
 
             <section className='sc-register__section'>
@@ -266,13 +287,13 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
               <div className='sc-passport-upload'>
                 <label className='sc-passport-upload__field'>
                   <span>Разворот паспорта — страницы 2 и 3</span>
-                  <input type='file' accept='image/jpeg,image/png' capture='environment' disabled={busy === 'submit'} onChange={(event) => {
+                  <input type='file' aria-invalid={Boolean(problem('passportSpread'))} aria-describedby={problem('passportSpread') ? 'passport-spread-error' : undefined} accept='image/jpeg,image/png' capture='environment' disabled={busy === 'submit'} onChange={(event) => {
                     const file = event.currentTarget.files?.[0] ?? null;
                     setPassportSpread(file);
                     setProblems((ps) => ps.filter((p) => p.field !== 'passportSpread'));
                   }} />
                   {passportSpread && <small>{passportSpread.name}</small>}
-                  {problem('passportSpread') && <small className='sc-passport-upload__error'>{problem('passportSpread')}</small>}
+                  {problem('passportSpread') && <small id='passport-spread-error' className='sc-passport-upload__error'>{problem('passportSpread')}</small>}
                 </label>
               </div>
               <Typography.Text view='secondary-small' color='secondary' tag='p'>
@@ -291,7 +312,7 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
                   block
                   disabled={busy === 'submit'}
                   value={form.login}
-                  error={problem('login')}
+                  {...fieldError('login')}
                   autoComplete='username'
                   onChange={(_, { value }) => set({ login: value.trim() })}
                 />
@@ -301,7 +322,7 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
                   block
                   disabled={busy === 'submit'}
                   value={form.password}
-                  error={problem('password')}
+                  {...fieldError('password')}
                   autoComplete='new-password'
                   onChange={(_, { value }) => set({ password: value })}
                 />
@@ -310,7 +331,7 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
                   block
                   disabled={busy === 'submit'}
                   value={repeat}
-                  error={problem('repeat')}
+                  {...fieldError('repeat')}
                   autoComplete='new-password'
                   onChange={(_, { value }) => {
                     setRepeat(value);
@@ -328,14 +349,14 @@ export function RegisterPage({ successPath, loginPath }: { successPath?: string;
                 label='Даю согласие на обработку персональных данных для проверки заявки. Фото паспорта хранится в зашифрованном виде.'
                 disabled={busy === 'submit'}
                 checked={form.personalDataConsent}
-                error={problem('personalDataConsent')}
+                {...fieldError('personalDataConsent')}
                 onChange={(_, { checked }) => set({ personalDataConsent: checked })}
               />
               <Checkbox
                 label='Подтверждаю, что вправе действовать от имени компании'
                 disabled={busy === 'submit'}
                 checked={form.authorityConfirmed}
-                error={problem('authorityConfirmed')}
+                {...fieldError('authorityConfirmed')}
                 onChange={(_, { checked }) => set({ authorityConfirmed: checked })}
               />
             </section>

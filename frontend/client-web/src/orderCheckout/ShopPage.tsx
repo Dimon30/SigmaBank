@@ -31,7 +31,7 @@ export function ShopPage() {
     <main className='store-wrap store-main'>
       {catalog.error || (!catalog.isPending && !base) ? <div className='sc-card sc-stack'>
         {catalog.error ? <ErrorPlate error={catalog.error} title='Не удалось загрузить каталог' />
-          : <p role='status'>Состав и цены сейчас недоступны. Обновите каталог.</p>}
+          : <p className='sc-error-message' role='status'>Состав и цены сейчас недоступны. Обновите каталог.</p>}
         <div><Button view='secondary' onClick={() => void catalog.refetch()}>Повторить загрузку</Button></div>
       </div> : <article className='store-product'>
         <div className='store-photo'>

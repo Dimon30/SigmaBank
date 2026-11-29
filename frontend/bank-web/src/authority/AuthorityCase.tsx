@@ -20,7 +20,7 @@ export function AuthorityCase({ record }: { record: CompanyAuthorityCase }) {
     <Card title={record.companyName}>
       <div className='sc-stack'>
         <p>ИНН {record.inn} · {record.representativeName}{record.position && ` · ${record.position}`}</p>
-        <label className='sc-row'>
+        <label className='sc-authority-check'>
           <input type='checkbox' checked={checked} onChange={event => setChecked(event.target.checked)} />
           {revoke ? 'Подтверждаю отзыв полномочий' : 'Полномочия представителя проверены банком'}
         </label>

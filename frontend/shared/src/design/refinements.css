@@ -246,11 +246,6 @@ body::after {
   --form-control-disabled-bg-color: #282828;
   --form-control-disabled-color: #969696;
   --form-control-disabled-filled-label-color: #969696;
-  --form-control-error-bg-color: #362c29;
-  --form-control-error-color: #ffb4a5;
-  --form-control-error-label-color: var(--sc-text-secondary);
-  --form-control-error-shadow: inset 0 0 0 2px #f58b7a;
-  --form-control-focus-error-shadow: var(--form-control-error-shadow);
   --input-color: var(--sigma-text);
   --input-placeholder-color: var(--sc-text-secondary);
   --input-with-label-placeholder-color: var(--sc-text-secondary);
@@ -386,13 +381,12 @@ body::after {
   --color-light-accent-primary: var(--sc-accent);
   --button-accent-base-bg-color: var(--sigma-cta);
   --button-accent-color: var(--sigma-cta-text);
+  --button-spinner-static-color: var(--sigma-cta-text);
 }
 :root[data-theme=dark] {
   --button-secondary-base-bg-color: #373737;
   --color-light-status-muted-attention: #3b3026;
   --color-light-status-attention: #e3b07d;
-  --color-light-status-muted-negative: #402a28;
-  --color-light-status-negative: #f0a091;
   --button-secondary-hover-bg-color: #434343;
   --button-secondary-active-bg-color: #303030;
   --button-secondary-color: var(--sigma-text);
@@ -406,4 +400,53 @@ body::after {
   --color-light-decorative-text-orange: #f3c698;
   --color-light-decorative-muted-alt-red: #472f2e;
   --color-light-decorative-text-red: #ffb4a5;
+}
+
+/* Публичная страница и переключатель темы делят верхнюю строку. */
+.sigma-public-theme ~ .sc-page > .sc-page__head {
+  padding-inline-end: 64px;
+}
+
+.sc-page__head > *,
+.sc-card__head > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1100px) {
+  .sigma-bank-header {
+    flex-wrap: wrap;
+  }
+  .sigma-bank-header .sigma-actions {
+    margin-inline-start: auto;
+  }
+  .sigma-bank-header .sigma-nav {
+    order: 3;
+    flex: 1 0 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  }
+  .sigma-bank-header .sigma-nav-link {
+    display: grid;
+    place-items: center;
+    text-align: center;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 570px) {
+  .sigma-bank-header .sigma-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sigma-bank-header .sigma-nav-link {
+    padding: 10px 6px;
+    min-height: 44px;
+  }
+  .sigma-public-theme ~ .sc-page {
+    padding-top: 78px;
+  }
+  .sigma-public-theme ~ .sc-page > .sc-page__head {
+    padding-inline-end: 0;
+  }
 }
