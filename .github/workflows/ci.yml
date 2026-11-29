@@ -9,7 +9,8 @@ on:
 
 concurrency:
   group: ci-${{ github.event.pull_request.head.ref || github.ref_name }}
-  cancel-in-progress: true
+  # Новый push в dev не должен прерывать уже начавшуюся доставку.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/dev' }}
 
 jobs:
   changes:
@@ -304,3 +305,16 @@ jobs:
           pnpm install --frozen-lockfile
       - name: Отдельный бенчмарк
         run: python3 scripts/metrics/manage.py benchmark --no-upload
+
+  deploy:
+    name: Доставка после проверок
+    needs: [changes, backend, frontend, tooling, docs, integration, monitoring-tests, metrics, benchmark]
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/dev' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      needs.changes.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit
