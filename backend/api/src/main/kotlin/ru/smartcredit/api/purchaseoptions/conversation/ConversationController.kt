@@ -38,7 +38,7 @@ class ConversationController internal constructor(private val turns: Conversatio
         // Model calls are outside both database transactions; all material facts and rights are rechecked in append.
         val ranked = advisor.recommend(options, priorities)
         val turn = TurnBody(ConversationKey(user.requireCompany(), id), request.version + 1, request.requestId, user.id,
-            requireNotNull(options.revision), user.name, request.text, advisor.reply(ranked), priorities)
+            requireNotNull(options.termsRevision), user.name, request.text, advisor.reply(ranked), priorities)
         return turns.append(user, id, request, turn)
     }
 }

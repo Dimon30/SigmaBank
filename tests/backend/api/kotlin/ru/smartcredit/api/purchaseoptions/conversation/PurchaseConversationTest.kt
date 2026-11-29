@@ -49,8 +49,13 @@ class PurchaseConversationTest : ApiTest() {
         assertThat(ciphertext.toString(Charsets.UTF_8)).doesNotContain(question, owner.name, "автоподач")
 
         assertThat(chat.history(jwt(peer), id)).isEqualTo(initial)
+        val openQuote = purchases.raw(owner, id)
+        val oldChoice = PurchaseSelectionRequest(requireNotNull(openQuote.revision), openQuote.options.last().id)
         val second = chat.ask(jwt(peer), id, ConversationRequest(UUID.randomUUID(), "Могу вложить максимум 3 млн ₽ своих", 1))
-        assertThat(second.messages).hasSize(4)
+        assertThat(second.messages).hasSize(4).noneMatch { it.stale }
+        val staleSelection = assertThrows<ApiException> { purchases.select(owner, id, UUID.randomUUID(), oldChoice) }
+        assertThat(staleSelection.code).isEqualTo("PURCHASE_OPTIONS_CHANGED")
+        assertThat(purchases.raw(owner, id).selectedId).isNull()
         assertThat(second.messages[2].authorName).isEqualTo(peer.name)
         assertThat(second.messages.last().text.replace(' ', ' ')).contains("4 000 000")
         assertThat(advisor.rank(owner, id, purchases.raw(owner, id)).options).isEmpty()
@@ -109,6 +114,10 @@ class PurchaseConversationTest : ApiTest() {
         } finally { pool.shutdownNow() }
         assertThat(chat.history(jwt(owner), id).messages).hasSize(8)
         assertThat(purchases.raw(owner, id).historyAvailable).isTrue()
+        jdbc.sql("update purchase_option_turns set created_at=now()-interval '100 days' where application_id=:id and turn_no < 4")
+            .param("id", id).update()
+        retention.expire()
+        assertThat(chat.history(jwt(owner), id).messages).hasSize(8)
         jdbc.sql("update purchase_option_turns set created_at=now()-interval '100 days' where application_id=:id").param("id", id).update()
         retention.expire()
         assertThat(chat.history(jwt(owner), id).messages).isEmpty()

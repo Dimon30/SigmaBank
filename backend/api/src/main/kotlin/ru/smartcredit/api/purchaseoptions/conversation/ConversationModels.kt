@@ -17,6 +17,7 @@ internal data class PurchasePriorities(
     val required: Map<String, Int> = emptyMap(),
     val omitted: Set<String> = emptySet(),
     val keepFull: Boolean = false,
+    val maxQuantities: Map<String, Int> = emptyMap(),
 )
 
 internal data class ConversationKey(val companyId: UUID, val applicationId: UUID)

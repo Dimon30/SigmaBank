@@ -1,5 +1,6 @@
 package ru.smartcredit.api.purchaseoptions
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import ru.smartcredit.api.checkout.OrderLine
 import ru.smartcredit.api.checkout.AdjustmentRole
 import java.math.BigDecimal
@@ -32,6 +33,7 @@ data class PurchaseOptionsView(
     val historyAvailable: Boolean = false,
     val advice: String? = null,
     val itemRules: Map<String, PurchaseItemRule> = emptyMap(),
+    @get:JsonIgnore val termsRevision: String? = revision,
 )
 
 data class PurchaseSelectionRequest(val revision: String, val optionId: String)

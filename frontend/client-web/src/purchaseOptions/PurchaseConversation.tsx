@@ -5,13 +5,16 @@ import { ApiError, ErrorPlate, Loading, formatDateTime, requestId, useAuth } fro
 import { useEffect, useRef, useState } from 'react';
 import { sendMessage, useConversation } from './api';
 
-export function PurchaseConversation({ id, refreshOptions, close }: {
-  id: string; refreshOptions: () => Promise<void>; close: () => void;
+export function PurchaseConversation({ id, refreshOptions, onAccessDenied, close }: {
+  id: string; refreshOptions: () => Promise<void>; onAccessDenied: () => Promise<void>; close: () => void;
 }) {
   const { api } = useAuth();
   const cache = useQueryClient();
   const { key, query } = useConversation(id);
   const [text, setText] = useState('');
+  useEffect(() => {
+    if (query.error instanceof ApiError && [403, 404].includes(query.error.status)) void onAccessDenied();
+  }, [query.error, onAccessDenied]);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, []);
   const attempt = useRef<{ id: string; text: string; version: number } | null>(null);
@@ -30,12 +33,18 @@ export function PurchaseConversation({ id, refreshOptions, close }: {
       attempt.current = null;
       setText('');
       await cache.cancelQueries({ queryKey: key });
+      lastVersion.current = history.version;
       cache.setQueryData(key, history);
+      void refreshOptions();
     },
     onError: async error => {
-      if (error instanceof ApiError && [403, 404, 409].includes(error.status)) {
+      if (!(error instanceof ApiError)) return;
+      if ([403, 404].includes(error.status)) {
         attempt.current = null;
-        await query.refetch();
+        await onAccessDenied();
+      } else if (error.status === 409) {
+        attempt.current = null;
+        await Promise.all([query.refetch(), error.code === 'PURCHASE_CHANGED' && refreshOptions()]);
       }
     },
   });
@@ -62,7 +71,7 @@ export function PurchaseConversation({ id, refreshOptions, close }: {
             {message.stale && message.role === 'ASSISTANT' && <small>Условия изменились</small>}
           </li>)}</ol>
         {history.writable ? <form className='sc-stack' onSubmit={event => { event.preventDefault(); post(); }}>
-          <Textarea aria-label='Что важно сохранить в заказе?' label='Что важно сохранить в заказе?' maxLength={1000} value={text} disabled={send.isPending}
+          <Textarea aria-label='Что важно сохранить в заказе?' label='Что важно сохранить в заказе?' maxLength={1000} allowOverflow={false} showCounter value={text} disabled={send.isPending}
             onChange={event => { setText(event.target.value); send.reset(); }} />
           <div><Button type='submit' view='accent' size={40} loading={send.isPending} disabled={!text.trim()}>
             Отправить сообщение</Button></div>

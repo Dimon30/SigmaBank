@@ -28,6 +28,11 @@ export function PurchaseOptions({ id, standalone = false }: { id: string; standa
   const refreshOptions = useCallback(async () => {
     await cache.invalidateQueries({ queryKey: ['purchase-options'] });
   }, [cache]);
+  const onAccessDenied = async () => {
+    setChatOpen(false);
+    setConfirmation(null);
+    await cache.resetQueries({ queryKey: key, exact: true });
+  };
   const select = useMutation({
     mutationFn: (choice: Confirmation) => selectPurchase(api, id, choice.revision, choice.optionId, choice.requestKey),
     onSuccess: async result => {
@@ -38,7 +43,10 @@ export function PurchaseOptions({ id, standalone = false }: { id: string; standa
         .map(queryKey => cache.invalidateQueries({ queryKey })));
     },
     onError: async error => {
-      if (error instanceof ApiError && [403, 404, 409].includes(error.status)) {
+      if (!(error instanceof ApiError)) return;
+      if ([403, 404].includes(error.status)) {
+        await onAccessDenied();
+      } else if (error.status === 409) {
         setConfirmation(null);
         await refreshOptions();
       }
@@ -57,10 +65,10 @@ export function PurchaseOptions({ id, standalone = false }: { id: string; standa
     ? data.options.find(option => option.id === confirmation.optionId) : null;
   return <section aria-label='Комплектации заказа' className='sc-stack purchase-options'>
     <h3>Комплектации заказа</h3>
-    {data.offerAmountRub != null && <p>Предложение банка · {formatMoney(data.offerAmountRub)}</p>}
+    {data.offerAmountRub != null && <p>Предложение банка · {formatMoney(data.offerAmountRub, 2)}</p>}
     {data.available && !data.canSelect && <p>Вы можете обсудить варианты. Состав заказа подтверждает заявитель.</p>}
     {data.advice && <p role='status'>{data.advice}</p>}
-    {chatOpen && <PurchaseConversation id={id} refreshOptions={refreshOptions} close={closeChat} />}
+    {chatOpen && <PurchaseConversation id={id} refreshOptions={refreshOptions} onAccessDenied={onAccessDenied} close={closeChat} />}
     <div className='purchase-grid'>{data.options.map(option =>
       <OptionCard key={option.id} option={option} selected={data.selectedId === option.id}
         canSelect={data.canSelect && !!data.revision && !select.isPending}
@@ -73,7 +81,7 @@ export function PurchaseOptions({ id, standalone = false }: { id: string; standa
     {activeChoice && confirmation && <section aria-label='Подтверждение комплектации' className='purchase-review sc-stack'>
       <h4>Подтвердите состав заказа</h4>
       <ul>{activeChoice.items.map(item => <li key={item.sku}>{item.name} · {item.quantity} шт.</li>)}</ul>
-      <p>Итого {formatMoney(activeChoice.totalRub)} · собственные средства {formatMoney(activeChoice.ownFundsRub)}</p>
+      <p>Итого {formatMoney(activeChoice.totalRub, 2)} · собственные средства {formatMoney(activeChoice.ownFundsRub, 2)}</p>
       <div className='sc-row'>
         <Button size={40} view='accent' loading={select.isPending} onClick={() => select.mutate(confirmation)}>Подтвердить комплектацию</Button>
         <Button size={40} view='secondary' disabled={select.isPending} onClick={() => setConfirmation(null)}>Отмена</Button>

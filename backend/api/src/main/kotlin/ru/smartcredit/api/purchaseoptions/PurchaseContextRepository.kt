@@ -12,7 +12,7 @@ internal data class PurchaseContext(
     val orderId: UUID, val applicantId: UUID, val applicationVersion: Long, val lines: List<OrderLine>,
     val total: BigDecimal, val planned: BigDecimal, val offerId: Long?, val principal: BigDecimal?,
     val equipmentOffer: Boolean, val eligible: Boolean, val selectionVersion: Long, val selectedId: String?,
-    val history: Boolean, val agreed: PurchaseOption?, val offerTerms: String,
+    val latestTurn: UUID?, val agreed: PurchaseOption?, val offerTerms: String,
 )
 
 @Repository
@@ -39,7 +39,8 @@ internal class PurchaseContextRepository(private val jdbc: JdbcClient, private v
         $eligible as eligible, s.id as selection_version, case when s.offer_id = b.id then s.option_id end as option_id,
         s.option_id as agreed_id, s.items as agreed_items, s.total_rub as agreed_total, s.own_funds_rub as agreed_own,
         coalesce(agreed_base.items,o.items) as agreed_original, coalesce(agreed_base.own_funds_rub,o.own_funds_rub) as agreed_plan,
-        $history as has_history $details
+        (select t.request_id from purchase_option_turns t where t.application_id=a.id and t.company_id=a.company_id
+            order by t.turn_no desc limit 1) as latest_turn $details
         left join lateral (select items,own_funds_rub from purchase_option_selections where order_id = o.referral_id
             and offer_id < s.offer_id order by id desc limit 1) agreed_base on true
         where $scope and a.id = :id""")
@@ -48,7 +49,7 @@ internal class PurchaseContextRepository(private val jdbc: JdbcClient, private v
                 rs.getLong("version"), json.readList(rs.getString("items"), OrderLine::class.java),
                 rs.getBigDecimal("total_rub"), rs.getBigDecimal("own_funds_rub"), rs.getObject("offer_id", java.lang.Long::class.java)?.toLong(),
                 rs.getBigDecimal("amount"), rs.getBoolean("equipment_offer"), rs.getBoolean("eligible"),
-                rs.getLong("selection_version"), rs.getString("option_id"), rs.getBoolean("has_history"),
+                rs.getLong("selection_version"), rs.getString("option_id"), rs.getObject("latest_turn", UUID::class.java),
                 rs.getString("agreed_id")?.let { selectedId ->
                     val own = rs.getBigDecimal("agreed_own")
                     val retained = json.readList(rs.getString("agreed_items"), OrderLine::class.java)

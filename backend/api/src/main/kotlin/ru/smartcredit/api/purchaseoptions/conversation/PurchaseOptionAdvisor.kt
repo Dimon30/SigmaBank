@@ -27,6 +27,7 @@ class PurchaseOptionAdvisor internal constructor(private val store: Conversation
             val included = option.items.associate { it.sku to it.quantity }
             (!preferences.keepFull || option.totalRub.compareTo(original) == 0) &&
                 preferences.required.all { (sku, count) -> (included[sku] ?: 0) >= count } &&
+                preferences.maxQuantities.all { (sku, count) -> (included[sku] ?: 0) <= count } &&
                 preferences.omitted.none(included::containsKey)
         }
         val feasible = matching.filter { preferences.maxOwnRub == null || it.ownFundsRub <= preferences.maxOwnRub }

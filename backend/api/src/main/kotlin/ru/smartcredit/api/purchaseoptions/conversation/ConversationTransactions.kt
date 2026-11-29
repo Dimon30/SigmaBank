@@ -26,7 +26,7 @@ internal class ConversationTransactions(private val query: PurchaseOptionsQuery,
         // A concurrent identical delivery can commit between these two reads.
         if (replayed(key, user, request)) return TurnContext(raw, PurchasePriorities(), true)
         val last = recent.lastOrNull()
-        checkOpen(raw, raw.revision, last?.number ?: 0, request)
+        checkOpen(raw, raw.termsRevision, last?.number ?: 0, request)
         return TurnContext(raw, last?.priorities ?: PurchasePriorities(), false, recent.map { it.question })
     }
 
@@ -52,10 +52,10 @@ internal class ConversationTransactions(private val query: PurchaseOptionsQuery,
         return true
     }
 
-    private fun writable(raw: PurchaseOptionsView) = raw.available && raw.revision != null
+    private fun writable(raw: PurchaseOptionsView) = raw.available && raw.termsRevision != null
 
     private fun checkOpen(raw: PurchaseOptionsView, revision: String?, version: Long, request: ConversationRequest) {
-        if (!writable(raw) || raw.revision != revision) throw ConflictException("PURCHASE_CHANGED", "Условия заказа изменились. Обновите расчёт.")
+        if (!writable(raw) || raw.termsRevision != revision) throw ConflictException("PURCHASE_CHANGED", "Условия заказа изменились. Обновите расчёт.")
         if (request.version != version) throw ConflictException("CONVERSATION_CHANGED", "В чате уже есть новое сообщение. Обновите историю.")
     }
 
@@ -63,7 +63,7 @@ internal class ConversationTransactions(private val query: PurchaseOptionsQuery,
         val turns = store.history(key)
         val messages = turns.flatMap { turn ->
             val body = turn.body
-            val stale = body.revision != raw.revision
+            val stale = body.revision != raw.termsRevision
             listOf(
                 ConversationMessage("${body.requestId}:user", ConversationRole.USER, body.authorName, body.question,
                     turn.created, body.revision, stale),

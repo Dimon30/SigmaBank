@@ -13,10 +13,10 @@ export function OptionCard({ option, canSelect, selected, choose }: {
       <ul>{option.deferredItems.map(item => <li key={item.sku}>{item.name} · {item.quantity} шт.</li>)}</ul>
     </div>}
     <dl>
-      <dt>Цена комплектации</dt><dd>{formatMoney(option.totalRub)}</dd>
-      <dt>Собственные средства</dt><dd>{formatMoney(option.ownFundsRub)}</dd>
+      <dt>Цена комплектации</dt><dd>{formatMoney(option.totalRub, 2)}</dd>
+      <dt>Собственные средства</dt><dd>{formatMoney(option.ownFundsRub, 2)}</dd>
     </dl>
-    {option.extraOwnRub > 0 && <p>Сверх запланированного взноса {formatMoney(option.extraOwnRub)}</p>}
+    {option.extraOwnRub > 0 && <p>Сверх запланированного взноса {formatMoney(option.extraOwnRub, 2)}</p>}
     {selected ? <strong>Выбранная комплектация</strong> : canSelect &&
       <Button size={40} view='secondary' onClick={choose}>Выбрать</Button>}
   </article>;

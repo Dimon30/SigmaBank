@@ -47,7 +47,7 @@ class PurchaseOptionsQuery internal constructor(
     private fun view(user: CurrentUser, ctx: PurchaseContext): PurchaseOptionsView {
         if (!ctx.eligible || ctx.principal == null) {
             return PurchaseOptionsView(selectedId = ctx.agreed?.id, options = listOfNotNull(ctx.agreed),
-                historyAvailable = ctx.history)
+                historyAvailable = ctx.latestTurn != null)
         }
         val catalog = EquipmentStore.catalog.items.associateBy { it.sku }
         val rules = ctx.lines.associate { line ->
@@ -57,10 +57,12 @@ class PurchaseOptionsQuery internal constructor(
         // A price, catalogue rule or offer term can become stale independently of the application version.
         val evidence = listOf(ctx.orderId, ctx.applicationVersion, ctx.offerId, ctx.selectionVersion,
             ctx.lines, ctx.total, ctx.planned, ctx.principal, ctx.offerTerms, ctx.equipmentOffer, rules)
-        val revision = PurchaseCombinations.fingerprint(evidence.joinToString("|"))
+        val termsRevision = PurchaseCombinations.fingerprint(evidence.joinToString("|"))
+        // A newly agreed budget invalidates open selection cards while previous chat answers still refer to the same bank terms.
+        val revision = ctx.latestTurn?.let { PurchaseCombinations.fingerprint("$termsRevision|$it") } ?: termsRevision
         val options = PurchaseCombinations.candidates(ctx.lines, ctx.principal, ctx.planned, ctx.equipmentOffer, rules)
         return PurchaseOptionsView(true, revision, ctx.principal, ctx.planned, ctx.total, options, ctx.selectedId,
-            canSelect = ctx.applicantId == user.id, historyAvailable = ctx.history, itemRules = rules)
+            canSelect = ctx.applicantId == user.id, historyAvailable = ctx.latestTurn != null, itemRules = rules, termsRevision = termsRevision)
     }
 
     private fun confirmedCompany(user: CurrentUser): UUID {
