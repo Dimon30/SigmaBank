@@ -29,6 +29,11 @@ import ru.smartcredit.api.assessment.Outcome
 import ru.smartcredit.api.assessment.PolicyDecision
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.auth.UserRepository
+import ru.smartcredit.api.checkout.EquipmentStore
+import ru.smartcredit.api.checkout.OrderSelection
+import ru.smartcredit.api.checkout.SelectedSku
+import ru.smartcredit.api.checkout.usecase.OrderCheckout
+import ru.smartcredit.api.checkout.usecase.OrderReferralFlow
 import ru.smartcredit.api.common.MoneyFormat
 import ru.smartcredit.api.company.CompanyRepository
 import ru.smartcredit.api.contract.disbursement.LoanDisbursementService
@@ -46,6 +51,8 @@ import java.util.UUID
 class ContractTransactionTest : ApiTest() {
     @Autowired private lateinit var signing: ContractSigningService
     @Autowired private lateinit var disbursement: LoanDisbursementService
+    @Autowired private lateinit var checkout: OrderCheckout
+    @Autowired private lateinit var orderFlow: OrderReferralFlow
     @Autowired private lateinit var contracts: ContractRepository
     @Autowired private lateinit var applications: ApplicationRepository
     @Autowired private lateinit var assessments: CreditDecisionRepository
@@ -123,23 +130,25 @@ class ContractTransactionTest : ApiTest() {
     }
 
     @Test
-    fun `commission is capped on signing and disbursement does not re-accrue it`() {
+    fun `store financing credits its merchant once at signing with the agreed cap`() {
         val agent = account("demo-agent")
-        val invitation = legacyReferral(jdbc, agent)
-        val app = acceptedApplication(invitation.token, BigDecimal("20600000"), BigDecimal("22000000"), "WORKING_CAPITAL")
-        val pending = portfolio.list(agent).items.single { it.id == invitation.id }
+        val cart = OrderSelection(listOf(SelectedSku("CNC_BASE", 1), SelectedSku("FEEDER", 1)))
+        val order = checkout.fromStore(UUID.randomUUID(), cart)
+        val draft = orderFlow.accept(owner(), order.token, BigDecimal("1400000"), 24)
+        val app = offerAccepted(draft.applicationId, EquipmentStore.product, BigDecimal("20600000"))
+        val pending = portfolio.list(agent).items.single { it.id == order.order.id }
         assertThat(pending.rewardStatus).isEqualTo(RewardStatus.PENDING)
         assertThat(pending.rewardRub).isNull()
 
         signing.sign(owner(), app.id, "demo1234", UUID.randomUUID().toString())
-        val accrued = portfolio.list(agent).items.single { it.id == invitation.id }
+        val accrued = portfolio.list(agent).items.single { it.id == order.order.id }
         assertThat(accrued.rewardStatus).isEqualTo(RewardStatus.ACCRUED)
         assertThat(accrued.rewardRub).isEqualByComparingTo("100000")
 
         disbursement.disburse(applications.findById(app.id)!!)
         signing.sign(owner(), app.id, "demo1234", UUID.randomUUID().toString())
         assertThat(rewardCount(app.id)).isEqualTo(1)
-        assertThat(portfolio.list(agent).items.single { it.id == invitation.id }.rewardRub).isEqualByComparingTo("100000")
+        assertThat(portfolio.list(agent).items.single { it.id == order.order.id }.rewardRub).isEqualByComparingTo("100000")
     }
 
     @Test
@@ -236,11 +245,9 @@ class ContractTransactionTest : ApiTest() {
     private fun acceptedApplication(
         invitationToken: String? = null,
         signedPrincipal: BigDecimal = BigDecimal("1000000"),
-        requested: BigDecimal = BigDecimal("1000000"),
-        productCode: String = "EXPRESS",
     ): Application {
         val authorization = "Bearer ${tokenFor("demo-coffee")}"
-        val termsJson = """{"productCode":"$productCode","amount":$requested,"termMonths":24,"purpose":"WORKING_CAPITAL"}"""
+        val termsJson = """{"productCode":"EXPRESS","amount":1000000,"termMonths":24,"purpose":"WORKING_CAPITAL"}"""
         val id = if (invitationToken == null) {
             val body = mvc.post("/api/v1/client/applications") {
                 header("Authorization", authorization)
@@ -258,6 +265,10 @@ class ContractTransactionTest : ApiTest() {
             }.andExpect { status { isOk() } }
             draft
         }
+        return offerAccepted(id, "EXPRESS", signedPrincipal)
+    }
+
+    private fun offerAccepted(id: UUID, productCode: String, signedPrincipal: BigDecimal): Application {
         jdbc.sql("update applications set status = 'OFFER_ACCEPTED' where id = :id").param("id", id).update()
         val app = applications.findById(id)!!
         val rate = BigDecimal("25.9")
