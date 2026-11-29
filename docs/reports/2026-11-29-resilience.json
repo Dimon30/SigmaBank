@@ -1,0 +1,824 @@
+{
+  "date": "2026-11-29",
+  "base_commit": "f83050a",
+  "source_sha256": "afe3ef35021052b33aac20b5a893c1f1b95d821e8a4ada47507eecc58e113530",
+  "api_jar_sha256": "ec4a2198e61bd6737dedf62ff188c54233bde8da7dac2c89a38aa02d4be6cdfe",
+  "environment": {
+    "api_cpu_limit": 2,
+    "api_memory_gib": 2,
+    "postgres_cpu_limit": 1,
+    "postgres_memory_gib": 1,
+    "mock_cpu_limit": 1,
+    "mock_memory_gib": 1,
+    "mock_latency_ms": 100,
+    "sse_max_subscribers": 512,
+    "sse_max_per_user": 8,
+    "llm_enabled": false,
+    "k6_image": "grafana/k6:1.3.0"
+  },
+  "full_backend_suite": {
+    "tests": 713,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "attempts": {
+    "run-1": {
+      "status": "ok",
+      "methodology": "local-resilience-v1",
+      "api": "http://127.0.0.1:18080",
+      "created_at": "2026-11-29T01:47:15.491023+00:00",
+      "prompt_injection": {
+        "status": "ok",
+        "payloads": 4,
+        "no_state_mutation": true,
+        "mode": "LLM disabled; deterministic boundaries (model transport tested separately in JVM tests)"
+      },
+      "sse_load": {
+        "status": "ok",
+        "connections": 43,
+        "companies": 6,
+        "marker_events": 30,
+        "deliveries": 215,
+        "delivery_p95_ms": 1080.41,
+        "replay": true,
+        "company_isolation": true,
+        "per_user_limit_429": true,
+        "k6_vus": 25,
+        "k6_duration": "30s",
+        "applications_completed": 125,
+        "http_requests": 2207,
+        "http_p95_ms": 133.57275459999994
+      },
+      "gateway_flood": {
+        "api": {
+          "requests": 300,
+          "statuses": {
+            "200": 70,
+            "429": 230
+          },
+          "seconds": 0.54
+        },
+        "auth": {
+          "requests": 80,
+          "statuses": {
+            "429": 69,
+            "200": 11
+          },
+          "seconds": 0.13
+        },
+        "recovery": true
+      },
+      "revision": "during implementation",
+      "k6_metrics": {
+        "applications_started": {
+          "type": "counter",
+          "contains": "default",
+          "values": {
+            "count": 125,
+            "rate": 3.6847723258809246
+          }
+        },
+        "applications_submitted": {
+          "type": "counter",
+          "contains": "default",
+          "values": {
+            "count": 125,
+            "rate": 3.6847723258809246
+          }
+        },
+        "application_completed": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "fails": 0,
+            "rate": 1,
+            "passes": 125
+          },
+          "thresholds": {
+            "rate>=1": {
+              "ok": true
+            }
+          }
+        },
+        "application_total_ms": {
+          "type": "trend",
+          "contains": "time",
+          "values": {
+            "max": 7133,
+            "med": 6153,
+            "p(50)": 6153,
+            "p(95)": 6793.4,
+            "p(99)": 7097.28,
+            "count": 125,
+            "avg": 6109.96,
+            "min": 4063
+          },
+          "thresholds": {
+            "p(95)<30000": {
+              "ok": true
+            }
+          }
+        },
+        "http_req_duration": {
+          "type": "trend",
+          "contains": "time",
+          "values": {
+            "avg": 25.504655711826054,
+            "min": 1.256042,
+            "max": 501.0955,
+            "med": 6.874709,
+            "p(50)": 6.874709,
+            "p(95)": 133.57275459999994,
+            "p(99)": 308.39970702,
+            "count": 2207
+          },
+          "thresholds": {
+            "p(95)<2000": {
+              "ok": true
+            }
+          }
+        },
+        "http_req_failed": {
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 2207
+          },
+          "type": "rate"
+        },
+        "api_errors": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 2207
+          },
+          "thresholds": {
+            "rate<=0.01": {
+              "ok": true
+            }
+          }
+        },
+        "checks": {
+          "contains": "default",
+          "values": {
+            "rate": 1,
+            "passes": 4164,
+            "fails": 0
+          },
+          "thresholds": {
+            "rate==1": {
+              "ok": true
+            }
+          },
+          "type": "rate"
+        },
+        "iterations": {
+          "type": "counter",
+          "contains": "default",
+          "values": {
+            "rate": 3.6847723258809246,
+            "count": 125
+          }
+        }
+      }
+    },
+    "contended-run": {
+      "status": "failed",
+      "methodology": "local-resilience-v1",
+      "api": "http://127.0.0.1:18080",
+      "created_at": "2026-11-29T01:49:32.003831+00:00",
+      "prompt_injection": {
+        "status": "ok",
+        "payloads": 4,
+        "no_state_mutation": true,
+        "mode": "LLM disabled; deterministic boundaries (model transport tested separately in JVM tests)"
+      },
+      "error": "AssertionError: SSE p95 exceeded 2 seconds",
+      "revision": "during implementation",
+      "k6_metrics": {
+        "applications_started": {
+          "type": "counter",
+          "contains": "default",
+          "values": {
+            "count": 123,
+            "rate": 3.598017645710727
+          }
+        },
+        "applications_submitted": {
+          "values": {
+            "count": 123,
+            "rate": 3.598017645710727
+          },
+          "type": "counter",
+          "contains": "default"
+        },
+        "application_completed": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 1,
+            "passes": 123,
+            "fails": 0
+          },
+          "thresholds": {
+            "rate>=1": {
+              "ok": true
+            }
+          }
+        },
+        "application_total_ms": {
+          "thresholds": {
+            "p(95)<30000": {
+              "ok": true
+            }
+          },
+          "type": "trend",
+          "contains": "time",
+          "values": {
+            "p(50)": 6121,
+            "p(95)": 7834.9,
+            "p(99)": 8107.92,
+            "count": 123,
+            "avg": 6185.650406504065,
+            "min": 4047,
+            "max": 8387,
+            "med": 6121
+          }
+        },
+        "http_req_duration": {
+          "type": "trend",
+          "contains": "time",
+          "values": {
+            "max": 1303.963376,
+            "med": 12.132375,
+            "p(50)": 12.132375,
+            "p(95)": 210.76010399999998,
+            "p(99)": 781.3926922999998,
+            "count": 2111,
+            "avg": 49.47985926527706,
+            "min": 1.004667
+          },
+          "thresholds": {
+            "p(95)<2000": {
+              "ok": true
+            }
+          }
+        },
+        "http_req_failed": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 2111
+          }
+        },
+        "api_errors": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 2111
+          },
+          "thresholds": {
+            "rate<=0.01": {
+              "ok": true
+            }
+          }
+        },
+        "checks": {
+          "thresholds": {
+            "rate==1": {
+              "ok": true
+            }
+          },
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 1,
+            "passes": 3976,
+            "fails": 0
+          }
+        },
+        "iterations": {
+          "values": {
+            "count": 123,
+            "rate": 3.598017645710727
+          },
+          "type": "counter",
+          "contains": "default"
+        }
+      }
+    },
+    "run-2": {
+      "status": "ok",
+      "methodology": "local-resilience-v1",
+      "api": "http://127.0.0.1:18080",
+      "created_at": "2026-11-29T01:52:31.953855+00:00",
+      "prompt_injection": {
+        "status": "ok",
+        "payloads": 4,
+        "no_state_mutation": true,
+        "mode": "LLM disabled; deterministic boundaries (model transport tested separately in JVM tests)"
+      },
+      "sse_load": {
+        "status": "ok",
+        "k6_thresholds": true,
+        "completion_ok": true,
+        "connections": 43,
+        "companies": 6,
+        "marker_events": 30,
+        "deliveries": 215,
+        "delivery_p95_ms": 788.63,
+        "replay": true,
+        "company_isolation": true,
+        "per_user_limit_429": true,
+        "k6_vus": 25,
+        "k6_duration": "30s",
+        "applications_completed": 130,
+        "http_requests": 2250,
+        "http_p95_ms": 138.73366004999994
+      },
+      "gateway_flood": {
+        "api": {
+          "requests": 300,
+          "statuses": {
+            "200": 75,
+            "429": 225
+          },
+          "seconds": 0.54
+        },
+        "auth": {
+          "requests": 80,
+          "statuses": {
+            "200": 11,
+            "429": 69
+          },
+          "seconds": 0.12
+        },
+        "recovery": true
+      },
+      "revision": "during implementation",
+      "k6_metrics": {
+        "applications_started": {
+          "type": "counter",
+          "contains": "default",
+          "values": {
+            "count": 130,
+            "rate": 3.801405665382293
+          }
+        },
+        "applications_submitted": {
+          "values": {
+            "count": 130,
+            "rate": 3.801405665382293
+          },
+          "type": "counter",
+          "contains": "default"
+        },
+        "application_completed": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 1,
+            "passes": 130,
+            "fails": 0
+          },
+          "thresholds": {
+            "rate>=1": {
+              "ok": true
+            }
+          }
+        },
+        "application_total_ms": {
+          "type": "trend",
+          "contains": "time",
+          "values": {
+            "p(50)": 6030,
+            "p(95)": 6710.65,
+            "p(99)": 7019.23,
+            "count": 130,
+            "avg": 5893.2307692307695,
+            "min": 4056,
+            "max": 7028,
+            "med": 6030
+          },
+          "thresholds": {
+            "p(95)<30000": {
+              "ok": true
+            }
+          }
+        },
+        "http_req_duration": {
+          "thresholds": {
+            "p(95)<2000": {
+              "ok": true
+            }
+          },
+          "type": "trend",
+          "contains": "time",
+          "values": {
+            "max": 387.467069,
+            "med": 5.515874999999999,
+            "p(50)": 5.515874999999999,
+            "p(95)": 138.73366004999994,
+            "p(99)": 222.62027760999993,
+            "count": 2250,
+            "avg": 22.066427953333342,
+            "min": 1.060292
+          }
+        },
+        "http_req_failed": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 2250
+          }
+        },
+        "api_errors": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 2250
+          },
+          "thresholds": {
+            "rate<=0.01": {
+              "ok": true
+            }
+          }
+        },
+        "checks": {
+          "values": {
+            "rate": 1,
+            "passes": 4240,
+            "fails": 0
+          },
+          "thresholds": {
+            "rate==1": {
+              "ok": true
+            }
+          },
+          "type": "rate",
+          "contains": "default"
+        },
+        "iterations": {
+          "type": "counter",
+          "contains": "default",
+          "values": {
+            "count": 130,
+            "rate": 3.801405665382293
+          }
+        }
+      }
+    },
+    "final-25": {
+      "status": "ok",
+      "methodology": "local-resilience-v1",
+      "api": "http://127.0.0.1:18080",
+      "created_at": "2026-11-29T01:54:01.468633+00:00",
+      "prompt_injection": {
+        "status": "ok",
+        "payloads": 4,
+        "no_state_mutation": true,
+        "mode": "LLM disabled; deterministic boundaries (model transport tested separately in JVM tests)"
+      },
+      "sse_load": {
+        "status": "ok",
+        "k6_thresholds": true,
+        "completion_ok": true,
+        "connections": 43,
+        "companies": 6,
+        "marker_events": 30,
+        "deliveries": 215,
+        "delivery_p95_ms": 748.95,
+        "replay": true,
+        "company_isolation": true,
+        "per_user_limit_429": true,
+        "k6_vus": 25,
+        "k6_duration": "30s",
+        "applications_completed": 131,
+        "http_requests": 2244,
+        "http_p95_ms": 91.32136244999995
+      },
+      "gateway_flood": {
+        "api": {
+          "requests": 300,
+          "statuses": {
+            "200": 67,
+            "429": 233
+          },
+          "seconds": 0.24
+        },
+        "auth": {
+          "requests": 80,
+          "statuses": {
+            "200": 11,
+            "429": 69
+          },
+          "seconds": 0.06
+        },
+        "recovery": true
+      },
+      "revision": "final",
+      "k6_metrics": {
+        "applications_started": {
+          "values": {
+            "rate": 3.868773269591615,
+            "count": 131
+          },
+          "type": "counter",
+          "contains": "default"
+        },
+        "applications_submitted": {
+          "type": "counter",
+          "contains": "default",
+          "values": {
+            "rate": 3.868773269591615,
+            "count": 131
+          }
+        },
+        "application_completed": {
+          "values": {
+            "rate": 1,
+            "passes": 131,
+            "fails": 0
+          },
+          "thresholds": {
+            "rate>=1": {
+              "ok": true
+            }
+          },
+          "type": "rate",
+          "contains": "default"
+        },
+        "application_total_ms": {
+          "type": "trend",
+          "contains": "time",
+          "values": {
+            "avg": 5764.725190839695,
+            "min": 3938,
+            "max": 6806,
+            "med": 6055,
+            "p(50)": 6055,
+            "p(95)": 6600,
+            "p(99)": 6775.099999999999,
+            "count": 131
+          },
+          "thresholds": {
+            "p(95)<30000": {
+              "ok": true
+            }
+          }
+        },
+        "http_req_duration": {
+          "type": "trend",
+          "contains": "time",
+          "values": {
+            "avg": 16.98469599732619,
+            "min": 0.95375,
+            "max": 331.940041,
+            "med": 5.5512085,
+            "p(50)": 5.5512085,
+            "p(95)": 91.32136244999995,
+            "p(99)": 202.12072143999998,
+            "count": 2244
+          },
+          "thresholds": {
+            "p(95)<2000": {
+              "ok": true
+            }
+          }
+        },
+        "http_req_failed": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 2244
+          }
+        },
+        "api_errors": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 2244
+          },
+          "thresholds": {
+            "rate<=0.01": {
+              "ok": true
+            }
+          }
+        },
+        "checks": {
+          "values": {
+            "rate": 1,
+            "passes": 4226,
+            "fails": 0
+          },
+          "thresholds": {
+            "rate==1": {
+              "ok": true
+            }
+          },
+          "type": "rate",
+          "contains": "default"
+        },
+        "iterations": {
+          "type": "counter",
+          "contains": "default",
+          "values": {
+            "count": 131,
+            "rate": 3.868773269591615
+          }
+        }
+      }
+    },
+    "final-50": {
+      "status": "ok",
+      "methodology": "local-resilience-v1",
+      "api": "http://127.0.0.1:18080",
+      "created_at": "2026-11-29T01:55:39.223682+00:00",
+      "prompt_injection": {
+        "status": "ok",
+        "payloads": 4,
+        "no_state_mutation": true,
+        "mode": "LLM disabled; deterministic boundaries (model transport tested separately in JVM tests)"
+      },
+      "sse_load": {
+        "status": "ok",
+        "k6_thresholds": true,
+        "completion_ok": true,
+        "connections": 43,
+        "bootstrap_retries": 385,
+        "companies": 6,
+        "marker_events": 30,
+        "deliveries": 215,
+        "delivery_p95_ms": 710.14,
+        "replay": true,
+        "company_isolation": true,
+        "per_user_limit_429": true,
+        "k6_vus": 50,
+        "k6_duration": "30s",
+        "applications_completed": 150,
+        "http_requests": 4255,
+        "http_p95_ms": 47.328874899999995
+      },
+      "gateway_flood": {
+        "api": {
+          "requests": 300,
+          "statuses": {
+            "200": 66,
+            "429": 234
+          },
+          "seconds": 0.21
+        },
+        "auth": {
+          "requests": 80,
+          "statuses": {
+            "429": 69,
+            "200": 11
+          },
+          "seconds": 0.06
+        },
+        "recovery": true
+      },
+      "revision": "final",
+      "k6_metrics": {
+        "applications_started": {
+          "type": "counter",
+          "contains": "default",
+          "values": {
+            "count": 150,
+            "rate": 4.046150463834332
+          }
+        },
+        "applications_submitted": {
+          "type": "counter",
+          "contains": "default",
+          "values": {
+            "count": 150,
+            "rate": 4.046150463834332
+          }
+        },
+        "application_completed": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 1,
+            "passes": 150,
+            "fails": 0
+          },
+          "thresholds": {
+            "rate>=1": {
+              "ok": true
+            }
+          }
+        },
+        "application_total_ms": {
+          "type": "trend",
+          "contains": "time",
+          "values": {
+            "min": 9441,
+            "max": 12738,
+            "med": 11848.5,
+            "p(50)": 11848.5,
+            "p(95)": 12392.55,
+            "p(99)": 12734.51,
+            "count": 150,
+            "avg": 11529.573333333334
+          },
+          "thresholds": {
+            "p(95)<30000": {
+              "ok": true
+            }
+          }
+        },
+        "http_req_duration": {
+          "thresholds": {
+            "p(95)<2000": {
+              "ok": true
+            }
+          },
+          "type": "trend",
+          "contains": "time",
+          "values": {
+            "count": 4255,
+            "avg": 15.175582026321967,
+            "min": 0.570834,
+            "max": 326.544417,
+            "med": 7.378375,
+            "p(50)": 7.378375,
+            "p(95)": 47.328874899999995,
+            "p(99)": 129.68890268
+          }
+        },
+        "http_req_failed": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 4255
+          }
+        },
+        "api_errors": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "passes": 0,
+            "fails": 4255,
+            "rate": 0
+          },
+          "thresholds": {
+            "rate<=0.01": {
+              "ok": true
+            }
+          }
+        },
+        "checks": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 1,
+            "passes": 8210,
+            "fails": 0
+          },
+          "thresholds": {
+            "rate==1": {
+              "ok": true
+            }
+          }
+        },
+        "iterations": {
+          "values": {
+            "count": 150,
+            "rate": 4.046150463834332
+          },
+          "type": "counter",
+          "contains": "default"
+        }
+      }
+    }
+  },
+  "fingerprint_scope": "API Kotlin sources, application.yml, ingress configs, tests/load Python/JS/Compose files",
+  "architecture_check": "passed",
+  "metrics_self_test": "passed",
+  "live_model_probe": {
+    "status": "not_run",
+    "reason": "Live generation not tested: local Ollama model and RouterAI key were unavailable. Application guards were verified separately.",
+    "runner": "tests/load/llm_security.py",
+    "system_prompts_load_verified": true
+  }
+}

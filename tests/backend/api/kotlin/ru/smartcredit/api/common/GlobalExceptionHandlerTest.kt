@@ -86,6 +86,11 @@ class GlobalExceptionHandlerTest {
         }
     }
 
+    @Test
+    fun `отключение SSE не записывает JSON ошибку в закрытое соединение`() {
+        mvc.get("/error/disconnect").andExpect { content { string("") } }
+    }
+
     data class Input(val name: String)
 
     @TestComponent
@@ -100,6 +105,7 @@ class GlobalExceptionHandlerTest {
                 val method = javaClass.getMethod("input", Input::class.java)
                 throw MethodArgumentNotValidException(MethodParameter(method, 0), binding)
             }
+            "disconnect" -> throw org.springframework.web.context.request.async.AsyncRequestNotUsableException("Disconnected")
             "size" -> throw MaxUploadSizeExceededException(10 * 1024 * 1024)
             "multipart" -> throw MultipartException("internal diagnostic")
             "resource" -> throw NoResourceFoundException(HttpMethod.GET, "/missing", "internal diagnostic")

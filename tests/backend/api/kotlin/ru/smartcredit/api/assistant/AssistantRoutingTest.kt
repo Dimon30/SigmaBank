@@ -27,7 +27,7 @@ class AssistantRoutingTest {
         every { local.chat(any(), any(), any(), any(), any()) } returns null
         every { cloud.chat(any(), any(), any(), any(), any()) } returns null
 
-        service.parse("Свободный текст предпринимателя")
+        service.parse("Нужно 2 млн на 24 месяца")
         verify(exactly = 0) { cloud.chat(any(), any(), any(), any(), any()) }
         service.parseDraftEvidence(facts)
 

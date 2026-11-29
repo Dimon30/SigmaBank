@@ -71,6 +71,8 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-http://llm:11434}
       LLM_MODEL: ${LLM_MODEL:-qwen3:4b-instruct-2507-q4_K_M}
       DEMO_MODE: ${DEMO_MODE:-true}
+      SSE_MAX_SUBSCRIBERS: ${SSE_MAX_SUBSCRIBERS:-512}
+      SSE_MAX_PER_USER: ${SSE_MAX_PER_USER:-8}
       LOG_FORMAT: ${SC_LOG_FORMAT:-logstash}
       DOCUMENTS_DIR: /data/documents
       DOCUMENTS_TEMP_DIR: /data/documents/.tmp
