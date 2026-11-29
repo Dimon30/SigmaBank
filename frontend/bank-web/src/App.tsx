@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { AppHeader, LoginScreen, RequireAuth, ThemeButton, useAuth, useEventStream } from '@smartcredit/shared';
+import { AuthorityPage } from './authority/AuthorityPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { DossierPage } from './pages/DossierPage';
 import { QueuePage } from './pages/QueuePage';
@@ -11,9 +12,16 @@ const NAV = [
   { to: '/registration-requests', title: 'Проверка регистрации' },
 ];
 
+const PAGE_TITLES: Record<string, string> = {
+  '/login': 'Вход для сотрудников',
+  '/dashboard': 'Дашборд',
+  '/company-authorities': 'Полномочия представителей',
+  '/registration-requests': 'Проверка регистрации',
+};
+
 function Shell() {
   const { token, user } = useAuth();
-  const nav = user?.role === 'HEAD' ? [...NAV, { to: '/dashboard', title: 'Дашборд' }] : NAV;
+  const nav = user?.role === 'HEAD' ? [...NAV, { to: '/company-authorities', title: 'Полномочия' }, { to: '/dashboard', title: 'Дашборд' }] : NAV;
   const live = useEventStream(token);
   const { pathname } = useLocation();
   useLayoutEffect(() => {
@@ -34,7 +42,9 @@ export function App() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   useEffect(() => {
-    const title = pathname === '/login' ? 'Вход для сотрудников' : pathname === '/dashboard' ? 'Дашборд' : pathname.startsWith('/applications/') ? 'Досье заявки' : pathname.startsWith('/registration-requests') ? 'Проверка регистрации' : 'Очередь заявок';
+    const title = pathname.startsWith('/applications/')
+      ? 'Досье заявки'
+      : PAGE_TITLES[pathname] ?? 'Очередь заявок';
     document.title = `${title} — SigmaBank`;
   }, [pathname]);
   return (
@@ -63,6 +73,7 @@ export function App() {
           <Route index element={<QueuePage />} />
           <Route path='registration-requests' element={<RegistrationReviewPage />} />
           <Route path='applications/:id' element={<DossierPage />} />
+          <Route path='company-authorities' element={user?.role === 'HEAD' ? <AuthorityPage /> : <Navigate to='/' replace />} />
           <Route path='dashboard' element={user?.role === 'HEAD' ? <DashboardPage /> : <Navigate to='/' replace />} />
         </Route>
         <Route path='*' element={<Navigate to='/' replace />} />

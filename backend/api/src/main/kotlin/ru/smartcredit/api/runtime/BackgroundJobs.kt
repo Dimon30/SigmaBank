@@ -28,13 +28,14 @@ class BackgroundJobs(private val jdbc: JdbcClient, private val tx: TransactionTe
           order by run_at for update skip locked limit 1)
         returning id,kind,payload,lease_token,attempts""")
         .param("kind",kind).param("token",UUID.randomUUID()).query { r,_ -> BackgroundJob(r.getObject("id",UUID::class.java),r.getString("kind"),r.getString("payload"),r.getObject("lease_token",UUID::class.java),r.getInt("attempts")) }.optional().orElse(null)
-    fun heartbeat(job: BackgroundJob) = jdbc.sql("""update background_jobs set lease_until=now()+interval '2 minutes'
-        where id=:id and lease_token=:token and state='RUNNING' and lease_until>now()""")
+    fun heartbeat(job: BackgroundJob) = jdbc.sql("""update background_jobs set lease_until=clock_timestamp()+interval '2 minutes'
+        where id=:id and lease_token=:token and state='RUNNING' and lease_until>clock_timestamp()""")
         .param("id",job.id).param("token",job.token).update() == 1
     /** Fence the owner and commit business writes together with acknowledgement. */
-    fun complete(job: BackgroundJob, result: String? = null, action: () -> Unit = {}): Boolean = tx.execute {
+    fun complete(job: BackgroundJob, result: String? = null, lockParent: () -> Unit = {}, action: () -> Unit = {}): Boolean = tx.execute {
+        lockParent()
         val owner = jdbc.sql("""select count(*) from (select id from background_jobs where id=:id and lease_token=:token
-            and state='RUNNING' and lease_until>now() for update) q""")
+            and state='RUNNING' and lease_until>clock_timestamp() for update) q""")
             .param("id",job.id).param("token",job.token).query(Long::class.java).single()
         if (owner != 1L) return@execute false
         action()
@@ -42,9 +43,11 @@ class BackgroundJobs(private val jdbc: JdbcClient, private val tx: TransactionTe
             .param("id",job.id).param("result",result).update()
         true
     } ?: false
-    fun failed(job: BackgroundJob, terminal: () -> Unit = {}) = tx.executeWithoutResult {
+    fun failed(job: BackgroundJob, lockParent: () -> Unit = {}, terminal: () -> Unit = {}) = tx.executeWithoutResult {
+        val exhausted = job.attempts >= 5
+        if (exhausted) lockParent()
         if (!heartbeat(job)) return@executeWithoutResult
-        if (job.attempts >= 5) terminal()
+        if (exhausted) terminal()
         jdbc.sql("""update background_jobs set state=case when attempts>=5 then 'FAILED' else 'PENDING' end,
             run_at=now()+make_interval(secs=>least(300,attempts*attempts)+random()*3),lease_token=null,lease_until=null,
             last_error='Processing failed',updated_at=now() where id=:id and lease_token=:token and state='RUNNING'""")

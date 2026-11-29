@@ -11,6 +11,7 @@ interface BackgroundHandler {
     val kind: String
     val role: String
     fun execute(job: BackgroundJob)
+    fun lockParentForFailure(job: BackgroundJob) {}
     fun exhausted(job: BackgroundJob) {}
 }
 
@@ -32,7 +33,7 @@ class BackgroundJobRunner(private val jobs: BackgroundJobs, private val handlers
             executor.submit {
                 try { handler.execute(job) } catch (e: Exception) {
                     log.error("Background job {} ({}) failed",job.id,job.kind,e)
-                    jobs.failed(job) { handler.exhausted(job) }
+                    jobs.failed(job, lockParent = { handler.lockParentForFailure(job) }) { handler.exhausted(job) }
                 } finally { active.remove(handler.kind,job) }
             }
         }

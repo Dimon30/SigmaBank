@@ -12,7 +12,7 @@ export function draftRecovery(value: unknown): { version: number; patch: DraftPa
   for (const key of ['productCode', 'purposeDescription'] as const) {
     if (typeof raw[key] === 'string' && raw[key].length <= 2000) patch[key] = raw[key];
   }
-  if (['WORKING_CAPITAL', 'EQUIPMENT', 'EXPANSION', 'CASH_GAP', 'CONTRACT'].includes(String(raw['purpose']))) patch.purpose = raw['purpose'] as NonNullable<DraftPatch['purpose']>;
+  if (['WORKING_CAPITAL', 'EQUIPMENT', 'EXPANSION', 'CASH_GAP', 'CONTRACT', 'OTHER'].includes(String(raw['purpose']))) patch.purpose = raw['purpose'] as NonNullable<DraftPatch['purpose']>;
   for (const key of ['amount', 'termMonths'] as const) {
     if (typeof raw[key] === 'number' && Number.isFinite(raw[key])) patch[key] = raw[key];
   }

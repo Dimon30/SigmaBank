@@ -46,12 +46,17 @@ function HomeApplications() {
   const navigate = useNavigate();
   const active = (applications.data ?? []).filter((a) => !['DECLINED', 'CANCELLED'].includes(a.status)).slice(0, 3);
   return (
-    <Card title='Мои заявки' aside={<Link to='/applications'>Все заявки</Link>}>
+    <Card title='Мои заявки' aside={
+      <div className='sc-row'>
+        <Link to='/applications'>Все заявки</Link>
+        <Link to='/applications?section=possible'>Возможные заявки от агента</Link>
+      </div>
+    }>
       {applications.isLoading && <Loading />}
       {applications.error && <ErrorPlate error={applications.error} />}
       {applications.data && active.length === 0 && (
         <Typography.Text view='primary-medium' color='secondary'>
-          Заявок пока нет. Подберите кредит — заявка сохранится как черновик, и к ней можно вернуться в любой момент.
+          У вас пока нет активных заявок.
         </Typography.Text>
       )}
       {active.map((a) => (

@@ -76,6 +76,9 @@ app:
     kontragent-pro-api-key: ${KONTRAGENTPRO_API_KEY:}
     connect-timeout: 2s
     read-timeout: ${INTEGRATION_READ_TIMEOUT:5s}
+  events:
+    max-subscribers: ${SSE_MAX_SUBSCRIBERS:512}
+    max-per-user: ${SSE_MAX_PER_USER:8}
   llm:
     provider: ${LLM_PROVIDER:OLLAMA}
     router-ai:

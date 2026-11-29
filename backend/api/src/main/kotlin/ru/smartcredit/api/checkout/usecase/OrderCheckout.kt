@@ -1,5 +1,6 @@
 package ru.smartcredit.api.checkout.usecase
 
+import ru.smartcredit.api.application.ClientApplicationVisibility
 import ru.smartcredit.api.checkout.ApplicationOrder
 import ru.smartcredit.api.checkout.EquipmentStore
 import ru.smartcredit.api.checkout.OrderInvitation
@@ -25,6 +26,7 @@ import java.util.UUID
 class OrderCheckout internal constructor(
     private val orders: OrderRepository,
     private val properties: AppProperties,
+    private val visibility: ClientApplicationVisibility,
     private val users: UserRepository,
     private val access: ReferralAccess,
     private val issuer: ReferralIssuer,
@@ -37,20 +39,10 @@ class OrderCheckout internal constructor(
         // The storefront belongs to the configured demo merchant. No caller-supplied agent id or price.
         val merchant = users.findByLogin(EquipmentStore.agentLogin)?.takeIf { it.demoOrder != null }
             ?: throw NotFoundException("Магазин недоступен")
-        return create(CurrentUser(merchant.id, merchant.role, merchant.companyId, merchant.fullName),
-            key, selection, OrderSource.SHOP, EquipmentStore.merchant)
-    }
-
-    @Transactional
-    fun fromAgent(agent: CurrentUser, key: UUID, selection: OrderSelection): OrderInvitation {
-        val name = if (users.findByLogin(EquipmentStore.agentLogin)?.id == agent.id) EquipmentStore.merchant else agent.name
-        return create(agent, key, selection, OrderSource.AGENT, name)
-    }
-
-    private fun create(agent: CurrentUser, key: UUID, selection: OrderSelection, source: OrderSource, merchant: String): OrderInvitation {
+        val agent = CurrentUser(merchant.id, merchant.role, merchant.companyId, merchant.fullName)
         val lines = EquipmentStore.resolve(selection)
-        val invitation = issuer.issue(agent, key, "order/${source.name}")
-        orders.save(invitation.id, source, merchant, lines)
+        val invitation = issuer.issueForStore(agent, key)
+        orders.save(invitation.id, OrderSource.SHOP, EquipmentStore.merchant, lines)
         val order = requireNotNull(orders.byReferral(invitation.id))
         if (order.items.map { SelectedSku(it.sku, it.quantity) } != lines.map { SelectedSku(it.sku, it.quantity) }) {
             throw ConflictException("ORDER_CHANGED", "Этот запрос уже создал другой заказ. Для нового комплекта начните новый заказ")
@@ -68,13 +60,6 @@ class OrderCheckout internal constructor(
         return orders.agentOrders(agent.id)
     }
 
-    @Transactional(readOnly = true)
-    fun invitation(agent: CurrentUser, id: UUID): OrderInvitation {
-        access.agentProgram(agent)
-        val token = ReferralTokens.issue(orders.ownedTokenSeed(agent.id, id), id)
-        return OrderInvitation(token, requireNotNull(orders.byReferral(id)))
-    }
-
     @Transactional
     fun confirmPayment(agent: CurrentUser, id: UUID): PurchaseOrder {
         access.agentProgram(agent)
@@ -85,6 +70,7 @@ class OrderCheckout internal constructor(
     @Transactional(readOnly = true)
     fun forApplication(client: CurrentUser, id: UUID): ApplicationOrder {
         access.client(client)
+        visibility.requireVisible(client, id)
         return orders.byApplication(id, client.id, client.requireCompany())
     }
 }

@@ -32,18 +32,9 @@ class StoreCheckoutController(private val orders: OrderCheckout) {
 @RestController
 @RequestMapping("/api/v1/sales/orders")
 class AgentOrderController(private val orders: OrderCheckout) {
-    @PostMapping
-    @Operation(operationId = "createAgentOrder", summary = "Подготовить заказ покупателю")
-    fun create(@AuthenticationPrincipal jwt: Jwt, @RequestHeader("Idempotency-Key") key: UUID, @RequestBody selection: OrderSelection) =
-        orders.fromAgent(CurrentUser.from(jwt), key, selection)
-
     @GetMapping
     @Operation(operationId = "listAgentOrders", summary = "Заказы покупателя у этого агента")
     fun list(@AuthenticationPrincipal jwt: Jwt) = orders.list(CurrentUser.from(jwt))
-
-    @PostMapping("/{id}/invitation")
-    @Operation(operationId = "restoreOrderInvitation", summary = "Повторно открыть приглашение по заказу")
-    fun invitation(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID) = orders.invitation(CurrentUser.from(jwt), id)
 
     @PostMapping("/{id}/payment-confirmation")
     @Operation(operationId = "confirmOrderPayment", summary = "Подтвердить фактическое получение оплаты по заказу")

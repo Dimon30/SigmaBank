@@ -2,6 +2,27 @@ import { expect, test } from '../fixtures';
 
 const CLIENT_URL = process.env.CLIENT_URL ?? 'http://localhost:3000';
 
+test('клиент указывает свою цель при подборе и видит её в созданной заявке', async ({ page }) => {
+  await page.goto(CLIENT_URL + '/login');
+  await page.getByRole('button', { name: /Кофейня/ }).click();
+  await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('link', { name: 'Подобрать кредит' }).click();
+  await page.getByRole('button', { name: /^Другое/ }).click();
+  const description = page.getByRole('textbox', { name: 'Укажите свою цель кредита' });
+  const search = page.getByRole('button', { name: 'Подобрать', exact: true });
+  await description.fill('   ');
+  await expect(search).toBeDisabled();
+  const goal = 'Создание лаборатории контроля качества';
+  await description.fill('  ' + goal + '  ');
+  await search.click();
+  const offer = page.getByRole('button', { name: 'Оформить заявку', exact: true }).first();
+  const created = page.waitForRequest(request => request.method() === 'POST' &&
+    new URL(request.url()).pathname === '/api/v1/client/applications');
+  await offer.click();
+  expect((await created).postDataJSON()).toMatchObject({ purpose: 'OTHER', purposeDescription: goal });
+  await expect(page.getByRole('heading', { name: /Заявка КЗ-/ })).toBeVisible();
+  await expect(description).toHaveValue(goal);
+});
+
 test('подбор заявки восстанавливается после сбоев API и безопасно повторяет создание черновика', async ({ page }) => {
   let purposesRequests = 0;
   let inputOptionsRequests = 0;

@@ -10,14 +10,14 @@ export function OrderSummary({ order, agentName, showDeadline = false }: {
   return <Card title={'Заказ № ' + order.number}>
     <div className='sc-stack'>
       <div>{order.merchantName}</div>
-      {order.source === 'AGENT' && agentName && <div>Вас приглашает {agentName}</div>}
+      {order.source === 'AGENT' && agentName && <div>Заказ подготовил агент {agentName}</div>}
       <ul className='order-items'>{order.items.map((item) => <li key={item.sku}>
         <div><strong>{item.name}</strong><small>{item.quantity} шт. × {formatMoney(item.unitPriceRub)}</small></div>
         <strong>{formatMoney(item.quantity * item.unitPriceRub)}</strong>
       </li>)}</ul>
       <div className='order-total'><span>Итого по заказу</span><strong>{formatMoney(order.totalRub)}</strong></div>
       {showDeadline && <div className='sc-muted'>
-        {order.source === 'SHOP' ? 'Условия действительны до ' : 'Приглашение действительно до '}
+        {order.source === 'SHOP' ? 'Условия действительны до ' : 'Ссылка на заказ действует до '}
         <time dateTime={order.expiresAt}>{formatDateTime(order.expiresAt)}</time>
       </div>}
     </div>

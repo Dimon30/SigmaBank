@@ -7,20 +7,30 @@ const stages = ['INVITED', 'EXPIRED', 'DRAFT', 'IN_PROGRESS', 'ACTION_REQUIRED',
 const items = stages.map((stage, i) => ({ id: `a000000${i}-0000-4000-8000-000000000000`, stage, program: 'EXTERNAL',
   createdAt: '2026-11-20T10:00:00Z', expiresAt: '2026-12-20T10:00:00Z',
   rewardRatePercent: 0.5, rewardCapRub: 100000, rewardStatus: i === 6 || i === 7 ? 'ACCRUED' : i === 8 ? 'CANCELLED' : 'PENDING',
-  rewardRub: i === 6 ? 100000 : i === 7 ? 25000.55 : null }));
+  rewardRub: i === 6 ? 100000 : i === 7 ? 25000.55 : null, orderPaid: i === 1 || i === 7 }));
 const portfolio = { program: 'EXTERNAL', rewardRatePercent: 0.5, rewardCapRub: 100000, items };
-const orders = [{ id: items[7]!.id, number: 'ЗК-00042', source: 'AGENT', merchantName: 'Станки',
+const financedOrder = { id: items[7]!.id, number: 'ЗК-00042', source: 'AGENT', merchantName: 'Станки',
   items: [{ sku: 'CNC_BASE', name: 'Токарный станок', quantity: 1, unitPriceRub: 5000000, totalRub: 5000000 }],
   totalRub: 5000000, expiresAt: '2026-12-20T10:00:00Z', paymentStatus: 'PAID',
-  paymentReference: 'test', paymentAccount: '', paymentBic: '', paymentBank: '' }];
+  paymentReference: 'test', paymentAccount: '', paymentBic: '', paymentBank: '' };
+const orders = [financedOrder, { ...financedOrder, id: items[1]!.id, number: 'ЗК-00002', expiresAt: '2024-05-01T10:00:00Z' }];
 
-async function openDashboard(page: Page, mode: 'populated' | 'empty' | 'orders-error' | 'portfolio-error' = 'populated') {
+const dealCount = (page: Page) => page.getByRole('region', { name: 'Мои сделки', exact: true })
+  .getByRole('status').filter({ hasText: 'Найдено:' });
+
+async function openDashboard(page: Page, mode: 'populated' | 'empty' | 'orders-error' | 'portfolio-error' | 'in-person' = 'populated') {
   await page.addInitScript((user) => sessionStorage.setItem('sc-client-session', JSON.stringify({
     user, accessToken: 'dashboard-test-token', expiresAt: '2099-01-01T00:00:00Z',
   })), user);
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/v1/auth/me') return route.fulfill({ json: user });
+    if (path === '/api/v1/products') return route.fulfill({ json: [] });
+    if (path === '/api/v1/sales/in-person-drafts') {
+      const draft = { id: items[2]!.id, status: 'ACCEPTED', inn: '0199100220', createdAt: '2026-11-20T10:00:00Z',
+        productCode: 'EXPRESS', purpose: 'WORKING_CAPITAL', amount: 500000, termMonths: 12, description: 'Покупка двигателя' };
+      return route.fulfill({ json: mode === 'in-person' ? [draft] : [] });
+    }
     if (path === '/api/v1/sales/referrals') {
       if (mode === 'portfolio-error') return route.fulfill({ status: 503, json: { message: 'Сервис временно недоступен' } });
       return route.fulfill({ json: { ...portfolio, items: mode === 'empty' ? [] : items } });
@@ -37,25 +47,31 @@ async function openDashboard(page: Page, mode: 'populated' | 'empty' | 'orders-e
   await page.goto(url + '/sales');
 }
 
-test('финансовая сводка, фильтры и поиск считают реальные приглашения без дублей заказов', async ({ page }, testInfo) => {
+test('финансовая сводка, фильтры и поиск считают сделки без дублей заказов', async ({ page }, testInfo) => {
   await openDashboard(page);
   await expect(page.getByRole('region', { name: 'Начислено вознаграждений' })).toContainText(/125\s000,55\s₽/);
   await expect(page.getByRole('region', { name: 'Активные заявки', exact: true })).toContainText('4');
+  await expect(page.getByRole('region', { name: 'Оплаченные заказы', exact: true }).locator('strong')).toHaveText('2');
   await expect(page.getByRole('region', { name: 'Конверсия в договор', exact: true })).toContainText('22,2');
-  await expect(page.getByRole('status')).toContainText('Найдено: 9');
-  const invite = page.getByRole('listitem').filter({ hasText: 'Приглашение № A0000007' });
+  await expect(dealCount(page)).toContainText('Найдено: 9');
+  const invite = page.getByRole('listitem').filter({ hasText: 'Сделка № A0000007' });
   await expect(invite).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('desktop.png'), fullPage: true, animations: 'disabled' });
 
+  await page.getByRole('button', { name: 'Показать оплаченные заказы' }).click();
+  await expect(page.getByLabel('Показать', { exact: true })).toHaveValue('PAID');
+  await expect(dealCount(page)).toContainText('Найдено: 2');
+  await expect(page.getByRole('listitem').filter({ hasText: 'ЗК-00002' })).toContainText('Кредитная заявка не создавалась');
+  await expect(page.getByRole('listitem').filter({ hasText: 'ЗК-00042' })).toContainText('Кредит выдан');
   await page.getByRole('button', { name: 'Посмотреть сделки' }).click();
   await expect(page.getByLabel('Показать', { exact: true })).toHaveValue('ACCRUED');
-  await expect(page.getByRole('status')).toContainText('Найдено: 2');
+  await expect(dealCount(page)).toContainText('Найдено: 2');
   await page.getByLabel('Поиск по сделкам').fill('токарный');
-  await expect(page.getByRole('status')).toContainText('Найдено: 1');
+  await expect(dealCount(page)).toContainText('Найдено: 1');
   await expect(page.getByRole('listitem').filter({ hasText: 'ЗК-00042' })).toBeVisible();
   await page.getByRole('button', { name: 'Сбросить' }).click();
   await page.getByRole('button', { name: /Ожидают ответа клиента: 1/ }).click();
-  await expect(page.getByRole('status')).toContainText('Найдено: 1');
+  await expect(dealCount(page)).toContainText('Найдено: 1');
   await expect(page.getByRole('listitem').filter({ hasText: 'A0000004' })).toBeVisible();
   await page.getByRole('button', { name: 'Сбросить' }).click();
   await page.getByText('Все начисления', { exact: false }).click();
@@ -70,8 +86,10 @@ test('мобильный экран и тёмная тема сохраняют 
   await openDashboard(page);
   await expect(page.getByRole('region', { name: 'Начислено вознаграждений' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole('link', { name: 'Пригласить клиента' }).click();
-  await expect(page.getByRole('button', { name: 'Создать приглашение', exact: true })).toBeInViewport();
+  await page.getByRole('link', { name: 'Мои сделки', exact: true }).click();
+  const dealsHeading = page.getByRole('heading', { name: 'Мои сделки', exact: true });
+  await expect(dealsHeading).toBeInViewport();
+  await expect(dealsHeading).toBeFocused();
   await expect(page).toHaveURL(url + '/sales');
   await page.screenshot({ path: testInfo.outputPath('mobile.png'), fullPage: true, animations: 'disabled' });
   await page.getByRole('button', { name: 'Включить тёмную тему' }).click();
@@ -83,16 +101,20 @@ test('мобильный экран и тёмная тема сохраняют 
 test('пустой портфель показывает нулевое начисление и поясняет первые шаги', async ({ page }) => {
   await openDashboard(page, 'empty');
   await expect(page.getByRole('region', { name: 'Начислено вознаграждений' })).toContainText(/0\s₽/);
+  await expect(page.getByRole('region', { name: 'Оплаченные заказы' }).locator('strong')).toHaveText('0');
   await expect(page.getByRole('region', { name: 'Конверсия в договор', exact: true })).toContainText('—');
-  await expect(page.getByText('Создайте первое приглашение', { exact: false })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Создать приглашение', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Начать очную встречу' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Другие сделки' })).toHaveCount(0);
 });
 
-test('сбой заказов не скрывает начисления и приглашения', async ({ page }) => {
+test('сбой заказов не скрывает начисления и другие сделки', async ({ page }) => {
   await openDashboard(page, 'orders-error');
   await expect(page.getByText('Не удалось обновить заказы', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Начислено вознаграждений' })).toContainText(/125\s000,55\s₽/);
-  await expect(page.getByRole('status')).toContainText('Найдено: 9 · заказы пока недоступны');
+  await expect(dealCount(page)).toContainText('Найдено: 9 · заказы пока недоступны');
+  await page.getByRole('button', { name: 'Показать оплаченные заказы' }).click();
+  await expect(dealCount(page)).toContainText('Найдено: 2 · заказы пока недоступны');
+  await expect(page.getByRole('listitem').filter({ hasText: 'A0000001' })).toContainText('Заказ оплачен');
 });
 
 test('сбой портфеля не подменяет финансовую сводку нулями', async ({ page }) => {
@@ -100,4 +122,41 @@ test('сбой портфеля не подменяет финансовую с�
   await expect(page.getByText('Не удалось обновить результаты.', { exact: false })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Начислено вознаграждений' })).toHaveCount(0);
   await expect(page.getByRole('listitem').filter({ hasText: 'ЗК-00042' })).toBeVisible();
+});
+
+test('принятый очный черновик учитывается один раз и доступен по ИНН на сводке', async ({ page }) => {
+  await openDashboard(page, 'in-person');
+  await expect(dealCount(page)).toContainText('Найдено: 9');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Черновик № A0000002' })).toContainText('Покупка двигателя');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Сделка № A0000002' })).toHaveCount(0);
+  await page.getByLabel('Поиск по сделкам').fill('0199100220');
+  await expect(dealCount(page)).toContainText('Найдено: 1');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Черновик № A0000002' })).toBeVisible();
+  await page.getByRole('button', { name: 'Показать оплаченные заказы' }).click();
+  await expect(dealCount(page)).toContainText('Найдено: 2');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Черновик № A0000002' })).toHaveCount(0);
+});
+
+test('старый адрес приглашений открывает сводку, а создание приглашения недоступно во всех разделах', async ({ page }) => {
+  await openDashboard(page);
+  await page.goto(url + '/sales?section=invitations');
+  await expect(page).toHaveURL(url + '/sales');
+  await expect(page.getByRole('link', { name: 'Обзор результатов' })).toHaveAttribute('aria-current', 'page');
+  const nav = page.getByRole('navigation', { name: 'Разделы кабинета агента' });
+  for (const section of ['Обзор результатов', 'Очная встреча', 'Очные черновики', 'Заказы магазина']) {
+    await nav.getByRole('link', { name: section, exact: true }).click();
+    await expect(nav.getByRole('link', { name: section, exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: 'Приглашения', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Пригласить клиента' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Создать приглашение' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /ссылк/i })).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: /ссылк/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /создать заказ/i })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /создать заказ/i })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Новый заказ магазина' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /ссылк/i })).toHaveCount(0);
+  }
+  await page.getByRole('link', { name: 'Открыть витрину', exact: true }).click();
+  await expect(page).toHaveURL(url + '/shop');
+  await expect(page.getByRole('link', { name: 'Выбрать комплектацию', exact: true })).toBeVisible();
 });

@@ -66,25 +66,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ReferralPortfolio"
-    post:
-      tags:
-      - sales-referrals
-      summary: Создать персональное приглашение
-      operationId: createSalesReferral
-      parameters:
-      - name: Idempotency-Key
-        in: header
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/CreatedReferral"
   /api/v1/sales/orders:
     get:
       tags:
@@ -100,31 +81,6 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/PurchaseOrder"
-    post:
-      tags:
-      - agent-order-controller
-      summary: Подготовить заказ покупателю
-      operationId: createAgentOrder
-      parameters:
-      - name: Idempotency-Key
-        in: header
-        required: true
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/OrderSelection"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/OrderInvitation"
   /api/v1/sales/orders/{id}/payment-confirmation:
     post:
       tags:
@@ -145,26 +101,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PurchaseOrder"
-  /api/v1/sales/orders/{id}/invitation:
-    post:
-      tags:
-      - agent-order-controller
-      summary: Повторно открыть приглашение по заказу
-      operationId: restoreOrderInvitation
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/OrderInvitation"
   /api/v1/public/shop/orders:
     post:
       tags:
@@ -1625,6 +1561,171 @@ paths:
       responses:
         "204":
           description: No Content
+  /api/v1/sales/company-lookup:
+    get:
+      tags:
+      - sales-company-lookup
+      summary: Проверить бизнес по ИНН для очной встречи
+      operationId: lookupSalesCompany
+      parameters:
+      - name: inn
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SalesCompanyCard"
+  /api/v1/sales/in-person-drafts:
+    get:
+      tags:
+      - sales-in-person-draft-controller
+      summary: Очные черновики вошедшего агента
+      operationId: listInPersonDrafts
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InPersonDraftView"
+    post:
+      tags:
+      - sales-in-person-draft-controller
+      summary: Создать очный черновик для организации или ИП
+      operationId: createInPersonDraft
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InPersonDraftRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InPersonDraftView"
+  /api/v1/client/possible-applications/{id}/decline:
+    post:
+      tags:
+      - possible-application-controller
+      summary: Отклонить возможную заявку своей компании
+      operationId: declinePossibleApplication
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+  /api/v1/client/possible-applications/{id}/accept:
+    post:
+      tags:
+      - possible-application-controller
+      summary: Принять возможную заявку в свои черновики
+      operationId: acceptPossibleApplication
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AcceptedReferral"
+  /api/v1/bank/company-authorities/{id}/decision:
+    post:
+      tags:
+      - authority-controller
+      summary: Зафиксировать подтверждение или отзыв полномочий представителя
+      operationId: decideCompanyAuthority
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthorityDecision"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CompanyAuthorityCase"
+  /api/v1/client/possible-applications:
+    get:
+      tags:
+      - possible-application-controller
+      summary: Получить возможные заявки своей компании
+      operationId: listPossibleApplications
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PossibleApplications"
+  /api/v1/bank/company-authorities:
+    get:
+      tags:
+      - authority-controller
+      summary: Проверки полномочий назначенного руководителя
+      operationId: listCompanyAuthorityReviews
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          default: PENDING
+          enum:
+          - PENDING
+          - CONFIRMED
+          - REVOKED
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CompanyAuthorityPage"
 components:
   schemas:
     VitalRequest:
@@ -1639,29 +1740,6 @@ components:
         value:
           type: number
           format: double
-    CreatedReferral:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        token:
-          type: string
-        expiresAt:
-          type: string
-          format: date-time
-        rewardRub:
-          type:
-          - number
-          - "null"
-        rewardRatePercent:
-          type:
-          - number
-          - "null"
-        rewardCapRub:
-          type:
-          - number
-          - "null"
     OrderSelection:
       type: object
       properties:
@@ -1819,6 +1897,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - OTHER
         amount:
           type: number
           maximum: 500000000
@@ -1903,6 +1982,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - OTHER
         title:
           type: string
         hint:
@@ -2192,6 +2272,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - OTHER
           - null
         purposeTitle:
           type:
@@ -2237,6 +2318,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - OTHER
           - null
         purposeDescription:
           type:
@@ -3626,6 +3708,7 @@ components:
           - EXPANSION
           - CASH_GAP
           - CONTRACT
+          - OTHER
           - null
         purposeDescription:
           type:
@@ -3702,6 +3785,8 @@ components:
           - PENDING
           - ACCRUED
           - CANCELLED
+        orderPaid:
+          type: boolean
     ReferralPortfolio:
       type: object
       properties:
@@ -4297,6 +4382,164 @@ components:
       - enabled
       properties:
         enabled:
+          type: boolean
+    InPersonDraftRequest:
+      type: object
+      properties:
+        inn:
+          type: string
+        productCode:
+          type: string
+        purpose:
+          type: string
+          enum:
+          - WORKING_CAPITAL
+          - EQUIPMENT
+          - EXPANSION
+          - CASH_GAP
+          - CONTRACT
+          - OTHER
+        amount:
+          type: number
+        termMonths:
+          type: integer
+          format: int32
+        description:
+          type:
+          - string
+          - "null"
+        purchaseOrder:
+          description: "Для новой очной встречи обязательны предмет покупки, стоим\
+            ость и собственные средства"
+          oneOf:
+          - $ref: "#/components/schemas/InPersonPurchaseOrder"
+          - type: "null"
+      required:
+      - amount
+      - inn
+      - productCode
+      - purchaseOrder
+      - purpose
+      - termMonths
+    InPersonPurchaseOrder:
+      type: object
+      properties:
+        item:
+          type: string
+        price:
+          type: number
+        ownContribution:
+          type: number
+    InPersonDraftView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        inn:
+          type: string
+        agentName:
+          type: string
+        productCode:
+          type: string
+        purpose:
+          type: string
+          enum:
+          - WORKING_CAPITAL
+          - EQUIPMENT
+          - EXPANSION
+          - CASH_GAP
+          - CONTRACT
+          - OTHER
+        amount:
+          type: number
+        termMonths:
+          type: integer
+          format: int32
+        description:
+          type:
+          - string
+          - "null"
+        createdAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - PENDING
+          - ACCEPTED
+          - DECLINED
+        purchaseOrder:
+          oneOf:
+          - $ref: "#/components/schemas/InPersonPurchaseOrder"
+          - type: "null"
+    AuthorityDecision:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+          - CONFIRM
+          - REVOKE
+        version:
+          type: integer
+          format: int32
+    CompanyAuthorityCase:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        companyName:
+          type: string
+        inn:
+          type: string
+        representativeName:
+          type: string
+        position:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING
+          - CONFIRMED
+          - REVOKED
+        version:
+          type: integer
+          format: int32
+    SalesCompanyCard:
+      type: object
+      properties:
+        inn:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - UL
+          - IP
+        ogrn:
+          type: string
+        active:
+          type: boolean
+    PossibleApplications:
+      type: object
+      properties:
+        authorityConfirmed:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InPersonDraftView"
+    CompanyAuthorityPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompanyAuthorityCase"
+        hasNext:
           type: boolean
   securitySchemes:
     bearer:

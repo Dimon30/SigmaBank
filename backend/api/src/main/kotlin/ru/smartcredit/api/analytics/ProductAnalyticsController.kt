@@ -12,14 +12,15 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.common.ApiException
-import ru.smartcredit.api.common.NotFoundException
+import ru.smartcredit.api.application.ClientApplicationVisibility
+import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 data class ProductEventRequest(val type: String, val step: String? = null)
 
 @RestController
 @RequestMapping("/api/v1/client/analytics")
-class ProductAnalyticsController(private val jdbc: JdbcClient) {
+class ProductAnalyticsController(private val jdbc: JdbcClient, private val visibility: ClientApplicationVisibility) {
     private data class EventRule(val applicationRequired: Boolean, val steps: Set<String?> = setOf(null))
     private val rules = mapOf(
         "CREDIT_OPENED" to EventRule(false),
@@ -36,6 +37,7 @@ class ProductAnalyticsController(private val jdbc: JdbcClient) {
 
     @PostMapping("/applications/{id}/events")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
     fun recordForApplication(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID, @RequestBody event: ProductEventRequest) = insert(jwt, id, event)
 
     private fun insert(jwt: Jwt, applicationId: UUID?, event: ProductEventRequest) {
@@ -46,9 +48,7 @@ class ProductAnalyticsController(private val jdbc: JdbcClient) {
             throw ApiException(HttpStatus.BAD_REQUEST, "INVALID_PRODUCT_EVENT", "Недопустимое событие")
         }
         if (applicationId != null) {
-            val owned = jdbc.sql("select count(*) from applications where id = :id and company_id = :company")
-                .param("id", applicationId).param("company", companyId).query(Int::class.java).single()
-            if (owned == 0) throw NotFoundException("Заявка не найдена")
+            visibility.requireVisible(user, applicationId)
             if (event.type == "OFFER_DECLINE_REASON") {
                 val declined = jdbc.sql("select count(*) from applications where id = :id and status = 'DECLINED'")
                     .param("id", applicationId).query(Int::class.java).single()

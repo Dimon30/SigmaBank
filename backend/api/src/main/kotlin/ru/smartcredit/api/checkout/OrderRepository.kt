@@ -54,12 +54,6 @@ internal class OrderRepository(private val jdbc: JdbcClient, private val json: J
             .optional().orElse(ApplicationOrder(null, null))
     }
 
-    fun ownedTokenSeed(agent: UUID, id: UUID): ByteArray {
-        return jdbc.sql("""select f.token_seed from sales_orders o join sales_referrals f on o.referral_id = f.id
-            where f.agent_id = :agent and f.id = :id and o.paid_at is null and f.expires_at > clock_timestamp()""")
-            .param("agent", agent).param("id", id).query(ByteArray::class.java).optional().orElseThrow { missing() }
-    }
-
     fun confirmPayment(agent: UUID, id: UUID) {
         val count = jdbc.sql("""update sales_orders o set paid_at = coalesce(o.paid_at, clock_timestamp()) from sales_referrals f
             where o.referral_id = f.id and f.agent_id = :agent and f.id = :id""")

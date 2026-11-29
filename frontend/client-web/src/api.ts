@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
+import { identityKey, retryPrivateQuery } from './identityKey';
 import {
   requestId,
   ApiError,
@@ -54,9 +55,9 @@ export function usePurposes() {
   return useQuery({ queryKey: ['purposes'], queryFn: () => unwrap(api.GET('/api/v1/products/purposes')), staleTime: Infinity });
 }
 
-export function useProducts() {
+export function useProducts(enabled = true) {
   const { api } = useAuth();
-  return useQuery({ queryKey: ['products'], queryFn: () => unwrap(api.GET('/api/v1/products')), staleTime: Infinity });
+  return useQuery({ queryKey: ['products'], enabled, queryFn: () => unwrap(api.GET('/api/v1/products')), staleTime: Infinity });
 }
 
 export function useCreditInputOptions() {
@@ -73,17 +74,23 @@ export function useRecommendations() {
 }
 
 export function useApplications() {
-  const { api } = useAuth();
-  return useQuery({
-    queryKey: ['applications'],
-    queryFn: () => unwrap(api.GET('/api/v1/client/applications')),
+  const { api, user } = useAuth();
+  const { data, isLoading, error } = useQuery({
+    queryKey: identityKey('applications', user),
+    enabled: user?.role === 'CLIENT' && Boolean(user.companyId),
+    queryFn: ({ signal }) => unwrap(api.GET('/api/v1/client/applications', { signal })),
+    retry: retryPrivateQuery,
+    refetchOnWindowFocus: 'always',
   });
+  return { data: error ? undefined : data, isLoading, error };
 }
 
 export function useApplication(id: string) {
   const { api } = useAuth();
   return useQuery({
     queryKey: ['application', id],
+    retry: retryPrivateQuery,
+    refetchOnWindowFocus: 'always',
     queryFn: () =>
       unwrap(api.GET('/api/v1/client/applications/{id}', { params: { path: { id } } })),
     enabled: id.length > 0,

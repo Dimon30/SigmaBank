@@ -4,6 +4,7 @@ import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import ru.smartcredit.api.common.Jsonb
+import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.product.Purpose
 import java.math.BigDecimal
 import java.time.OffsetDateTime
@@ -96,6 +97,11 @@ class ApplicationRepository(private val jdbc: JdbcClient) {
     fun lockById(id: UUID): Application? =
         jdbc.sql("select * from applications where id = :id for update").param("id", id).query(mapper).optional().orElse(null)
 
+    fun listVisible(user: CurrentUser, demo: Boolean): List<Application> =
+        jdbc.sql("""select * from applications where company_id = :company
+            and client_application_visible(id, :user, :company, :demo) order by created_at desc""")
+            .param("company", user.requireCompany()).param("user", user.id).param("demo", demo).query(mapper).list()
+
     fun listByCompany(companyId: UUID): List<Application> =
         jdbc.sql("select * from applications where company_id = :company order by created_at desc")
             .param("company", companyId).query(mapper).list()
@@ -179,6 +185,10 @@ class EventRepository(private val jdbc: JdbcClient, private val json: Jsonb, pri
         to: ApplicationStatus? = null,
         payload: Map<String, Any?> = emptyMap(),
     ): Long = tx.execute {
+        // Reserve this application's row before the global commit-order lock, including for
+        // callers that append an event before changing the application's state.
+        jdbc.sql("select id from applications where id = :id for no key update")
+            .param("id", app.id).query(UUID::class.java).single()
         jdbc.sql("select pg_advisory_xact_lock(87120931)").query { _, _ -> Unit }.list()
         jdbc.sql(
         """

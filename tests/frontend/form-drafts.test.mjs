@@ -64,6 +64,7 @@ test('application recovery accepts only the patch contract including nulls and u
     form: { finance: { annualRevenue: 100, netProfit: null, monthlyLoanPayments: 0 },
       collateral: { type: 'EQUIPMENT', value: null }, confirmations: { dataAccurate: true } } };
   assert.deepEqual(draftRecovery({ version: 3, patch }), { version: 3, patch });
+  assert.equal(draftRecovery({ version: 3, patch: { purpose: 'OTHER' } })?.patch.purpose, 'OTHER');
   assert.equal(draftRecovery({ version: '3', patch }), null);
   assert.equal(draftRecovery({ version: 3, patch: { password: 'secret', amount: 'wrong', form: { finance: { annualRevenue: 'wrong' } } } }), null);
 });

@@ -9,6 +9,7 @@ export function MoneyField({
   onChange,
   hint,
   error,
+  precision = 0,
   allowNegative = false,
   onValidationChange,
 }: {
@@ -17,20 +18,23 @@ export function MoneyField({
   onChange: (value: number | null) => void;
   hint?: string | undefined;
   error?: string | undefined;
+  precision?: 0 | 2;
   allowNegative?: boolean;
   onValidationChange?: (message: string | undefined) => void;
 }) {
-  const parse = (raw: string) => allowNegative && raw.trim().startsWith('-')
-    ? (() => { const amount = parseMoney(raw.trim().slice(1)); return amount == null ? null : -amount; })()
-    : parseMoney(raw);
+  const parse = (raw: string) => {
+    const negative = allowNegative && raw.trim().startsWith('-');
+    const amount = parseMoney(negative ? raw.trim().slice(1) : raw, precision);
+    return negative && amount !== null ? -amount : amount;
+  };
   const focused = useRef(false);
-  const [text, setText] = useState(value == null ? '' : formatNumber(value));
+  const [text, setText] = useState(value == null ? '' : formatNumber(value, precision));
   const invalid = text.trim() && parse(text) == null ? (allowNegative ? 'Введите сумму, например 1 500 000 или -50 000' : 'Введите неотрицательную сумму, например 1 500 000') : undefined;
   useEffect(() => {
-    if (!focused.current && parse(text) !== (value ?? null)) setText(value == null ? '' : formatNumber(value));
+    if (!focused.current && parse(text) !== (value ?? null)) setText(value == null ? '' : formatNumber(value, precision));
     // текст синхронизируется только при внешнем изменении значения
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
+  }, [value, precision]);
   return (
     <Input
       label={label}
@@ -50,7 +54,7 @@ export function MoneyField({
       onBlur={() => {
         focused.current = false;
         const parsed = parse(text);
-        if (parsed != null) setText(formatNumber(parsed));
+        if (parsed != null) setText(formatNumber(parsed, precision));
       }}
     />
   );

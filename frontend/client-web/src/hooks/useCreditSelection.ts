@@ -25,9 +25,10 @@ export function useCreditSelection() {
   useEffect(() => { trackProductEvent(token, 'CREDIT_OPENED'); }, [token]);
   useEffect(() => { if (recommend.data) trackProductEvent(token, 'RECOMMENDATIONS_VIEWED'); }, [token, recommend.data]);
 
-  const validInput = (nextPurpose: PurposeCode | null, nextAmount: number | null, nextTerm: number) => {
+  const validInput = (nextPurpose: PurposeCode | null, nextAmount: number | null, nextTerm: number, nextDescription: string) => {
     const limits = inputOptions.data;
     return limits != null && nextPurpose != null && nextAmount != null &&
+      (nextPurpose !== 'OTHER' || Boolean(nextDescription.trim())) &&
       Number.isSafeInteger(nextAmount) && Number.isSafeInteger(nextTerm) &&
       Number.isFinite(limits.minAmount) && Number.isFinite(limits.maxAmount) &&
       Number.isSafeInteger(limits.minTermMonths) && Number.isSafeInteger(limits.maxTermMonths) &&
@@ -49,13 +50,13 @@ export function useCreditSelection() {
         if (r.purpose !== null) setPurpose(r.purpose);
         if (r.amount !== null) setAmount(r.amount);
         if (r.termMonths !== null) setTerm(nextTerm);
-        if (nextPurpose && nextAmount != null && validInput(nextPurpose, nextAmount, nextTerm)) recommend.mutate({ purpose: nextPurpose, amount: nextAmount, termMonths: nextTerm });
+        if (nextPurpose && nextAmount != null && validInput(nextPurpose, nextAmount, nextTerm, current.description)) recommend.mutate({ purpose: nextPurpose, amount: nextAmount, termMonths: nextTerm });
       },
     });
   };
 
-  const canSearch = validInput(purpose, amount, term);
-  const recommendationsCurrent = !recommend.isPending && recommend.variables?.purpose === purpose
+  const canSearch = validInput(purpose, amount, term, description);
+  const recommendationsCurrent = canSearch && !recommend.isPending && recommend.variables?.purpose === purpose
     && recommend.variables?.amount === amount && recommend.variables?.termMonths === term;
 
   const search = () => {
@@ -81,8 +82,16 @@ export function useCreditSelection() {
     );
   };
 
+  const previousDraft = createDraft.variables;
+  const customPurposeChanged = previousDraft != null && (previousDraft.purpose === 'OTHER' || purpose === 'OTHER')
+    && (purpose !== previousDraft.purpose || previousDraft.purposeDescription !== description.trim());
+  const { isError: createFailed, reset: resetCreate } = createDraft;
+  useEffect(() => {
+    if (createFailed && customPurposeChanged) resetCreate();
+  }, [createFailed, customPurposeChanged, resetCreate]);
+
   const retryCreateDraft = () => {
-    if (createDraft.variables && !createDraft.isPending) createDraft.mutate(createDraft.variables, { onSuccess: openDraft });
+    if (previousDraft && !createDraft.isPending && !customPurposeChanged) createDraft.mutate(previousDraft, { onSuccess: openDraft });
   };
 
   return { purposes, inputOptions, purpose, setPurpose, amount, setAmount, term, setTerm, description, setDescription,

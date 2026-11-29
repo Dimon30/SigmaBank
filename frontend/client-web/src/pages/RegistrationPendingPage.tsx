@@ -4,27 +4,14 @@ import { Typography } from '@alfalab/core-components-typography';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError, useAuth, unwrap } from '@smartcredit/shared';
+import { readTracking } from './registrationTracking';
 
-const TRACKING_KEY = 'sc-registration-tracking';
-type Tracking = { id: string; accessToken: string };
 type Status = { status: 'PENDING' | 'APPROVED' | 'REJECTED'; statusTitle: string; submittedAt: string; reviewedAt: string | null; message: string | null };
-
-function readTracking(): Tracking | null {
-  try {
-    const value: unknown = JSON.parse(sessionStorage.getItem(TRACKING_KEY) ?? 'null');
-    if (typeof value !== 'object' || value === null) return null;
-    const row = value as Record<string, unknown>;
-    return typeof row['id'] === 'string' && typeof row['accessToken'] === 'string'
-      ? { id: row['id'], accessToken: row['accessToken'] }
-      : null;
-  } catch { return null; }
-}
 
 export function RegistrationPendingPage() {
   const { api } = useAuth();
   const [searchParams] = useSearchParams();
-  const returnTo = safeReturnPath(searchParams.get('returnTo')) ?? '/login';
-  const [tracking] = useState(readTracking);
+  const [tracking] = useState(() => readTracking(searchParams.get('returnTo')));
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,24 +44,19 @@ export function RegistrationPendingPage() {
         <Typography.Title tag='h1' view='small' font='system' weight='bold'>
           {status?.statusTitle ?? 'Заявка отправлена'}
         </Typography.Title>
-        {status?.status === 'PENDING' && <Plate view='attention' title='Проверяем данные'>Сотрудники банка проверяют заявку и фото разворота паспорта. Статус на этой странице обновляется автоматически.</Plate>}
-        {status?.status === 'APPROVED' && <Plate view='positive' title='Теперь можно войти'>Заявка одобрена. Войдите в кабинет, используя логин и пароль, указанные при регистрации.</Plate>}
-        {status?.status === 'REJECTED' && <Plate view='negative' title='Нужно исправить данные'>{status.message || 'Сотрудники банка не смогли подтвердить заявку.'}</Plate>}
-        {!status && <Plate view='attention' title='Получаем статус заявки'>Номер заявки сохранён только в этой вкладке. Обновляем информацию автоматически.</Plate>}
+        <div role='status'>
+          {status?.status === 'PENDING' && <Plate view='attention' title='Проверяем данные'>Сотрудники банка проверяют заявку и фото разворота паспорта. Статус на этой странице обновляется автоматически.</Plate>}
+          {status?.status === 'APPROVED' && <Plate view='positive' title='Теперь можно войти'>
+            <p>Войдите в кабинет с логином и паролем, указанными при регистрации.</p>
+            <p>Если агент подготовил для вашей компании черновик на очной встрече, он появится в разделе «Мои заявки» → «Возможные заявки» после того, как банк подтвердит ваше право представлять компанию.</p>
+          </Plate>}
+          {status?.status === 'REJECTED' && <Plate view='negative' title='Нужно исправить данные'>{status.message || 'Сотрудники банка не смогли подтвердить заявку.'}</Plate>}
+          {!status && <Plate view='attention' title='Получаем статус заявки'>Номер заявки сохранён только в этой вкладке. Обновляем информацию автоматически.</Plate>}
+        </div>
         {error && <Typography.Text view='secondary-small' color='secondary'>{error}. Повторяем запрос…</Typography.Text>}
-        {status?.status === 'APPROVED' && <Link to={returnTo}><Button view='accent'>Перейти ко входу</Button></Link>}
-        {status?.status === 'REJECTED' && <Link to='/register'>Подать заявку повторно</Link>}
+        {status?.status === 'APPROVED' && <Link to={tracking.destinations.login}><Button view='accent'>Перейти ко входу</Button></Link>}
+        {status?.status === 'REJECTED' && <Link to={tracking.destinations.retry}>Подать заявку повторно</Link>}
       </div>
     </div>
   );
-}
-
-function safeReturnPath(value: string | null): string | null {
-  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return null;
-  try {
-    const url = new URL(value, window.location.origin);
-    return url.origin === window.location.origin ? `${url.pathname}${url.search}${url.hash}` : null;
-  } catch {
-    return null;
-  }
 }

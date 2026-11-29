@@ -24,7 +24,7 @@ function ClientInvitation({ token }: { token: string }) {
   if (preview.isPending) return <Page title='Приглашение на кредит'><Loading /></Page>;
   const unavailable = preview.error instanceof ApiError && [400, 403, 404, 409, 410].includes(preview.error.status);
   if (unavailable) return <Page title='Приглашение недоступно'>
-    <Card><p>Ссылка могла истечь или уже использована. Запросите новую у агента либо оформите кредит самостоятельно.</p>
+    <Card><p>Возможно, срок ссылки истёк или её уже использовали. Вы можете оформить кредит самостоятельно.</p>
       <div className='sc-row'><Link to='/credit'>Подобрать кредит самостоятельно</Link>
         <Button view='text' onClick={logout}>Сменить учётную запись</Button></div>
     </Card>
@@ -68,7 +68,7 @@ export function InvitationPage() {
       subtitle='Войдите в кабинет компании, чтобы продолжить по приглашению.'
       roles={['CLIENT']} demoTitle='Вход в демо-кабинет клиента'
       register={<p>Нет учётной записи? <Link to={registerPath}>Зарегистрироваться в SigmaBank</Link></p>} />;
-    if (query.get('step') === 'register') return <RegisterPage loginPath={loginPath} />;
+    if (query.get('step') === 'register') return <RegisterPage successPath={path} loginPath={loginPath} />;
     return <GuestInvitation token={token} />;
   }
   if (user.role !== 'CLIENT') return <GuestInvitation token={token} />;
