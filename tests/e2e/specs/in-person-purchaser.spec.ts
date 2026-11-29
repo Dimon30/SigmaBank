@@ -160,3 +160,41 @@ test('условия сохраняются для того же ИНН и оч�
   await expect(contribution).toHaveValue('0');
   await expect(save).toBeDisabled();
 });
+
+test('закупщик выбирает позиции у агента, директор принимает в банке тот же состав и взнос', async ({ page: director, browser }) => {
+  const agent = await browser.newPage();
+  try {
+    await agent.goto(clientUrl + '/sales/login');
+    await agent.getByRole('button', { name: /Анна Орлова/ }).click();
+    await agent.getByRole('radio', { name: 'Закупщик', exact: true }).check();
+    await openTermsFor(agent, companyInn);
+    await agent.getByRole('combobox', { name: 'Состав заказа' }).selectOption('catalog');
+    await agent.getByRole('group', { name: 'Модуль автоматической подачи' }).getByRole('combobox').click();
+    await agent.getByRole('option', { name: '1 шт.', exact: true }).click();
+    await agent.getByRole('textbox', { name: 'Собственные средства' }).fill('2000000');
+    await agent.getByRole('combobox', { name: 'Срок кредита' }).selectOption('60');
+    const save = agent.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/sales/in-person-drafts'));
+    await agent.getByRole('button', { name: 'Сохранить заказ для директора' }).click();
+    const response = await save;
+    expect(response.ok()).toBeTruthy();
+    const { id, purchaseOrder } = await response.json();
+    expect(purchaseOrder).toMatchObject({ price: 22_000_000, ownContribution: 2_000_000,
+      items: [{ sku: 'CNC_BASE', quantity: 1 }, { sku: 'FEEDER', quantity: 1 }] });
+
+    const orders = await openPossibleOrders(director, /Профиль-М/);
+    const index = orders.findIndex(item => item.id === id);
+    expect(index).toBeGreaterThanOrEqual(0);
+    const order = director.locator('ul.referral-list > li').nth(index);
+    const lines = order.getByRole('list', { name: 'Согласованные позиции' });
+    await expect(lines).toContainText('Станок с ЧПУ и обязательная установка');
+    await expect(lines).toContainText('Модуль автоматической подачи');
+    const linked = director.waitForResponse(r => r.request().method() === 'GET' && /\/client\/applications\/[^/]+\/order$/.test(r.url()));
+    await order.getByRole('button', { name: 'Продолжить оформление' }).click();
+    const linkedResponse = await linked;
+    expect(linkedResponse.ok()).toBeTruthy();
+    expect(await linkedResponse.json()).toMatchObject({ order: { id, totalRub: 22_000_000, items: purchaseOrder.items, hasInvitation: false }, ownFundsRub: 2_000_000 });
+    await expect(director.getByRole('textbox', { name: 'Сумма', exact: true })).toHaveValue(/^20\s*000\s*000$/);
+  } finally {
+    await agent.close();
+  }
+});

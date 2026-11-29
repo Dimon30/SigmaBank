@@ -1,7 +1,10 @@
 import { Button } from '@alfalab/core-components-button';
 import { Card, ErrorPlate, Fact, formatMoney, type ApplicationView } from '@smartcredit/shared';
+import { lazy, Suspense } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useApplicationOrder } from '../../orderCheckout/api';
+
+const PurchaseOptions = lazy(() => import('../../purchaseOptions/PurchaseOptions').then(m => ({ default: m.PurchaseOptions })));
 
 interface Props {
   app: ApplicationView;
@@ -43,6 +46,7 @@ export function ApplicationOrder({ app, requestedAmount = app.amount, saveBefore
       {missing > 0 ? `До полной цены заказа не хватает ${formatMoney(missing)}.` : 'Предложение банка и собственные средства покрывают цену заказа.'}
     </p>}
     {order.paymentStatus === 'PAID' && <p>Магазин подтвердил получение оплаты.</p>}
+    {offer && app.submittedAt && <Suspense fallback={null}><PurchaseOptions key={app.id} id={app.id} /></Suspense>}
     <Link to={path} onClick={async event => {
       if (!saveBeforeLeaving || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
       event.preventDefault();

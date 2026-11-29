@@ -16,9 +16,9 @@ export function orderAmounts(input: OrderInput) {
   };
 }
 
-export function purchaseOrder(input: OrderInput): PurchaseOrder | null {
+export function purchaseOrder(input: OrderInput, items: PurchaseOrder['items'] = []): PurchaseOrder | null {
   const { price, own, financing } = orderAmounts(input);
   const item = input.item.trim();
   if (!item || item.length > 300 || financing === null || own === null || price === null) return null;
-  return { item, price: price / 100, ownContribution: own / 100 };
+  return { item, price: price / 100, ownContribution: own / 100, items };
 }

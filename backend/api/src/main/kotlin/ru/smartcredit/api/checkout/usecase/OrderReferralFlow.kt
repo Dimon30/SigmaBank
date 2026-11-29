@@ -6,6 +6,7 @@ import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.checkout.EquipmentStore
 import ru.smartcredit.api.checkout.OrderRepository
 import ru.smartcredit.api.checkout.PaymentStatus
+import ru.smartcredit.api.salesagent.ReferralTokens
 import ru.smartcredit.api.salesagent.Referrals
 import ru.smartcredit.api.application.CreateDraftRequest
 import ru.smartcredit.api.common.BadRequestException
@@ -24,14 +25,15 @@ class OrderReferralFlow internal constructor(
     @Transactional(readOnly = true)
     fun publicPreview(token: String): PublicReferralPreview {
         val inviter = referrals.publicPreview(token)
-        return PublicReferralPreview(inviter.agentName, orders.byReferral(inviter.id))
+        val order = orders.byReferral(inviter.id)?.let { orders.byTokenHash(ReferralTokens.hash(token)) }
+        return PublicReferralPreview(inviter.agentName, order)
     }
 
     @Transactional(readOnly = true)
     fun preview(client: CurrentUser, token: String): ReferralPreview {
         val invitation = referrals.preview(client, token)
         return ReferralPreview(invitation.agentName, invitation.program, invitation.expiresAt,
-            invitation.applicationId, orders.byReferral(invitation.id))
+            invitation.applicationId, if (invitation.applicationId != null) orders.agreedOrder(invitation.id) else orders.byReferral(invitation.id))
     }
 
     fun accept(client: CurrentUser, token: String, ownFundsRub: BigDecimal? = null, termMonths: Int? = null) =

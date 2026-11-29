@@ -15,9 +15,9 @@ export type Order = Awaited<ReturnType<typeof salesOrders>>[number];
 export type Selection = { sku: string; quantity: number }[];
 export type Financing = { ownFundsRub: number; termMonths: number };
 
-export function useCatalog() {
+export function useCatalog(enabled = true) {
   const { api } = useAuth();
-  return useQuery({ queryKey: ['shop-catalog'], queryFn: ({ signal }) => catalog(api, signal) });
+  return useQuery({ queryKey: ['shop-catalog'], enabled, queryFn: ({ signal }) => catalog(api, signal) });
 }
 
 export function useSalesOrders(enabled = true) {

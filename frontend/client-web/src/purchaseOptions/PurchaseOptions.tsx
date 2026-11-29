@@ -1,0 +1,90 @@
+import { Button } from '@alfalab/core-components-button';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ApiError, ErrorPlate, Loading, formatMoney, requestId, useAuth } from '@smartcredit/shared';
+import { useCallback, useRef, useState } from 'react';
+import { applicationOrderKey } from '../orderCheckout/api';
+import { selectPurchase, usePurchaseOptions } from './api';
+import { OptionCard } from './OptionCard';
+import { PurchaseConversation } from './PurchaseConversation';
+import './purchase-options.css';
+
+interface Confirmation {
+  revision: string;
+  optionId: string;
+  requestKey: string;
+}
+
+export function PurchaseOptions({ id, standalone = false }: { id: string; standalone?: boolean }) {
+  const { api } = useAuth();
+  const cache = useQueryClient();
+  const { key, query } = usePurchaseOptions(id);
+  const [chatOpen, setChatOpen] = useState(false);
+  const chatButton = useRef<HTMLButtonElement>(null);
+  const closeChat = () => {
+    setChatOpen(false);
+    requestAnimationFrame(() => chatButton.current?.focus());
+  };
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const refreshOptions = useCallback(async () => {
+    await cache.invalidateQueries({ queryKey: ['purchase-options'] });
+  }, [cache]);
+  const select = useMutation({
+    mutationFn: (choice: Confirmation) => selectPurchase(api, id, choice.revision, choice.optionId, choice.requestKey),
+    onSuccess: async result => {
+      setConfirmation(null);
+      await cache.cancelQueries({ queryKey: key });
+      cache.setQueryData(key, result);
+      await Promise.all([key, applicationOrderKey(id), ['purchase-conversation'], ['shared-purchases'], ['sales-orders']]
+        .map(queryKey => cache.invalidateQueries({ queryKey })));
+    },
+    onError: async error => {
+      if (error instanceof ApiError && [403, 404, 409].includes(error.status)) {
+        setConfirmation(null);
+        await refreshOptions();
+      }
+    },
+  });
+  if (!standalone && query.error instanceof ApiError && [403, 404].includes(query.error.status)) return null;
+  if (query.error) return <div className='sc-stack'>
+    <ErrorPlate error={query.error} title='Не удалось получить комплектации' />
+    <div><Button view='secondary' size={32} onClick={() => void query.refetch()}>Повторить загрузку</Button></div>
+  </div>;
+  const data = query.data;
+  if (!data) return <Loading text='Подбираем комплектации…' />;
+  if (!data.available && !data.selectedId && !data.historyAvailable)
+    return standalone ? <p>Для этой заявки подбор комплектации сейчас недоступен.</p> : null;
+  const activeChoice = confirmation && data.revision === confirmation.revision && data.canSelect
+    ? data.options.find(option => option.id === confirmation.optionId) : null;
+  return <section aria-label='Комплектации заказа' className='sc-stack purchase-options'>
+    <h3>Комплектации заказа</h3>
+    {data.offerAmountRub != null && <p>Предложение банка · {formatMoney(data.offerAmountRub)}</p>}
+    {data.available && !data.canSelect && <p>Вы можете обсудить варианты. Состав заказа подтверждает заявитель.</p>}
+    {data.advice && <p role='status'>{data.advice}</p>}
+    {chatOpen && <PurchaseConversation id={id} refreshOptions={refreshOptions} close={closeChat} />}
+    <div className='purchase-grid'>{data.options.map(option =>
+      <OptionCard key={option.id} option={option} selected={data.selectedId === option.id}
+        canSelect={data.canSelect && !!data.revision && !select.isPending}
+        choose={() => {
+          if (data.revision) {
+            select.reset();
+            setConfirmation({ revision: data.revision, optionId: option.id, requestKey: requestId() });
+          }
+        }} />)}</div>
+    {activeChoice && confirmation && <section aria-label='Подтверждение комплектации' className='purchase-review sc-stack'>
+      <h4>Подтвердите состав заказа</h4>
+      <ul>{activeChoice.items.map(item => <li key={item.sku}>{item.name} · {item.quantity} шт.</li>)}</ul>
+      <p>Итого {formatMoney(activeChoice.totalRub)} · собственные средства {formatMoney(activeChoice.ownFundsRub)}</p>
+      <div className='sc-row'>
+        <Button size={40} view='accent' loading={select.isPending} onClick={() => select.mutate(confirmation)}>Подтвердить комплектацию</Button>
+        <Button size={40} view='secondary' disabled={select.isPending} onClick={() => setConfirmation(null)}>Отмена</Button>
+      </div>
+    </section>}
+    {select.error && <ErrorPlate error={select.error} title='Не удалось подтвердить комплектацию' />}
+    {!chatOpen && (data.available || data.historyAvailable) && <div><Button ref={chatButton} view='secondary' size={40} onClick={() => {
+      setConfirmation(null);
+      setChatOpen(true);
+    }}>
+        {data.available ? 'Подобрать с интеллектуальным помощником' : 'Открыть переписку с интеллектуальным помощником'}
+      </Button></div>}
+  </section>;
+}

@@ -1,0 +1,21 @@
+.purchase-options { padding-block: 12px; }
+.purchase-options :is(h3, h4, p) { margin: 0; }
+.purchase-grid {
+  display: grid; gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+.purchase-option, .purchase-review, .purchase-chat {
+  border: 1px solid var(--sc-border);
+  border-radius: 16px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.purchase-option { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.purchase-option h4, .purchase-review h4 { font-size: 1.05rem; }
+.purchase-option ul, .purchase-review ul { margin: 0; padding-inline-start: 1.15em; }
+.purchase-option dl { margin: auto 0 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; width: 100%; }
+.purchase-option dl dt, .purchase-messages small { color: var(--sc-text-secondary); }
+.purchase-option dl dd { text-align: right; margin: 0; font-weight: 600; }
+.purchase-messages { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.purchase-messages li { border-inline-start: 3px solid var(--sc-border); padding-inline-start: 12px; }
+.purchase-messages p { white-space: pre-wrap; }

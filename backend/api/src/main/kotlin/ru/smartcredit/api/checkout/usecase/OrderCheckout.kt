@@ -78,10 +78,10 @@ class OrderCheckout internal constructor(
     }
 
     @Transactional
-    fun confirmPayment(agent: CurrentUser, id: UUID): PurchaseOrder {
+    fun confirmPayment(agent: CurrentUser, id: UUID, expectedVersion: Long? = null): PurchaseOrder {
         access.agentProgram(agent)
-        orders.confirmPayment(agent.id, id)
-        return requireNotNull(orders.byReferral(id))
+        orders.confirmPayment(agent.id, id, expectedVersion)
+        return requireNotNull(orders.agreedOrder(id))
     }
 
     @Transactional(readOnly = true)

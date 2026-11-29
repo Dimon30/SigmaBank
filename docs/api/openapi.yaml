@@ -138,6 +138,11 @@ paths:
         schema:
           type: string
           format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmOrderPaymentRequest"
       responses:
         "200":
           description: OK
@@ -1790,6 +1795,116 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/CompanyAuthorityPage"
+  /api/v1/client/applications/{id}/purchase-options/selection:
+    post:
+      tags:
+      - purchase-options-controller
+      summary: Подтвердить состав заказа и собственный взнос
+      operationId: selectPurchaseOption
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseSelectionRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PurchaseOptionsView"
+  /api/v1/client/applications/{id}/purchase-options/conversation:
+    get:
+      tags:
+      - conversation-controller
+      operationId: history
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ConversationView"
+    post:
+      tags:
+      - conversation-controller
+      operationId: ask
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConversationRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ConversationView"
+  /api/v1/client/purchase-options:
+    get:
+      tags:
+      - purchase-options-controller
+      summary: "Покупки компании, для которых доступны варианты или история"
+      operationId: listSharedPurchases
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SharedPurchase"
+  /api/v1/client/applications/{id}/purchase-options:
+    get:
+      tags:
+      - purchase-options-controller
+      summary: Подобрать комплектации после решения банка
+      operationId: getPurchaseOptions
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PurchaseOptionsView"
 components:
   schemas:
     VitalRequest:
@@ -1890,6 +2005,11 @@ components:
           enum:
           - AWAITING_PAYMENT
           - PAID
+        hasInvitation:
+          type: boolean
+        compositionVersion:
+          type: integer
+          format: int64
         paymentReference:
           type: string
         paymentAccount:
@@ -3892,6 +4012,17 @@ components:
           type: string
         unitPriceRub:
           type: number
+        adjustmentRole:
+          type: string
+          enum:
+          - PLEDGED
+          - OPTIONAL
+          - FIXED
+        requiresSkus:
+          type: array
+          items:
+            type: string
+          uniqueItems: true
     StoreCatalog:
       type: object
       properties:
@@ -4502,6 +4633,10 @@ components:
           type: number
         ownContribution:
           type: number
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderLine"
     InPersonDraftView:
       type: object
       properties:
@@ -4616,6 +4751,149 @@ components:
             $ref: "#/components/schemas/CompanyAuthorityCase"
         hasNext:
           type: boolean
+    ConfirmOrderPaymentRequest:
+      type: object
+      properties:
+        compositionVersion:
+          type: integer
+          format: int64
+    PurchaseSelectionRequest:
+      type: object
+      properties:
+        revision:
+          type: string
+        optionId:
+          type: string
+    PurchaseItemRule:
+      type: object
+      properties:
+        adjustmentRole:
+          type: string
+          enum:
+          - PLEDGED
+          - OPTIONAL
+          - FIXED
+        requiresSkus:
+          type: array
+          items:
+            type: string
+          uniqueItems: true
+    PurchaseOption:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        reason:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderLine"
+        totalRub:
+          type: number
+        ownFundsRub:
+          type: number
+        extraOwnRub:
+          type: number
+        deferredItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderLine"
+    PurchaseOptionsView:
+      type: object
+      properties:
+        available:
+          type: boolean
+        revision:
+          type:
+          - string
+          - "null"
+        offerAmountRub:
+          type:
+          - number
+          - "null"
+        plannedOwnRub:
+          type:
+          - number
+          - "null"
+        originalTotalRub:
+          type:
+          - number
+          - "null"
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseOption"
+        selectedId:
+          type:
+          - string
+          - "null"
+        canSelect:
+          type: boolean
+        historyAvailable:
+          type: boolean
+        advice:
+          type:
+          - string
+          - "null"
+        itemRules:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/PurchaseItemRule"
+    ConversationRequest:
+      type: object
+      properties:
+        requestId:
+          type: string
+          format: uuid
+        text:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ConversationMessage:
+      type: object
+      properties:
+        id:
+          type: string
+        role:
+          type: string
+          enum:
+          - USER
+          - ASSISTANT
+        authorName:
+          type: string
+        text:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        revision:
+          type: string
+        stale:
+          type: boolean
+    ConversationView:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int64
+        writable:
+          type: boolean
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConversationMessage"
+    SharedPurchase:
+      type: object
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        orderNumber:
+          type: string
   securitySchemes:
     bearer:
       type: http

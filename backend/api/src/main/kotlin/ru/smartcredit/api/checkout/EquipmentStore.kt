@@ -9,8 +9,8 @@ internal object EquipmentStore {
     const val product = "INVESTMENT"
     private const val baseSku = "CNC_BASE"
     val catalog = StoreCatalog(merchant, listOf(
-        CatalogItem(baseSku, "Станок с ЧПУ и обязательная установка", "17000000".toBigDecimal()),
-        CatalogItem("FEEDER", "Модуль автоматической подачи", "5000000".toBigDecimal()),
+        CatalogItem(baseSku, "Станок с ЧПУ и обязательная установка", "17000000".toBigDecimal(), AdjustmentRole.PLEDGED),
+        CatalogItem("FEEDER", "Модуль автоматической подачи", "5000000".toBigDecimal(), AdjustmentRole.OPTIONAL, setOf(baseSku)),
     ))
 
     fun resolve(selection: OrderSelection): List<OrderLine> {

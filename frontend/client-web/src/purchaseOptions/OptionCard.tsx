@@ -1,0 +1,23 @@
+import { Button } from '@alfalab/core-components-button';
+import { formatMoney } from '@smartcredit/shared';
+import type { PurchaseOption } from './api';
+
+export function OptionCard({ option, canSelect, selected, choose }: {
+  option: PurchaseOption; canSelect: boolean; selected: boolean; choose: () => void;
+}) {
+  return <article className='purchase-option' aria-label={option.title}>
+    <h4>{option.title}</h4>
+    <p>{option.reason}</p>
+    <ul>{option.items.map(item => <li key={item.sku}>{item.name} · {item.quantity} шт.</li>)}</ul>
+    {!!option.deferredItems?.length && <div><strong>Отложено</strong>
+      <ul>{option.deferredItems.map(item => <li key={item.sku}>{item.name} · {item.quantity} шт.</li>)}</ul>
+    </div>}
+    <dl>
+      <dt>Цена комплектации</dt><dd>{formatMoney(option.totalRub)}</dd>
+      <dt>Собственные средства</dt><dd>{formatMoney(option.ownFundsRub)}</dd>
+    </dl>
+    {option.extraOwnRub > 0 && <p>Сверх запланированного взноса {formatMoney(option.extraOwnRub)}</p>}
+    {selected ? <strong>Выбранная комплектация</strong> : canSelect &&
+      <Button size={40} view='secondary' onClick={choose}>Выбрать</Button>}
+  </article>;
+}

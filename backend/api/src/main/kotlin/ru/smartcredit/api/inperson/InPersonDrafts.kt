@@ -13,7 +13,9 @@ import ru.smartcredit.api.common.BadRequestException
 import ru.smartcredit.api.common.ConflictException
 import ru.smartcredit.api.common.NotFoundException
 import ru.smartcredit.api.common.UnprocessableException
+import ru.smartcredit.api.checkout.InPersonOrderCheckout
 import ru.smartcredit.api.company.CompanyRepository
+import ru.smartcredit.api.product.Purpose
 import ru.smartcredit.api.product.ProductService
 import ru.smartcredit.api.registry.CompanyRegistry
 import ru.smartcredit.api.salesagent.AcceptedReferral
@@ -25,6 +27,7 @@ import java.util.UUID
 class InPersonDrafts internal constructor(
     private val repository: InPersonDraftRepository,
     private val products: ProductService,
+    private val orderCheckout: InPersonOrderCheckout,
     private val attribution: DirectReferralAttribution,
     private val companies: CompanyRepository,
     private val authority: CompanyAuthority,
@@ -37,7 +40,7 @@ class InPersonDrafts internal constructor(
         val r = request.copy(inn = CompanyRegistry.checkedInn(request.inn),
             description = request.description?.trim()?.takeIf { it.isNotEmpty() },
             purchaseOrder = request.purchaseOrder?.let { it.copy(item = it.item.trim()) })
-        if (r.purchaseOrder != null && r.passportChecked)
+        if (r.purchaseOrder != null && r.purchaseOrder.items.isEmpty() && r.passportChecked)
             throw BadRequestException("UNEXPECTED_PASSPORT_CHECK", "Для заказа закупщика отметка о сверке паспорта не применяется")
         if (r.purchaseOrder == null && !r.passportChecked)
             throw BadRequestException("PASSPORT_CHECK_REQUIRED", "Подтвердите, что ФИО из реестра совпадает с ФИО в паспорте клиента")
@@ -49,13 +52,19 @@ class InPersonDrafts internal constructor(
         if (r.termMonths !in p.minTermMonths..p.maxTermMonths) throw BadRequestException("BAD_TERM", "Проверьте срок кредита")
         if ((r.description?.length ?: 0) > 1000) throw BadRequestException("BAD_DESCRIPTION", "Описание должно быть не длиннее 1000 символов")
         r.purchaseOrder?.validate(r.amount)
+        val detailed = r.purchaseOrder?.takeIf { it.items.isNotEmpty() }
+        val confirmed = if (detailed == null) r else {
+            if (r.productCode != "INVESTMENT" || r.purpose != Purpose.EQUIPMENT)
+                throw BadRequestException("BAD_ORDER_PRODUCT", "Для комплектации оборудования выберите инвестиционный кредит на покупку оборудования")
+            r.copy(purchaseOrder = detailed.copy(items = orderCheckout.catalogSnapshot(detailed.items, detailed.price)))
+        }
         val extract = registry.recentExtract(r.inn)
         if (extract.status != EntityStatus.ACTIVE)
             throw UnprocessableException("COMPANY_NOT_ACTIVE", "По данным реестра организация или ИП не действует")
-        if (r.purchaseOrder == null && extract.head.forPassportComparison() == null)
+        if (r.passportChecked && extract.head.forPassportComparison() == null)
             throw UnprocessableException("REPRESENTATIVE_NAME_MISSING", "В реестре нет ФИО для сравнения с паспортом клиента")
         return checkNotNull(tx.execute {
-            sameRequest(repository.insert(agent.id, requestId, r, attribution.terms(agent)), r)
+            sameRequest(repository.insert(agent.id, requestId, confirmed, attribution.terms(agent)), confirmed)
         })
     }
 
@@ -80,6 +89,9 @@ class InPersonDrafts internal constructor(
             throw ConflictException("DRAFT_DECLINED", "Возможная заявка отклонена")
         val app = applications.createDraft(client, record.applicationTerms())
         attribution.record(id, record.agentId, record.view.agentName, record.view.createdAt, record.terms, client, app)
+        record.view.purchaseOrder?.let {
+            orderCheckout.attach(id, record.view.agentName, it.snapshotLines(), it.ownContribution)
+        }
         return AcceptedReferral(app.id)
     }
 

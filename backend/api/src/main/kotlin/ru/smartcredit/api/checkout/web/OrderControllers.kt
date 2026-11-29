@@ -29,6 +29,8 @@ class StoreCheckoutController(private val orders: OrderCheckout) {
     fun preview(@RequestBody request: ReferralTokenRequest) = orders.preview(request.token)
 }
 
+data class ConfirmOrderPaymentRequest(val compositionVersion: Long)
+
 @RestController
 @RequestMapping("/api/v1/sales/orders")
 class AgentOrderController(private val orders: OrderCheckout) {
@@ -47,7 +49,9 @@ class AgentOrderController(private val orders: OrderCheckout) {
 
     @PostMapping("/{id}/payment-confirmation")
     @Operation(operationId = "confirmOrderPayment", summary = "Подтвердить фактическое получение оплаты по заказу")
-    fun confirm(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID) = orders.confirmPayment(CurrentUser.from(jwt), id)
+    fun confirm(@AuthenticationPrincipal jwt: Jwt, @PathVariable id: UUID,
+                @RequestBody(required = false) request: ConfirmOrderPaymentRequest?) =
+        orders.confirmPayment(CurrentUser.from(jwt), id, request?.compositionVersion)
 }
 
 @RestController

@@ -285,6 +285,22 @@ test('заказ агента → предложение банка → выда
     await button(bank, 'Принять решение').click();
     await expect(client.getByText(decisionMessage, { exact: true }).first()).toBeVisible();
     await expect(client.getByText(/До полной цены заказа не хватает 5\s000\s000/)).toBeVisible();
+    const options = client.getByRole('region', { name: 'Комплектации заказа' });
+    const economical = options.getByRole('article').filter({ hasText: /17\s000\s000/ });
+    await expect(economical).toContainText(/2\s000\s000/);
+    await expect(economical).toContainText(/Отложено.*Модуль автоматической подачи/s);
+    await options.getByRole('button', { name: 'Подобрать с интеллектуальным помощником' }).click();
+    const chat = options.getByRole('region', { name: 'Интеллектуальный помощник' });
+    const priority = 'Могу вложить своих до 2 млн рублей, автоподачу можно отложить.';
+    await chat.getByRole('textbox').fill(priority);
+    await chat.getByRole('button', { name: 'Отправить сообщение' }).click();
+    await expect(chat.getByRole('list', { name: 'История переписки' })).toContainText(priority);
+    await client.reload();
+    await options.getByRole('button', { name: 'Подобрать с интеллектуальным помощником' }).click();
+    await expect(chat.getByRole('list', { name: 'История переписки' })).toContainText(priority);
+    await economical.getByRole('button', { name: 'Выбрать', exact: true }).click();
+    await options.getByRole('button', { name: 'Подтвердить комплектацию' }).click();
+    await expect(options.getByText('Выбранная комплектация', { exact: true })).toBeVisible();
     await button(client, 'Принять предложение').click();
     await client.getByLabel('Пароль от кабинета').fill('demo1234');
     await button(client, 'Подписать договор').click();
@@ -295,6 +311,7 @@ test('заказ агента → предложение банка → выда
 
     await button(agent, 'Обновить').click();
     await expect(orderCard).toContainText('Кредит выдан');
+    await expect(orderCard).toContainText(/17\s000\s000/);
     await expect(orderCard).toContainText(/75\s000\s₽/);
     await expect(orderCard).toContainText(/Ожидаем оплату/);
     await expect(orderCard).not.toContainText(loanNumber);

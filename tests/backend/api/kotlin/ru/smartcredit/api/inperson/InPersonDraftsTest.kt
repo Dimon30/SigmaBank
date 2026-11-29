@@ -265,6 +265,8 @@ class InPersonDraftsTest : ApiTest() {
         assertThat(app.status).isEqualTo(ApplicationStatus.DRAFT)
         assertThat(app.applicantId).isEqualTo(director.id)
         assertThat(app.amount).isEqualByComparingTo(request.amount)
+        assertThat(jdbc.sql("select items -> 0 ->> 'sku' from sales_orders where referral_id = :id")
+            .param("id", prepared.id).query(String::class.java).single()).isEqualTo("IN_PERSON_ITEM")
         assertThat(app.purposeDescription).contains(order.item, "1000000.00 ₽", "0.00 ₽", "Доставка включена")
         assertThat(app.submittedAt).isNull()
         assertThat(drafts.forClient(director).items).isEmpty()

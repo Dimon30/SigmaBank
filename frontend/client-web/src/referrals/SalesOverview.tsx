@@ -27,13 +27,16 @@ export function SalesOverview({ active, portfolio, orders, drafts, children }: {
 }) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<DealFilter>('ALL');
+  const orderIds = new Set(orders.data?.map(item => item.id));
+  const draftsById = new Map(drafts.data?.map(item => [item.id, item]));
   const knownIds = new Set([...(orders.data ?? []), ...(drafts.data ?? [])].map(item => item.id));
   const referralsById = new Map(portfolio.data?.items.map((item) => [item.id, item]));
   const query = search.trim().toLocaleLowerCase('ru-RU');
   const matchesSearch = (text: string) => text.toLocaleLowerCase('ru-RU').includes(query);
   const visibleOrders = orders.data?.filter((item) => matchesDealFilter(referralsById.get(item.id), filter)
-    && matchesSearch([item.number, item.id, ...item.items.map((line) => line.name)].join(' ')));
-  const visibleDrafts = drafts.data?.filter(item =>
+    && matchesSearch([item.number, item.id, draftsById.get(item.id)?.inn, draftsById.get(item.id)?.description,
+      draftsById.get(item.id)?.purchaseOrder?.item, ...item.items.map((line) => line.name)].join(' ')));
+  const visibleDrafts = drafts.data?.filter(item => !orderIds.has(item.id) &&
     ((item.status === 'DECLINED' && filter === 'CLOSED') || matchesDealFilter(referralsById.get(item.id), filter))
     && matchesSearch([item.inn, item.id, item.description, item.purchaseOrder?.item].join(' ')));
   const ordinary = drafts.data && portfolio.data && { ...portfolio.data, items: portfolio.data.items.filter((item) => !knownIds.has(item.id)

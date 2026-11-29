@@ -10,9 +10,10 @@ export type LoanFieldsValue = {
 
 export const emptyLoan: LoanFieldsValue = { productCode: '', purpose: '', amount: null, termMonths: null };
 
-export function LoanFields({ products, value, onChange, showAmount = true }: {
+export function LoanFields({ products, value, onChange, showAmount = true, fixedProduct = false }: {
   products: ProductView[];
   showAmount?: boolean;
+  fixedProduct?: boolean;
   value: LoanFieldsValue;
   onChange: (next: LoanFieldsValue) => void;
 }) {
@@ -29,13 +30,13 @@ export function LoanFields({ products, value, onChange, showAmount = true }: {
   };
   return <>
     <label className='in-person-field'>Кредитный продукт
-      <select required value={value.productCode} onChange={e => changeProduct(e.target.value)}>
+      <select required disabled={fixedProduct} value={value.productCode} onChange={e => changeProduct(e.target.value)}>
         <option value='' disabled>Выберите продукт</option>
         {products.map(p => <option key={p.code} value={p.code}>{p.name}</option>)}
       </select>
     </label>
     <label className='in-person-field'>Цель кредита
-      <select required disabled={!product} value={value.purpose} onChange={e => {
+      <select required disabled={!product || fixedProduct} value={value.purpose} onChange={e => {
         const purpose = product?.purposes.find(item => item.code === e.target.value);
         if (purpose) onChange({ ...value, purpose: purpose.code });
       }}>

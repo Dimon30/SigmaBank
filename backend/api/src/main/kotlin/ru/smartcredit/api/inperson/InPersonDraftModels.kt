@@ -42,11 +42,12 @@ internal data class InPersonDraftRecord(
     val terms: DirectReferralTerms,
     val applicationId: UUID?,
     val acceptedBy: UUID?,
+    val passportChecked: Boolean,
 ) {
     fun applicationTerms() = CreateDraftRequest(view.productCode, view.amount, view.termMonths, view.purpose,
         view.purchaseOrder?.purposeDescription(view.description) ?: view.description)
 
-    fun matches(r: InPersonDraftRequest) = view.inn == r.inn && view.productCode == r.productCode &&
+    fun matches(r: InPersonDraftRequest) = view.inn == r.inn && passportChecked == r.passportChecked && view.productCode == r.productCode &&
         view.purpose == r.purpose && view.amount.compareTo(r.amount) == 0 &&
         view.termMonths == r.termMonths && view.description == r.description &&
         (view.purchaseOrder?.sameTerms(r.purchaseOrder) ?: (r.purchaseOrder == null))

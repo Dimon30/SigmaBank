@@ -12,6 +12,7 @@ import { RegisterPage } from './pages/RegisterPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegistrationPendingPage } from './pages/RegistrationPendingPage';
 
+const PurchaseOptionsPage = lazy(() => import('./purchaseOptions/PurchaseOptionsPage').then(m => ({ default: m.PurchaseOptionsPage })));
 const SalesWorkspace = lazy(() => import('./referrals/SalesWorkspace').then((module) => ({ default: module.SalesWorkspace })));
 
 const InvitationPage = lazy(() => import('./referrals/InvitationPage').then((module) => ({ default: module.InvitationPage })));
@@ -98,6 +99,7 @@ export default function CabinetRoutes() {
           <Route path='credit' element={<CreditPage />} />
           <Route path='applications' element={<ApplicationsPage />} />
           <Route path='applications/:id' element={<ApplicationPage />} />
+          <Route path='purchases/:id/options' element={<Suspense fallback={<Loading />}><PurchaseOptionsPage /></Suspense>} />
           <Route path='company' element={<CompanyPage />} />
           <Route path='profile' element={<ProfilePage />} />
         </Route>

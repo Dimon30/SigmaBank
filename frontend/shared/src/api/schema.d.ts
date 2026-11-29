@@ -846,7 +846,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Документы из бухгалтерии клиента для проверки загрузки (только в демо-режиме) */
+        /** Документы из бухгалтерии и TEST_REVENUE с тестовой выручкой для текущего клиента (только в демо-режиме) */
         get: operations["list_3"];
         put?: never;
         post?: never;
@@ -1296,6 +1296,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/client/applications/{id}/purchase-options/selection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Подтвердить состав заказа и собственный взнос */
+        post: operations["selectPurchaseOption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/applications/{id}/purchase-options/conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["history"];
+        put?: never;
+        post: operations["ask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/purchase-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Покупки компании, для которых доступны варианты или история */
+        get: operations["listSharedPurchases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/applications/{id}/purchase-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Подобрать комплектации после решения банка */
+        get: operations["getPurchaseOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1349,6 +1416,9 @@ export interface components {
             expiresAt: string;
             /** @enum {string} */
             paymentStatus: "AWAITING_PAYMENT" | "PAID";
+            hasInvitation: boolean;
+            /** Format: int64 */
+            compositionVersion: number;
             paymentReference: string;
             paymentAccount: string;
             paymentBic: string;
@@ -2193,6 +2263,9 @@ export interface components {
             sku: string;
             name: string;
             unitPriceRub: number;
+            /** @enum {string} */
+            adjustmentRole: "PLEDGED" | "OPTIONAL" | "FIXED";
+            requiresSkus: string[];
         };
         StoreCatalog: {
             merchantName: string;
@@ -2450,6 +2523,7 @@ export interface components {
             item: string;
             price: number;
             ownContribution: number;
+            items: components["schemas"]["OrderLine"][];
         };
         InPersonDraftView: {
             /** Format: uuid */
@@ -2503,6 +2577,73 @@ export interface components {
         CompanyAuthorityPage: {
             items: components["schemas"]["CompanyAuthorityCase"][];
             hasNext: boolean;
+        };
+        ConfirmOrderPaymentRequest: {
+            /** Format: int64 */
+            compositionVersion: number;
+        };
+        PurchaseSelectionRequest: {
+            revision: string;
+            optionId: string;
+        };
+        PurchaseItemRule: {
+            /** @enum {string} */
+            adjustmentRole: "PLEDGED" | "OPTIONAL" | "FIXED";
+            requiresSkus: string[];
+        };
+        PurchaseOption: {
+            id: string;
+            title: string;
+            reason: string;
+            items: components["schemas"]["OrderLine"][];
+            totalRub: number;
+            ownFundsRub: number;
+            extraOwnRub: number;
+            deferredItems: components["schemas"]["OrderLine"][];
+        };
+        PurchaseOptionsView: {
+            available: boolean;
+            revision: string | null;
+            offerAmountRub: number | null;
+            plannedOwnRub: number | null;
+            originalTotalRub: number | null;
+            options: components["schemas"]["PurchaseOption"][];
+            selectedId: string | null;
+            canSelect: boolean;
+            historyAvailable: boolean;
+            advice: string | null;
+            itemRules: {
+                [key: string]: components["schemas"]["PurchaseItemRule"];
+            };
+        };
+        ConversationRequest: {
+            /** Format: uuid */
+            requestId: string;
+            text: string;
+            /** Format: int64 */
+            version: number;
+        };
+        ConversationMessage: {
+            id: string;
+            /** @enum {string} */
+            role: "USER" | "ASSISTANT";
+            authorName: string;
+            text: string;
+            /** Format: date-time */
+            createdAt: string;
+            revision: string;
+            stale: boolean;
+        };
+        ConversationView: {
+            /** Format: int64 */
+            version: number;
+            writable: boolean;
+            messages: components["schemas"]["ConversationMessage"][];
+        };
+        SharedPurchase: {
+            /** Format: uuid */
+            applicationId: string;
+            orderNumber: string;
         };
     };
     responses: never;
@@ -2632,7 +2773,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmOrderPaymentRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -4434,6 +4579,124 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CompanyAuthorityPage"];
+                };
+            };
+        };
+    };
+    selectPurchaseOption: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseSelectionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseOptionsView"];
+                };
+            };
+        };
+    };
+    history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ConversationView"];
+                };
+            };
+        };
+    };
+    ask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ConversationView"];
+                };
+            };
+        };
+    };
+    listSharedPurchases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SharedPurchase"][];
+                };
+            };
+        };
+    };
+    getPurchaseOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseOptionsView"];
                 };
             };
         };

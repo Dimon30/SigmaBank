@@ -8,8 +8,11 @@ export function DraftDetails({ draft, product }: { draft: InPersonDraftView; pro
     <div className='sc-facts'>
       {draft.purchaseOrder && <>
         <Fact label='Предмет заказа'>{draft.purchaseOrder.item}</Fact>
-        <Fact label='Стоимость заказа'>{orderMoney(draft.purchaseOrder.price)}</Fact>
-        <Fact label='Собственные средства'>{orderMoney(draft.purchaseOrder.ownContribution)}</Fact>
+        {Boolean(draft.purchaseOrder.items?.length) && <ul aria-label='Согласованные позиции'>
+          {(draft.purchaseOrder.items ?? []).map(line => <li key={line.sku}>{line.name} · {line.quantity} шт. × {orderMoney(line.unitPriceRub)}</li>)}
+        </ul>}
+        <Fact label={draft.status === 'ACCEPTED' ? 'Стоимость на встрече' : 'Стоимость заказа'}>{orderMoney(draft.purchaseOrder.price)}</Fact>
+        <Fact label={draft.status === 'ACCEPTED' ? 'Взнос на встрече' : 'Собственные средства'}>{orderMoney(draft.purchaseOrder.ownContribution)}</Fact>
       </>}
       {product && <Fact label='Продукт'>{product.name}</Fact>}
       {purpose && <Fact label='Цель'>{purpose.title}</Fact>}

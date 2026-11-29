@@ -63,6 +63,16 @@ class LlmClient(private val props: AppProperties, private val json: Jsonb, priva
         }
     }
 
+    /** Private conversation text is never persisted to the background job queue. */
+    fun privatePurchaseChat(system: String, user: String, schema: Map<String, Any?>, maxTokens: Int, timeout: Duration): String? {
+        if (!props.llm.enabled || props.llm.provider != AppProperties.LlmProvider.OLLAMA) return null
+        val host = runCatching { URI(props.llm.baseUrl).host?.lowercase() }.getOrNull() ?: return null
+        val trusted = host in setOf("localhost", "[::1]", "ollama", "host.docker.internal") ||
+            Regex("""(?:127|10)\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3}""").matches(host)
+        if (!trusted) return null
+        return chatResponse(system, user, schema, maxTokens, timeout)
+    }
+
     private fun chatResponse(system: String, user: String, schema: Map<String, Any?>?, maxTokens: Int, timeout: Duration): String? {
         if (!available()) return null
         val body = buildMap<String, Any?> {
@@ -83,7 +93,7 @@ class LlmClient(private val props: AppProperties, private val json: Jsonb, priva
                 .build()
             val response = http.send(request, HttpResponse.BodyHandlers.ofString())
             if (response.statusCode() != 200) {
-                log.warn("LLM ответила {}: {}", response.statusCode(), response.body().take(200))
+                log.warn("LLM ответила HTTP {}", response.statusCode())
                 return null
             }
             json.tree(response.body()).path("message").path("content").asString("").trim().ifEmpty { null }
@@ -92,7 +102,7 @@ class LlmClient(private val props: AppProperties, private val json: Jsonb, priva
             markUnavailable("не уложилась в ${timeout.toSeconds()} с")
             null
         } catch (e: Exception) {
-            markUnavailable(e.message ?: e.javaClass.simpleName)
+            markUnavailable(e.javaClass.simpleName)
             null
         }
     }

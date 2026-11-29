@@ -5,6 +5,7 @@ import { Card, ErrorPlate, formatDateTime, formatMoney, formatMonths, Loading, P
 import { useApplications } from '../api';
 import { usePossibleApplications } from '../inPerson/api';
 import { PossibleApplications } from '../inPerson/PossibleApplications';
+import { SharedPurchases } from '../purchaseOptions/SharedPurchases';
 import '../inPerson/in-person.css';
 
 export function ApplicationsPage() {
@@ -52,6 +53,7 @@ export function ApplicationsPage() {
           </button>
         ))}
       </Card>}
+      {!showPossible && <SharedPurchases />}
     </Page>
   );
 }
