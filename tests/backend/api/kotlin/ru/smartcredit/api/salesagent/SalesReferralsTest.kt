@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.post
+import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 import ru.smartcredit.api.ApiTest
 import ru.smartcredit.api.application.ActorType
@@ -105,6 +106,40 @@ class SalesReferralsTest : ApiTest() {
     }
 
     @Test
+    @Transactional
+    fun `legacy demo examples stay hidden until a customer advances them`() {
+        val external = client("demo-agent")
+        val internal = client("demo-agent-internal")
+        val externalKey = UUID.fromString("3ee97a7f-8880-4e2e-903c-31a6ac5a3e4a")
+        val internalKey = UUID.fromString("17aa7e1c-489d-4277-8ab6-d45b0f4f486a")
+        val owner = client("demo-market")
+        assertThat(jdbc.sql("""select count(*) from sales_referrals
+            where (agent_id = :external and request_hash = :externalKey)
+               or (agent_id = :internal and request_hash = :internalKey)""")
+            .param("external", external.id).param("externalKey", ReferralTokens.hash(externalKey.toString()))
+            .param("internal", internal.id).param("internalKey", ReferralTokens.hash(internalKey.toString()))
+            .query(Long::class.java).single()).isZero()
+
+        val externalExample = referrals.create(external, externalKey)
+        val internalExample = referrals.create(internal, internalKey)
+        val draft = referrals.accept(owner, internalExample.token)
+        val genuine = referrals.create(external, internalKey)
+        val otherAgent = agent()
+        val sameRequest = referrals.create(otherAgent, externalKey)
+
+        assertThat(portfolio.list(external).items.map { it.id }).contains(genuine.id).doesNotContain(externalExample.id)
+        assertThat(portfolio.list(internal).items.map { it.id }).doesNotContain(internalExample.id)
+        assertThat(portfolio.list(otherAgent).items.map { it.id }).contains(sameRequest.id)
+        assertThat(referrals.preview(owner, externalExample.token).applicationId).isNull()
+        assertThat(referrals.preview(owner, internalExample.token).applicationId).isEqualTo(draft.applicationId)
+        referrals.accept(owner, externalExample.token)
+        assertThat(portfolio.list(external).items.single { it.id == externalExample.id }.stage).isEqualTo(ReferralStage.DRAFT)
+        jdbc.sql("update applications set status='SUBMITTED', submitted_at=now() where id=:app")
+            .param("app", draft.applicationId).update()
+        assertThat(portfolio.list(internal).items.single { it.id == internalExample.id }.stage).isEqualTo(ReferralStage.IN_PROGRESS)
+    }
+
+    @Test
     fun `create can be retried across concurrent requests and agent portfolios are isolated`() {
         val first = agent()
         val second = agent(ReferralProgram.INTERNAL)
@@ -121,7 +156,7 @@ class SalesReferralsTest : ApiTest() {
         assertThat(list.items.all { it.stage == ReferralStage.INVITED && it.rewardStatus == RewardStatus.PENDING }).isTrue()
         val card = mapper.readTree(mapper.writeValueAsString(list.items.first()))
         assertThat(card.propertyNames()).containsExactlyInAnyOrder("id", "createdAt", "expiresAt", "stage", "program", "rewardRub", "rewardStatus",
-            "rewardRatePercent", "rewardCapRub")
+            "rewardRatePercent", "rewardCapRub", "orderPaid")
         denied { referrals.create(client(), key) }
         denied { referrals.accept(first, another.token) }
         denied { portfolio.list(client()) }

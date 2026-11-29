@@ -1183,7 +1183,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Сведения ЕГРЮЛ/ЕГРИП для очной сверки */
+        /** Проверить бизнес по ИНН для очной встречи */
         get: operations["lookupSalesCompany"];
         put?: never;
         post?: never;
@@ -2181,6 +2181,7 @@ export interface components {
             rewardCapRub: number | null;
             /** @enum {string} */
             rewardStatus: "PENDING" | "ACCRUED" | "CANCELLED";
+            orderPaid: boolean;
         };
         ReferralPortfolio: {
             /** @enum {string} */
@@ -2436,14 +2437,14 @@ export interface components {
         };
         InPersonDraftRequest: {
             inn: string;
-            passportChecked: boolean;
             productCode: string;
             /** @enum {string} */
             purpose: "WORKING_CAPITAL" | "EQUIPMENT" | "EXPANSION" | "CASH_GAP" | "CONTRACT" | "OTHER";
             amount: number;
             /** Format: int32 */
             termMonths: number;
-            description: string | null;
+            description?: string | null;
+            /** @description Для новой очной встречи обязательны предмет покупки, стоимость и собственные средства */
             purchaseOrder: components["schemas"]["InPersonPurchaseOrder"] | null;
         };
         InPersonPurchaseOrder: {
@@ -2493,7 +2494,6 @@ export interface components {
             /** @enum {string} */
             kind: "UL" | "IP";
             ogrn: string;
-            representativeName: string | null;
             active: boolean;
         };
         PossibleApplications: {
@@ -4263,7 +4263,6 @@ export interface operations {
         parameters: {
             query: {
                 inn: string;
-                refreshRepresentative?: boolean;
             };
             header?: never;
             path?: never;

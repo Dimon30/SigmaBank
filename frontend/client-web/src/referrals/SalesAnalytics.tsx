@@ -5,9 +5,10 @@ import { formatCommission, referralNumber, tariffText } from './presentation';
 
 const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 1 });
 
-export function SalesAnalytics({ portfolio, onShowAccrued, onShowActionRequired }: {
+export function SalesAnalytics({ portfolio, onShowAccrued, onShowPaidOrders, onShowActionRequired }: {
   portfolio: ReferralPortfolio;
   onShowAccrued: () => void;
+  onShowPaidOrders: () => void;
   onShowActionRequired: () => void;
 }) {
   const summary = summarizeReferrals(portfolio.items);
@@ -20,6 +21,10 @@ export function SalesAnalytics({ portfolio, onShowAccrued, onShowActionRequired 
         <strong className='sales-earnings__amount'>{summary.amountsComplete ? formatCommission(summary.accruedRub) : 'Сумма уточняется'}</strong>
         <span>Сделок с начислением: {summary.accrued.length}</span>
         <button type='button' onClick={onShowAccrued}>Посмотреть сделки <span aria-hidden='true'>↗</span></button>
+      </section>
+      <section className='sales-metric' aria-label='Оплаченные заказы'>
+        <span>Оплаченные заказы</span><strong>{summary.paidOrders}</strong>
+        <button type='button' onClick={onShowPaidOrders} aria-label='Показать оплаченные заказы'>Показать заказы</button>
       </section>
       <section className='sales-metric' aria-label='Активные заявки'>
         <span>Активные заявки</span><strong>{summary.active}</strong><small>От черновика до подписания</small>

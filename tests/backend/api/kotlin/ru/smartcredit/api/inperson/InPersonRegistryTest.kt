@@ -19,7 +19,6 @@ import ru.smartcredit.api.integration.SourceUnavailableException
 import ru.smartcredit.api.registry.CompanyRegistry
 import ru.smartcredit.api.product.Purpose
 import ru.smartcredit.fns.EntityStatus
-import ru.smartcredit.fns.PersonName
 import ru.smartcredit.fns.TaxpayerId
 import java.util.UUID
 
@@ -29,86 +28,50 @@ class InPersonRegistryTest : ApiTest() {
     @Autowired private lateinit var jdbc: JdbcClient
 
     @Test
-    fun `lookup returns only public meeting fields and an absent representative stays absent`() {
+    fun `company lookup shows business details without disclosing the representative`() {
         val inn = company("770610001")
         Mockito.`when`(source.extract(inn)).thenReturn(FakeRegistry.extract(inn).copy(head = null))
         val result = lookup(inn).andExpect { status { isOk() } }.andReturn().response
         val card = mapper.readTree(result.contentAsByteArray)
-        assertThat(card.propertyNames()).containsExactlyInAnyOrder("inn", "name", "kind", "ogrn", "representativeName", "active")
+        assertThat(card.propertyNames()).containsExactlyInAnyOrder("inn", "name", "kind", "ogrn", "active")
         assertThat(card["inn"].asString()).isEqualTo(inn)
         assertThat(card["name"].asString()).isEqualTo("ООО \"ТЕСТ\"")
         assertThat(card["kind"].asString()).isEqualTo("UL")
-        assertThat(card["representativeName"].isNull).isTrue()
         assertThat(card["active"].asBoolean()).isTrue()
         assertThat(result.getHeader("Cache-Control")).contains("no-store")
     }
 
     @Test
-    fun `only an explicit refresh queries an incomplete representative and the verified name is reused on save`() {
+    fun `new orders use the business alone and never record a passport attestation`() {
         val inn = company("770610052")
-        val complete = FakeRegistry.extract(inn)
-        Mockito.`when`(source.extract(inn))
-            .thenReturn(complete.copy(head = PersonName("Тестов", " ")))
-            .thenThrow(SourceUnavailableException("EGRUL", "timeout"))
-            .thenReturn(complete)
-
-        val first = lookup(inn).andExpect { status { isOk() } }.andReturn().response
-        assertThat(mapper.readTree(first.contentAsByteArray)["representativeName"].isNull).isTrue()
-        lookup(inn, refreshRepresentative = true).andExpect { status { isServiceUnavailable() } }
-        val cached = lookup(inn).andExpect { status { isOk() } }.andReturn().response
-        assertThat(cached.contentAsByteArray).isEqualTo(first.contentAsByteArray)
-        lookup(inn, refreshRepresentative = true).andExpect { jsonPath("$.representativeName") { value(complete.head!!.full) } }
-        lookup(inn, refreshRepresentative = true).andExpect { jsonPath("$.representativeName") { value(complete.head!!.full) } }
-        create(inn).andExpect { status { isOk() } }
-        Mockito.verify(source, Mockito.times(3)).extract(inn)
-    }
-
-    @Test
-    fun `registry absence on refresh invalidates the previously active company`() {
-        val inn = company("770610053")
         Mockito.`when`(source.extract(inn)).thenReturn(FakeRegistry.extract(inn).copy(head = null))
-            .thenThrow(RegistryNotFoundException("EGRUL", inn))
         lookup(inn).andExpect { status { isOk() } }
-        lookup(inn, refreshRepresentative = true).andExpect { jsonPath("$.code") { value("REGISTRY_NOT_FOUND") } }
-        lookup(inn).andExpect { jsonPath("$.code") { value("REGISTRY_NOT_FOUND") } }
-        Mockito.verify(source, Mockito.times(3)).extract(inn)
-    }
-
-    @Test
-    fun `missing or incomplete name cannot be compared and a direct POST is blocked`() {
-        val heads = listOf(null, PersonName("Тестов", " "), PersonName("—", "Иван"), PersonName("  ", "  ", "Иванович"))
-        for ((index, head) in heads.withIndex()) {
-            val inn = company("77061002$index")
-            Mockito.`when`(source.extract(inn)).thenReturn(FakeRegistry.extract(inn).copy(head = head))
-            create(inn).andExpect {
-                status { isUnprocessableContent() }
-                jsonPath("$.code") { value("REPRESENTATIVE_NAME_MISSING") }
-            }
-            val card = lookup(inn).andExpect { status { isOk() } }.andReturn().response
-            assertThat(mapper.readTree(card.contentAsByteArray)["representativeName"].isNull).isTrue()
-            assertThat(saved(inn)).isZero()
+        for (legacyFlag in listOf(null, false, true)) {
+            create(inn, checked = legacyFlag).andExpect { status { isOk() } }
         }
+        assertThat(saved(inn)).isEqualTo(3)
+        assertThat(jdbc.sql("select count(passport_checked_at) from in_person_drafts where inn=:inn")
+            .param("inn", inn).query(Long::class.java).single()).isZero()
+        Mockito.verify(source).extract(inn)
     }
 
     @Test
-    fun `agent confirms only the name match and a patronymic is optional`() {
+    fun `a previous client can create its plain draft and replay it after the upgrade`() {
         val inn = company("770610030")
         val key = UUID.randomUUID()
-        create(inn, key, checked = false).andExpect {
-            status { isBadRequest() }
-            jsonPath("$.code") { value("PASSPORT_CHECK_REQUIRED") }
-            jsonPath("$.message") { value("Подтвердите, что ФИО из реестра совпадает с ФИО в паспорте клиента") }
+        create(inn, key, order = null).andExpect {
+            status { isBadRequest() }; jsonPath("$.code") { value("PURCHASE_ORDER_REQUIRED") }
         }
         Mockito.verifyNoInteractions(source)
-        assertThat(saved(inn)).isZero()
-        val entry = FakeRegistry.extract(inn).copy(head = PersonName(" Тестов ", "Иван"))
-        Mockito.`when`(source.extract(inn)).thenReturn(entry)
-        lookup(inn).andExpect { jsonPath("$.representativeName") { value("Тестов Иван") } }
-        val created = create(inn, key).andExpect { status { isOk() } }.andReturn().response
-        Mockito.doReturn(entry.copy(head = null)).`when`(registry).recentExtract(inn)
-        val replay = create(inn, key).andExpect { status { isOk() } }.andReturn().response
-        assertThat(mapper.readTree(replay.contentAsByteArray)["id"]).isEqualTo(mapper.readTree(created.contentAsByteArray)["id"])
-        create(inn).andExpect { status { isUnprocessableContent() }; jsonPath("$.code") { value("REPRESENTATIVE_NAME_MISSING") } }
+        val found = FakeRegistry.extract(inn)
+        Mockito.`when`(source.extract(inn)).thenReturn(found)
+        val first = create(inn, key, checked = true, order = null).andExpect { status { isOk() } }.andReturn().response
+        Mockito.doReturn(found.copy(head = null)).`when`(registry).recentExtract(inn)
+        val replay = create(inn, key, order = null).andExpect { status { isOk() } }.andReturn().response
+        assertThat(mapper.readTree(replay.contentAsByteArray)["id"]).isEqualTo(mapper.readTree(first.contentAsByteArray)["id"])
+        create(inn, checked = true, order = null).andExpect {
+            status { isUnprocessableContent() }; jsonPath("$.code") { value("REPRESENTATIVE_NAME_MISSING") }
+        }
         assertThat(saved(inn)).isOne()
     }
 
@@ -124,7 +87,7 @@ class InPersonRegistryTest : ApiTest() {
         lookup(inn).andExpect {
             status { isOk() }
             jsonPath("$.kind") { value("IP") }
-            jsonPath("$.representativeName") { value(found.head!!.full) }
+            jsonPath("$.representativeName") { doesNotExist() }
         }
         val first = create(inn, key).andExpect { status { isOk() } }.andReturn().response.contentAsByteArray
         Mockito.verify(source, Mockito.times(1)).extract(inn)
@@ -196,11 +159,10 @@ class InPersonRegistryTest : ApiTest() {
     }
 
     @Test
-    fun `direct purchaser POST validates all monetary and item fields and denies a passport attestation`() {
+    fun `meeting order validates all monetary and item fields`() {
         val inn = company("770610050")
         val order = InPersonPurchaseOrder("Комплект оборудования", "1250000.00".toBigDecimal(), "250000".toBigDecimal())
         val key = UUID.randomUUID()
-        create(inn, key, checked = true, order = order).andExpect { status { isBadRequest() }; jsonPath("$.code") { value("UNEXPECTED_PASSPORT_CHECK") } }
         val invalid = listOf(
             order.copy(item = " ") to "BAD_ORDER_ITEM",
             order.copy(item = "а".repeat(301)) to "BAD_ORDER_ITEM",
@@ -213,14 +175,14 @@ class InPersonRegistryTest : ApiTest() {
             order.copy(ownContribution = "1500000".toBigDecimal()) to "BAD_ORDER_CONTRIBUTION",
             order.copy(ownContribution = "240000".toBigDecimal()) to "ORDER_AMOUNT_MISMATCH",
         )
-        for ((details, code) in invalid) create(inn, key, checked = false, order = details).andExpect {
+        for ((details, code) in invalid) create(inn, key, order = details).andExpect {
             status { isBadRequest() }; jsonPath("$.code") { value(code) }
         }
         assertThat(saved(inn)).isZero()
         Mockito.verifyNoInteractions(source)
         Mockito.`when`(source.extract(inn)).thenReturn(FakeRegistry.extract(inn).copy(head = null))
         lookup(inn).andExpect { status { isOk() } }
-        create(inn, key, checked = false, order = order).andExpect {
+        create(inn, key, order = order).andExpect {
             status { isOk() }; jsonPath("$.purchaseOrder.item") { value(order.item) }
         }
         Mockito.verify(source).extract(inn)
@@ -228,13 +190,13 @@ class InPersonRegistryTest : ApiTest() {
     }
 
     @Test
-    fun `both meeting roles must describe a custom purpose and its text leads the accepted application`() {
+    fun `custom purpose text is required and leads the accepted application for current and legacy requests`() {
         val inn = "0199100220"
         val buyerOrder = InPersonPurchaseOrder("Холодильная витрина", 1_000_000.toBigDecimal(), 0.toBigDecimal())
         val client = tokenFor("demo-metal")
         Mockito.`when`(source.extract(inn)).thenReturn(FakeRegistry.extract(inn))
         for (order in listOf(null, buyerOrder)) {
-            val checked = order == null
+            val checked = if (order == null) true else null
             create(inn, checked = checked, order = order, purpose = Purpose.OTHER, description = "  ").andExpect {
                 status { isBadRequest() }; jsonPath("$.code") { value("PURPOSE_DESCRIPTION_REQUIRED") }
             }
@@ -254,38 +216,42 @@ class InPersonRegistryTest : ApiTest() {
     }
 
     @Test
-    fun `purchaser POST requires the agent role and a verified active company`() {
+    fun `meeting POST requires the agent role and a verified active company`() {
         val inn = company("770610051")
         val order = InPersonPurchaseOrder("Закупка для офиса", 1_000_000.toBigDecimal(), 0.toBigDecimal())
         for (login in listOf("demo-coffee", "analyst")) {
-            create(inn, token = tokenFor(login), checked = false, order = order).andExpect { status { isForbidden() } }
+            create(inn, token = tokenFor(login), order = order).andExpect { status { isForbidden() } }
         }
         Mockito.verifyNoInteractions(source)
         Mockito.`when`(source.extract(inn)).thenThrow(RegistryNotFoundException("EGRUL", inn))
             .thenThrow(SourceUnavailableException("EGRUL", "timeout"))
             .thenReturn(FakeRegistry.extract(inn).copy(status = EntityStatus.TERMINATED))
-        create(inn, checked = false, order = order).andExpect { status { isUnprocessableContent() }; jsonPath("$.code") { value("REGISTRY_NOT_FOUND") } }
-        create(inn, checked = false, order = order).andExpect { status { isServiceUnavailable() }; jsonPath("$.code") { value("REGISTRY_UNAVAILABLE") } }
-        create(inn, checked = false, order = order).andExpect { status { isUnprocessableContent() }; jsonPath("$.code") { value("COMPANY_NOT_ACTIVE") } }
+        create(inn, order = order).andExpect { status { isUnprocessableContent() }; jsonPath("$.code") { value("REGISTRY_NOT_FOUND") } }
+        create(inn, order = order).andExpect { status { isServiceUnavailable() }; jsonPath("$.code") { value("REGISTRY_UNAVAILABLE") } }
+        create(inn, order = order).andExpect { status { isUnprocessableContent() }; jsonPath("$.code") { value("COMPANY_NOT_ACTIVE") } }
         assertThat(saved(inn)).isZero()
     }
 
-    private fun lookup(inn: String, token: String = tokenFor("demo-agent"), refreshRepresentative: Boolean = false) =
+    private fun lookup(inn: String, token: String = tokenFor("demo-agent")) =
         mvc.get("/api/v1/sales/company-lookup") {
             param("inn", inn)
-            if (refreshRepresentative) param("refreshRepresentative", "true")
             header("Authorization", "Bearer $token")
         }
 
+    private val defaultOrder = InPersonPurchaseOrder("Материалы", 1_000_000.toBigDecimal(), 0.toBigDecimal())
+
     private fun create(inn: String, key: UUID = UUID.randomUUID(), token: String = tokenFor("demo-agent"),
-                       checked: Boolean = true, order: InPersonPurchaseOrder? = null,
+                       checked: Boolean? = null, order: InPersonPurchaseOrder? = defaultOrder,
                        purpose: Purpose = Purpose.WORKING_CAPITAL, description: String? = null) =
         mvc.post("/api/v1/sales/in-person-drafts") {
             header("Authorization", "Bearer $token")
             header("Idempotency-Key", key.toString())
             contentType = MediaType.APPLICATION_JSON
-            content = mapper.writeValueAsString(InPersonDraftRequest(inn, checked, "EXPRESS", purpose,
-                1_000_000.toBigDecimal(), 24, description = description, purchaseOrder = order))
+            val fields = mutableMapOf<String, Any?>("inn" to inn, "productCode" to "EXPRESS", "purpose" to purpose,
+                "amount" to 1_000_000, "termMonths" to 24, "description" to description)
+            if (order != null) fields["purchaseOrder"] = order
+            if (checked != null) fields["passportChecked"] = checked
+            content = mapper.writeValueAsString(fields)
         }
 
     private fun saved(inn: String) = jdbc.sql("select count(*) from in_person_drafts where inn=:inn")

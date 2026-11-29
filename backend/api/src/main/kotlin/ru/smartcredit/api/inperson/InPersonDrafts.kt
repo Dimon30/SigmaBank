@@ -38,11 +38,9 @@ class InPersonDrafts internal constructor(
         val r = request.copy(inn = CompanyRegistry.checkedInn(request.inn),
             description = request.description?.trim()?.takeIf { it.isNotEmpty() },
             purchaseOrder = request.purchaseOrder?.let { it.copy(item = it.item.trim()) })
-        if (r.purchaseOrder != null && r.passportChecked)
-            throw BadRequestException("UNEXPECTED_PASSPORT_CHECK", "Для заказа закупщика отметка о сверке паспорта не применяется")
-        if (r.purchaseOrder == null && !r.passportChecked)
-            throw BadRequestException("PASSPORT_CHECK_REQUIRED", "Подтвердите, что ФИО из реестра совпадает с ФИО в паспорте клиента")
         repository.byRequest(agent.id, requestId)?.let { return sameRequest(it, r) }
+        if (r.purchaseOrder == null && !r.passportChecked)
+            throw BadRequestException("PURCHASE_ORDER_REQUIRED", "Укажите предмет покупки, стоимость и собственные средства")
         val p = products.find(r.productCode)
         if (r.purpose !in p.purposes) throw BadRequestException("BAD_PURPOSE", "Цель не подходит выбранному продукту")
         if (r.purpose == Purpose.OTHER && r.description == null)
@@ -55,7 +53,8 @@ class InPersonDrafts internal constructor(
         val extract = registry.recentExtract(r.inn)
         if (extract.status != EntityStatus.ACTIVE)
             throw UnprocessableException("COMPANY_NOT_ACTIVE", "По данным реестра организация или ИП не действует")
-        if (r.purchaseOrder == null && extract.head.forPassportComparison() == null)
+        val head = extract.head
+        if (r.purchaseOrder == null && (head == null || !head.firstName.any(Char::isLetter) || !head.lastName.any(Char::isLetter)))
             throw UnprocessableException("REPRESENTATIVE_NAME_MISSING", "В реестре нет ФИО для сравнения с паспортом клиента")
         return checkNotNull(tx.execute {
             sameRequest(repository.insert(agent.id, requestId, r, attribution.terms(agent)), r)

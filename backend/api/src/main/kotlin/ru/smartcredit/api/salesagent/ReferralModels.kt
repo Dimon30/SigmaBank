@@ -18,6 +18,7 @@ data class ReferralItem(
     val rewardRatePercent: BigDecimal?,
     val rewardCapRub: BigDecimal?,
     val rewardStatus: RewardStatus,
+    val orderPaid: Boolean,
 )
 data class ReferralPortfolio(
     val program: ReferralProgram,

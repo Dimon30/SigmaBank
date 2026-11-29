@@ -78,6 +78,7 @@ class KontragentProRegistryClient(props: AppProperties, builder: RestClient.Buil
         val registrationDate = result.date("registration_date")
             ?: throw SourceDataException(SOURCE, "В ответе KontragentPro нет даты регистрации")
         val director = result.path("director")
+        val directorName = director.text("fio", "name", "full_name") ?: director.takeIf { it.isString }?.asString()?.takeIf(String::isNotBlank)
         val activityCode = result.text("okved")
         val activityName = result.text("okved_name")
         return RegistryExtract(
@@ -92,32 +93,10 @@ class KontragentProRegistryClient(props: AppProperties, builder: RestClient.Buil
             statusText = statusTitle(entityStatus),
             regionName = result.path("address").text("full", "value", "text")
                 ?: result.text("address", "region"),
-            head = companyHead(director, result.path("connections").path("people")),
+            head = directorName?.personName(),
             headTitle = director.text("position", "title"),
             mainActivity = if (activityCode != null && activityName != null) Activity(activityCode, activityName) else null,
         )
-    }
-
-    private fun companyHead(director: JsonNode, people: JsonNode): PersonName? {
-        val absent = director.isNull || director.isMissingNode || (director.isObject && director.isEmpty) ||
-            (director.isString && director.asString().isBlank())
-        if (!absent) {
-            val kind = director.text("kind")
-            if (kind != null && kind != "individual") return null
-            val invalid = director.path("invalid")
-            if (!invalid.isMissingNode && (!invalid.isBoolean || invalid.asBoolean())) return null
-            if (director.text("inn")?.length == 10) return null
-            val name = director.text("fio", "name", "full_name") ?: director.takeIf { it.isString }?.asString()
-            return name?.fullPersonName()
-        }
-
-        // ФНС «Прозрачный бизнес» указывает руководителя отдельно от учредителей.
-        if (!people.isArray) return null
-        val head = people.singleOrNull { it.text("role") == "director" } ?: return null
-        val invalid = head.path("invalid")
-        if (head.text("kind") != "individual" || head.text("inn")?.length == 10) return null
-        if (!invalid.isBoolean || invalid.asBoolean()) return null
-        return head.text("name")?.fullPersonName()
     }
 
     private fun entrepreneurExtract(inn: String, result: JsonNode): RegistryExtract {
@@ -172,22 +151,14 @@ class KontragentProRegistryClient(props: AppProperties, builder: RestClient.Buil
 
     private fun JsonNode.date(name: String): LocalDate? = text(name)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
-    private fun String.fullPersonName(): PersonName? {
-        val words = trim().split(WHITESPACE)
-        if (words.any { !NAME_PART.matches(it) || it.length == 1 }) return null
-        return personName()
-    }
-
     private fun String.personName(): PersonName? {
-        val parts = trim().split(WHITESPACE, limit = 3)
+        val parts = trim().split(Regex("\\s+")).filter(String::isNotBlank)
         if (parts.size < 2) return null
         return PersonName(parts[0], parts[1], parts.getOrNull(2))
     }
 
     companion object {
         const val SOURCE = "KONTRAGENTPRO"
-        private val WHITESPACE = Regex("\\s+")
-        private val NAME_PART = Regex("""\p{L}[\p{L}\p{M}]*(?:[-'’]\p{L}[\p{L}\p{M}]*)*""")
     }
 }
 

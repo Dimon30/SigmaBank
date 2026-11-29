@@ -53,17 +53,18 @@ export function SalesOverview({ active, portfolio, orders, drafts, children }: {
       {active && portfolio.isPending && <Loading text='Загружаем результаты и вознаграждение…' />}
       {active && portfolio.error && <ErrorPlate error={portfolio.error} title='Не удалось обновить результаты. Повторите загрузку кнопкой «Обновить»' />}
       {active && portfolio.data && <SalesAnalytics portfolio={portfolio.data} onShowAccrued={() => showDeals('ACCRUED')}
-        onShowActionRequired={() => showDeals('ACTION_REQUIRED')} />}
+        onShowPaidOrders={() => showDeals('PAID')} onShowActionRequired={() => showDeals('ACTION_REQUIRED')} />}
       <div className={active ? 'sales-workbench' : 'agent-section-grid'}>
         {active && <section className='sc-stack sales-deals' id='sales-deals' aria-labelledby='sales-deals-title'>
           <div className='sales-section-heading'><div><div className='sales-eyebrow'>Ваш портфель</div>
             <h2 id='sales-deals-title' tabIndex={-1}>Мои сделки</h2></div>
             <span className='sales-caption'>Этапы обновляются автоматически</span></div>
           <div className='sales-filters'>
-            <label>Поиск по сделкам<input type='search' value={search} placeholder='Номер заказа, приглашение или товар'
+            <label>Поиск по сделкам<input type='search' value={search} placeholder='Номер сделки, ИНН или товар'
               onChange={(event) => setSearch(event.target.value)} /></label>
             <label>Показать<select aria-label='Показать' disabled={!portfolio.data} value={filter} onChange={(event) => setFilter(event.target.value as DealFilter)}>
               <option value='ALL'>Все сделки</option><option value='ACTIVE'>Активные заявки</option>
+              <option value='PAID'>Оплаченные заказы</option>
               <option value='ACTION_REQUIRED'>Нужен ответ клиента</option><option value='ACCRUED'>С начислением</option>
               <option value='CLOSED'>Завершённые</option>
             </select></label>

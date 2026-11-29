@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, ErrorPlate, Fact, formatDateTime, formatMoney, unwrap, useAuth } from '@smartcredit/shared';
 import { useState } from 'react';
 import { referralsKey, type Referral, type ReferralPortfolio } from '../referrals/api';
+import { isDirectOrderPayment } from '../referrals/analytics';
 import { formatCommission, stages, tariffText } from '../referrals/presentation';
 import { type Order, salesOrdersKey } from './api';
 import { OrderComposer } from './OrderComposer';
@@ -26,14 +27,19 @@ function AgentOrder({ order, referral }: { order: Order; referral: Referral | un
     mutationFn: () => unwrap(api.POST('/api/v1/sales/orders/{id}/payment-confirmation', { params: { path: { id: order.id } } })),
     onSuccess: (updated) => {
       cache.setQueryData<Order[]>(salesOrdersKey(user), (orders) => orders?.map((item) => item.id === updated.id ? updated : item));
+      cache.setQueryData<ReferralPortfolio>(referralsKey(user), (portfolio) => portfolio && {
+        ...portfolio, items: portfolio.items.map((item) => item.id === updated.id
+          ? { ...item, orderPaid: updated.paymentStatus === 'PAID' } : item),
+      });
       void cache.invalidateQueries({ queryKey: salesOrdersKey(user), exact: true });
+      void cache.invalidateQueries({ queryKey: referralsKey(user), exact: true });
       setConfirming(false);
     },
   });
-  const paid = order.paymentStatus === 'PAID';
+  const paid = order.paymentStatus === 'PAID' || referral?.orderPaid === true;
   const expired = Date.parse(order.expiresAt) <= Date.now();
-  const paidDirectly = paid && (referral?.stage === 'INVITED' || referral?.stage === 'EXPIRED');
-  const canInvite = !paid && !expired && referral?.stage === 'INVITED';
+  const paidDirectly = referral && isDirectOrderPayment({ stage: referral.stage, orderPaid: paid });
+  const canShareOrder = !paid && !expired && referral?.stage === 'INVITED';
   const stage = referral && (order.source === 'SHOP' ? shopStages : stages)[referral.stage];
   const nextStep = paid ? 'Продавец выполняет заказ.' : referral?.stage === 'ISSUED'
     ? 'Покупатель оплачивает заказ. Продавец подтверждает поступление.' : stage?.next ?? 'Проверьте поступление оплаты или обновите банковский этап.';
@@ -49,16 +55,16 @@ function AgentOrder({ order, referral }: { order: Order; referral: Referral | un
       <Fact label='Следующий шаг'>{nextStep}</Fact>
       <Fact label='Вознаграждение'>{referral?.rewardStatus === 'ACCRUED' && referral.rewardRub != null
         ? 'Начислено ' + formatCommission(referral.rewardRub)
-        : referral?.rewardStatus === 'CANCELLED' ? 'Начисление отменено'
-          : paidDirectly ? 'При прямой оплате комиссия не начисляется.'
+        : paidDirectly ? 'При прямой оплате комиссия не начисляется.'
+          : referral?.rewardStatus === 'CANCELLED' ? 'Начисление отменено'
           : referral ? tariffText(referral) + '. Начисление при заключении договора.' : 'Загружаем условия'}</Fact>
     </div>
     {!paid && <div className='sc-row'>
-      {canInvite && !share.data && <Button size={32} view='secondary' loading={share.isPending}
+      {canShareOrder && !share.data && <Button size={32} view='secondary' loading={share.isPending}
         onClick={() => share.mutate()}>Получить ссылку на заказ</Button>}
       {!confirming && <Button size={32} view='secondary' onClick={() => setConfirming(true)}>Подтвердить получение оплаты</Button>}
     </div>}
-    {canInvite && share.data && <OrderShare token={share.data.token} />}
+    {canShareOrder && share.data && <OrderShare token={share.data.token} />}
     {share.error && <ErrorPlate error={share.error} title='Не удалось получить ссылку на заказ' />}
     {confirming && !paid && <div className='sc-stack'>
       <p>Проверьте, что {formatMoney(order.totalRub)} поступили по заказу № {order.number}.</p>
@@ -86,7 +92,7 @@ export function AgentComposer({ portfolio }: { portfolio: ReferralPortfolio | un
     {portfolio && <p>Ваш тариф — {tariffText(portfolio)}. Банк начислит вознаграждение при заключении кредитного договора.</p>}
     {created ? <>
       <strong>Заказ № {created.order.number} создан</strong>
-      <div>Приглашение действительно до {formatDateTime(created.order.expiresAt)}.</div>
+      <div>Ссылка на заказ действует до {formatDateTime(created.order.expiresAt)}.</div>
       <OrderShare token={created.token} />
       <div><Button view='secondary' size={40} onClick={() => setCreated(null)}>Подготовить следующий заказ</Button></div>
     </> : <OrderComposer source='AGENT' onCreated={(result) => {

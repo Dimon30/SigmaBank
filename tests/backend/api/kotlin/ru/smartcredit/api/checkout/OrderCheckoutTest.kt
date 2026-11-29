@@ -15,6 +15,8 @@ import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.auth.UserRepository
 import ru.smartcredit.api.common.ApiException
 import ru.smartcredit.api.product.Purpose
+import ru.smartcredit.api.salesagent.ReferralPortfolioQuery
+import ru.smartcredit.api.salesagent.ReferralStage
 import ru.smartcredit.api.salesagent.Referrals
 import java.util.UUID
 
@@ -22,6 +24,7 @@ class OrderCheckoutTest : ApiTest() {
     @Autowired private lateinit var flow: OrderReferralFlow
     @Autowired private lateinit var checkout: OrderCheckout
     @Autowired private lateinit var referrals: Referrals
+    @Autowired private lateinit var portfolio: ReferralPortfolioQuery
     @Autowired private lateinit var applications: ApplicationRepository
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var jdbc: JdbcClient
@@ -29,6 +32,33 @@ class OrderCheckoutTest : ApiTest() {
     private val full = OrderSelection(listOf(SelectedSku("CNC_BASE", 1), SelectedSku("FEEDER", 1)))
     private val base = OrderSelection(listOf(SelectedSku("CNC_BASE", 1)))
     private val funds = "2000000.00".toBigDecimal()
+
+    @Test
+    fun `overview counts a merchant payment once for both order sources and keeps its credit stage and commission`() {
+        val agent = user("demo-agent")
+        val direct = checkout.fromStore(UUID.randomUUID(), base)
+        val financed = checkout.fromAgent(agent, UUID.randomUUID(), full)
+        val ordinary = referrals.create(agent, UUID.randomUUID())
+        flow.accept(user("demo-coffee"), financed.token, funds, 60)
+        // Оплата ранее созданного заказа по старой ссылке по-прежнему входит в сводку.
+        jdbc.sql("""update sales_referrals set created_at = now() - interval '31 days', expires_at = now() - interval '1 day'
+            where id = :id""").param("id", direct.order.id).update()
+        val ids = setOf(direct.order.id, financed.order.id, ordinary.id)
+        fun items() = portfolio.list(agent).items.filter { it.id in ids }.associateBy { it.id }
+        val before = items()
+        assertThat(before).hasSize(3)
+        assertThat(before.values).noneMatch { it.orderPaid }
+        assertThat(before.getValue(direct.order.id).stage).isEqualTo(ReferralStage.EXPIRED)
+        assertThat(before.getValue(financed.order.id).stage).isEqualTo(ReferralStage.DRAFT)
+
+        checkout.confirmPayment(agent, direct.order.id)
+        checkout.confirmPayment(agent, direct.order.id)
+        assertThat(items()).isEqualTo(before + (direct.order.id to before.getValue(direct.order.id).copy(orderPaid = true)))
+        checkout.confirmPayment(agent, financed.order.id)
+        assertThat(items().values.filter { it.orderPaid }.map { it.id }).containsExactlyInAnyOrder(direct.order.id, financed.order.id)
+        assertThat(items().getValue(financed.order.id)).isEqualTo(before.getValue(financed.order.id).copy(orderPaid = true))
+        assertThat(portfolio.list(user("demo-agent-internal")).items).noneMatch { it.id in ids }
+    }
 
     @Test
     fun `both entrances bind one verified quote and keep merchant and bank stages independent`() {

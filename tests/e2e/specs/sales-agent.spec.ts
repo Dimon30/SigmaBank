@@ -19,8 +19,8 @@ test('приглашение продавца → собственная зая�
     await agent.getByRole('link', { name: 'Обзор результатов', exact: true }).click();
     const item = agent.getByRole('listitem').filter({ hasText: id.slice(0, 8).toUpperCase() });
     const secondItem = agent.getByRole('listitem').filter({ hasText: other.id.slice(0, 8).toUpperCase() });
-    await expect(item).toContainText('Приглашение создано');
-    await expect(secondItem).toContainText('Приглашение создано');
+    await expect(item).toContainText('Ожидает клиента');
+    await expect(secondItem).toContainText('Ожидает клиента');
     const tariff = /0,5\s*% от суммы кредита по договору, максимум 100\s000\s₽/;
     await expect(item).toContainText(tariff);
 
@@ -97,7 +97,7 @@ test('приглашение продавца → собственная зая�
     await button(agent, 'Обновить').click();
     await expect(item).toContainText('Кредит выдан');
     await expect(item).toContainText(/Начислено 75\s000\s₽/);
-    await expect(secondItem).toContainText('Приглашение создано');
+    await expect(secondItem).toContainText('Ожидает клиента');
     await expect(agent.getByText(number, { exact: false })).toHaveCount(0);
   } finally {
     await Promise.all([clientContext.close(), bankContext.close()]);

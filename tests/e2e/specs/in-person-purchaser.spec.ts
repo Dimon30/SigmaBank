@@ -26,7 +26,7 @@ async function prepareOrder(agent: Page, otherPurpose?: string) {
   const subject = 'Закупка расходных материалов ' + randomUUID();
   await agent.goto(clientUrl + '/sales/login');
   await agent.getByRole('button', { name: /Анна Орлова/ }).click();
-  await agent.getByRole('radio', { name: 'Закупщик', exact: true }).check();
+  await expect(agent.getByRole('radio')).toHaveCount(0);
 
   await openTermsFor(agent, companyInn);
   await agent.getByRole('textbox', { name: 'Предмет заказа' }).fill(subject);
@@ -41,8 +41,8 @@ async function prepareOrder(agent: Page, otherPurpose?: string) {
   const customGoal = agent.getByRole('textbox', { name: 'Укажите свою цель кредита' });
   if (otherPurpose) {
     await customGoal.fill('   ');
-    await expect(agent.getByRole('button', { name: 'Сохранить заказ для директора' })).toBeDisabled();
-    await customGoal.fill(otherPurpose);
+    await expect(agent.getByRole('button', { name: 'Сохранить заказ для компании' })).toBeDisabled();
+    await customGoal.fill('  ' + otherPurpose + '  ');
   } else {
     await expect(customGoal).toHaveCount(0);
   }
@@ -55,15 +55,16 @@ async function prepareOrder(agent: Page, otherPurpose?: string) {
 async function saveOrder(agent: Page, otherPurpose?: string) {
   const subject = await prepareOrder(agent, otherPurpose);
   const saved = agent.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/sales/in-person-drafts'));
-  await agent.getByRole('button', { name: 'Сохранить заказ для директора' }).click();
+  await agent.getByRole('button', { name: 'Сохранить заказ для компании' }).click();
   const order = await saved;
   expect(order.ok()).toBeTruthy();
   const purchaseOrder = { item: subject, price: 1_800_000.75, ownContribution: 300_000.50 };
-  expect(order.request().postDataJSON()).toMatchObject({ inn: companyInn, amount: financing, passportChecked: false, purchaseOrder });
+  expect(order.request().postDataJSON()).toMatchObject({ inn: companyInn, amount: financing, purchaseOrder });
+  expect(order.request().postDataJSON()).not.toHaveProperty('passportChecked');
   const data = await order.json();
   expect(data).toMatchObject({ id: expect.any(String), inn: companyInn, amount: financing, status: 'PENDING', purchaseOrder });
   if (otherPurpose) expect(data).toMatchObject({ purpose: 'OTHER', description: otherPurpose });
-  await expect(agent.getByText('Заказ сохранён для директора.', { exact: true })).toBeVisible();
+  await expect(agent.getByText('Заказ сохранён для компании.', { exact: true })).toBeVisible();
   return { id: data.id as string, subject };
 }
 
@@ -81,7 +82,7 @@ async function openPossibleOrders(page: Page, account: RegExp) {
   return list.items as { id: string }[];
 }
 
-test('заказ закупщика без личного кабинета принимает и отправляет в банк директор компании', async ({ page: director, browser }) => {
+test('представитель компании принимает заказ по ИНН и отправляет в банк заявку со своей целью', async ({ page: director, browser }) => {
   const agent = await browser.newPage();
   try {
     const otherPurpose = 'Испытания опытного образца';
@@ -159,7 +160,7 @@ test('условия сохраняются для того же ИНН и оч�
   const price = agent.getByRole('textbox', { name: 'Стоимость заказа' });
   const contribution = agent.getByRole('textbox', { name: 'Собственные средства' });
   const editInn = agent.getByRole('button', { name: 'Изменить ИНН' });
-  const save = agent.getByRole('button', { name: 'Сохранить заказ для директора' });
+  const save = agent.getByRole('button', { name: 'Сохранить заказ для компании' });
 
   await editInn.click();
   await openTermsFor(agent, companyInn);

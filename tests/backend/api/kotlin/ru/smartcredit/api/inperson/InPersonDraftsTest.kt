@@ -46,12 +46,12 @@ class InPersonDraftsTest : ApiTest() {
     @Autowired private lateinit var jdbc: JdbcClient
 
     @Test
-    fun `creation validates passport tax id product and request without registering a recipient`() {
+    fun `creation validates order tax id product and request without registering a recipient`() {
         val agent = agent()
         val request = request()
         val key = UUID.randomUUID()
         fun create(r: InPersonDraftRequest) = drafts.create(agent, key, r)
-        fails("PASSPORT_CHECK_REQUIRED") { create(request.copy(passportChecked = false)) }
+        fails("PURCHASE_ORDER_REQUIRED") { create(request.copy(passportChecked = false)) }
         val wrongCheckDigit = (request.inn.last().digitToInt() + 1) % 10
         fails("BAD_INN") { create(request.copy(inn = request.inn.dropLast(1) + wrongCheckDigit)) }
         fails("BAD_AMOUNT") { create(request.copy(amount = "1000000.001".toBigDecimal())) }
