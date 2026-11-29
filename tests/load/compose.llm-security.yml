@@ -1,0 +1,6 @@
+# Additional override for the synthetic live-model probe, not for the load benchmark.
+services:
+  api:
+    environment:
+      LLM_ENABLED: 'true'
+      LLM_BASE_URL: http://host.docker.internal:11435

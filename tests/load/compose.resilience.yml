@@ -1,0 +1,40 @@
+# Isolated project only: docker compose -p sigma-resilience -f docker-compose.yml -f tests/load/compose.resilience.yml ...
+services:
+  api:
+    image: smart-credit/api:resilience
+    ports: !override ['127.0.0.1:18080:8080']
+    environment:
+      LLM_ENABLED: 'false'
+      CONVEYOR_STAGE_DELAY: 0s
+      CONVEYOR_RETRY_BACKOFF: 1s
+    cpus: 2
+    mem_limit: 2g
+  postgres:
+    cpus: 1
+    mem_limit: 1g
+  integration-mocks:
+    image: smart-credit/integration-mocks:resilience
+    ports: !override []
+    environment:
+      MOCKS_LATENCY_MS: 100
+    cpus: 1
+    mem_limit: 1g
+  # Probe the actual public HTTPS template, with an ephemeral local certificate.
+  test-gateway:
+    image: nginxinc/nginx-unprivileged:1.30-alpine
+    depends_on:
+      api: {condition: service_healthy}
+    user: root
+    ports: ['127.0.0.1:18443:443']
+    volumes:
+      - ./deploy/https/gateway/https.conf.template:/template:ro
+      - ./.metrics/resilience/tls:/tls:ro
+    entrypoint: ['/bin/sh', '-ec']
+    command:
+      - |
+        rm -f /etc/nginx/conf.d/default.conf
+        echo 'log_format sigma_gateway "status=$$status time=$$request_time";' > /etc/nginx/conf.d/00-log.conf
+        export PUBLIC_AUTHORITY=localhost CERT_CHAIN=/tls/cert.pem CERT_KEY=/tls/key.pem
+        envsubst '$${PUBLIC_AUTHORITY} $${CERT_CHAIN} $${CERT_KEY}' < /template > /etc/nginx/conf.d/https.conf
+        nginx -t
+        exec nginx -g 'daemon off;'

@@ -135,7 +135,7 @@ class AssistantLlmTest : ApiTest() {
         mvc.post("/api/v1/client/assistant/parse") {
             header("Authorization", "Bearer $client")
             contentType = MediaType.APPLICATION_JSON
-            content = """{"text":"Нужен станок с ЧПУ, около трёх миллионов, лет на три"}"""
+            content = """{"text":"Нужно 3 млн на станок на 36 месяцев"}"""
         }.andExpect {
             status { isOk() }
             jsonPath("$.source") { value("AI") }
