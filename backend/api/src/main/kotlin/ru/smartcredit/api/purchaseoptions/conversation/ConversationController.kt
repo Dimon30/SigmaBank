@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import ru.smartcredit.api.auth.CurrentUser
 import ru.smartcredit.api.common.BadRequestException
+import ru.smartcredit.api.purchaseoptions.PurchaseOptionsMode
 import java.util.UUID
 
 @RestController
@@ -30,7 +31,9 @@ class ConversationController internal constructor(private val turns: Conversatio
         if (context.replay) return turns.read(user, id)
         val options = context.purchase
         val items = options.options.flatMap { it.items }
-        val fallback = PurchasePreferenceReader.read(context.priorities, request.text, items, requireNotNull(options.plannedOwnRub))
+        val planned = requireNotNull(options.plannedOwnRub)
+        val budget = if (options.mode == PurchaseOptionsMode.SELF_FUNDED) context.priorities.maxOwnRub ?: planned else planned
+        val fallback = PurchasePreferenceReader.read(context.priorities, request.text, items, budget)
         val adjustable = items.distinctBy { it.sku }.filter { item ->
             options.options.map { option -> option.items.firstOrNull { it.sku == item.sku }?.quantity ?: 0 }.distinct().size > 1
         }

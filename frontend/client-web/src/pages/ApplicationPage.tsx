@@ -337,11 +337,15 @@ function DraftWizard({ app }: { app: ApplicationView }) {
 
 function StatusView({ app }: { app: ApplicationView }) {
   const cancel = useCancel(app.id);
+  const order = <ApplicationOrder app={app} />;
+  const decisionWithOrder = app.status === 'REJECTED' ? <RejectionCard app={app}>{order}</RejectionCard>
+    : app.offer && (app.status === 'APPROVED' || app.status === 'COUNTER_OFFER') ? <OfferCard app={app}>{order}</OfferCard> : null;
   return (
     <Page title={`Заявка ${app.number}`} subtitle={app.product?.name} actions={<StatusBadge status={app.status} title={app.stage.title} />}>
       <div className='sc-stack'>
+        {decisionWithOrder}
         <ApplicationStage app={app} />
-        <ApplicationOrder app={app} />
+        {!decisionWithOrder && order}
         <InfoRequestCard app={app} />
         {app.status !== 'INFO_REQUESTED' && app.documents.length > 0 && (
           <Card title='Документы'>
@@ -350,8 +354,7 @@ function StatusView({ app }: { app: ApplicationView }) {
         )}
         <SignCard app={app} />
         <ContractCard app={app} />
-        {app.status !== 'ISSUED' && app.status !== 'SIGNED' && <OfferCard app={app} />}
-        <RejectionCard app={app} />
+        {!decisionWithOrder && app.status !== 'ISSUED' && app.status !== 'SIGNED' && <OfferCard app={app} />}
 
         <div className='sc-grid sc-grid--2'>
           <Card title='Условия заявки'>

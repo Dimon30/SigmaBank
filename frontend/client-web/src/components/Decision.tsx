@@ -2,7 +2,7 @@ import { Button } from '@alfalab/core-components-button';
 import { Plate } from '@alfalab/core-components-plate';
 import { Textarea } from '@alfalab/core-components-textarea';
 import { Typography } from '@alfalab/core-components-typography';
-import { useState } from 'react';
+import { useState, type PropsWithChildren } from 'react';
 import { useNavigate } from 'react-router';
 import { Card, ErrorPlate, Fact, formatDate, formatMoney, formatMonths, useAuth, type ApplicationView } from '@smartcredit/shared';
 import { useAcceptOffer, useAnswerInfo, useDeclineOffer } from '../api';
@@ -13,7 +13,7 @@ import { DocumentList, DocumentUpload } from './Documents';
 const reasonsOf = (app: ApplicationView) => app.decision?.reasons.filter((r) => r !== app.decision?.message) ?? [];
 
 /** Предложение банка: условия, чем отличаются от запроса, почему так — и действия клиента. */
-export function OfferCard({ app }: { app: ApplicationView }) {
+export function OfferCard({ app, children }: PropsWithChildren<{ app: ApplicationView }>) {
   const offer = app.offer;
   if (!offer) return null;
   const active = offer.presentation.canAccept;
@@ -23,6 +23,7 @@ export function OfferCard({ app }: { app: ApplicationView }) {
     <Card className={`sc-offer-card ${counter ? 'sc-offer-card--counter' : ''}`}>
       <OfferHeader app={app} offer={offer} active={active} counter={counter} />
       {offer.presentation.expired && <Plate view='attention' title='Срок действия предложения истёк'>Принять его уже нельзя. Подберите кредит заново.</Plate>}
+      {children}
       <OfferTerms offer={offer} />
       <OfferReasons app={app} counter={counter} />
       <OfferActions appId={app.id} canAccept={offer.presentation.canAccept} canDecline={offer.presentation.canDecline} />
@@ -54,7 +55,7 @@ function OfferTerms({ offer }: { offer: Offer }) {
   return (
     <>
       <div className='sc-offer-terms'>
-        <Fact label='Сумма'>{formatMoney(offer.amount)}</Fact>
+        <Fact label='Сумма'>{formatMoney(offer.amount, 2)}</Fact>
         <Fact label='Срок'>{formatMonths(offer.termMonths)}</Fact>
         <Fact label='Ставка'>{offer.rate}% годовых</Fact>
         <Fact label='Платёж в месяц'>{formatMoney(offer.monthlyPayment)}</Fact>
@@ -215,17 +216,17 @@ function InfoResponseForm({ app, request }: { app: ApplicationView; request: Non
 }
 
 /** Отказ: причины простыми словами и что можно сделать дальше. */
-export function RejectionCard({ app }: { app: ApplicationView }) {
+export function RejectionCard({ app, children }: PropsWithChildren<{ app: ApplicationView }>) {
   const navigate = useNavigate();
-  if (app.status !== 'REJECTED' || !app.decision) return null;
+  if (app.status !== 'REJECTED') return null;
   return (
     <Card className='sc-reject-card'>
       <Typography.Title tag='h2' view='small' font='system' weight='bold'>
         Сейчас банк не может выдать кредит
       </Typography.Title>
-      <Typography.Text view='primary-medium' tag='p'>
+      {app.decision && <Typography.Text view='primary-medium' tag='p'>
         {app.decision.message.replace('Причины и что можно сделать — ниже и в ленте.', 'Причины отказа указаны ниже.')}
-      </Typography.Text>
+      </Typography.Text>}
       <ul className='sc-checklist'>
         {reasonsOf(app).map((r) => (
           <li key={r} className='sc-checklist__warn'>
@@ -233,6 +234,7 @@ export function RejectionCard({ app }: { app: ApplicationView }) {
           </li>
         ))}
       </ul>
+      {children}
       <div className='sc-row'>
         <Button view='secondary' onClick={() => navigate('/credit')}>
           Подобрать другой продукт

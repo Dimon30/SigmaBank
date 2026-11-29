@@ -12,7 +12,7 @@ internal data class PurchaseContext(
     val orderId: UUID, val applicantId: UUID, val applicationVersion: Long, val lines: List<OrderLine>,
     val total: BigDecimal, val planned: BigDecimal, val offerId: Long?, val principal: BigDecimal?,
     val equipmentOffer: Boolean, val eligible: Boolean, val selectionVersion: Long, val selectedId: String?,
-    val latestTurn: UUID?, val agreed: PurchaseOption?, val offerTerms: String,
+    val latestTurn: UUID?, val agreed: PurchaseOption?, val offerTerms: String, val mode: PurchaseOptionsMode,
 )
 
 @Repository
@@ -27,13 +27,17 @@ internal class PurchaseContextRepository(private val jdbc: JdbcClient, private v
             and offer_id < b.id order by id desc limit 1) prior on true
         left join lateral (select * from purchase_option_selections where order_id = o.referral_id
             order by id desc limit 1) s on true"""
-    private val eligible = """(a.status in ('APPROVED','COUNTER_OFFER') and o.paid_at is null and b.state = 'ACTIVE'
+    private val partialApproval = """(a.status in ('APPROVED','COUNTER_OFFER') and o.paid_at is null and b.state = 'ACTIVE'
         and b.expires_at > clock_timestamp() and b.amount + coalesce(prior.own_funds_rub,o.own_funds_rub) < coalesce(prior.total_rub,o.total_rub))"""
+    private val rejected = "a.status = 'REJECTED'"
+    private val eligible = "($partialApproval or ($rejected and o.paid_at is null))"
     private val history = """exists (select 1 from purchase_option_turns t where t.application_id = a.id and t.company_id = a.company_id)"""
 
-    fun load(id: UUID, company: UUID): PurchaseContext? = jdbc.sql("""select o.referral_id, coalesce(prior.items,o.items) as items,
-        coalesce(prior.total_rub,o.total_rub) as total_rub, coalesce(prior.own_funds_rub,o.own_funds_rub) as own_funds_rub,
-        a.applicant_id, a.version, b.id as offer_id,
+    fun load(id: UUID, company: UUID): PurchaseContext? = jdbc.sql("""select o.referral_id,
+        coalesce(case when $rejected then s.items else prior.items end,o.items) as items,
+        coalesce(case when $rejected then s.total_rub else prior.total_rub end,o.total_rub) as total_rub,
+        coalesce(case when $rejected then s.own_funds_rub else prior.own_funds_rub end,o.own_funds_rub) as own_funds_rub,
+        a.applicant_id, a.version, ($rejected) as self_funded, b.id as offer_id,
         b.amount, concat_ws('/',b.rate,b.term_months,b.monthly_payment,extract(epoch from b.expires_at)) as offer_terms,
         (p.code = 'INVESTMENT' and p.id = a.product_id and a.purpose = 'EQUIPMENT') as equipment_offer,
         $eligible as eligible, s.id as selection_version, case when s.offer_id = b.id then s.option_id end as option_id,
@@ -57,11 +61,12 @@ internal class PurchaseContextRepository(private val jdbc: JdbcClient, private v
                     PurchaseOption(selectedId, "Согласованная комплектация", "По этому составу продавец выставляет счёт.",
                         retained, rs.getBigDecimal("agreed_total"), own, (own - rs.getBigDecimal("agreed_plan")).max(BigDecimal.ZERO),
                         PurchaseCombinations.deferredItems(original, retained))
-                }, rs.getString("offer_terms"))
+                }, rs.getString("offer_terms"),
+                if (rs.getBoolean("self_funded")) PurchaseOptionsMode.SELF_FUNDED else PurchaseOptionsMode.CREDIT_OFFER)
         }.optional().orElse(null)
 
     fun list(company: UUID): List<SharedPurchase> = jdbc.sql("""select a.id, o.number $details
-        where $scope and ($eligible or $history or s.id is not null) order by o.number desc""")
+        where $scope and ($eligible or $history or (s.id is not null and not ($rejected))) order by o.number desc""")
         .param("company", company).query { rs, _ ->
             SharedPurchase(rs.getObject("id", UUID::class.java), purchaseOrderNumber(rs.getLong("number")))
         }.list()

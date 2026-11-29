@@ -10,12 +10,6 @@ import java.util.UUID
 
 @Repository
 internal class ConversationStore(private val jdbc: JdbcClient, private val json: Jsonb, private val vault: DocumentVault) {
-    // The app row also exists before the first turn. This serializes concurrent first messages.
-    fun lock(key: ConversationKey) {
-        jdbc.sql("select id from applications where company_id=:company and id=:app for update")
-            .param("company", key.companyId).param("app", key.applicationId).query(UUID::class.java).single()
-    }
-
     fun last(key: ConversationKey): StoredTurn? = select(key, "order by turn_no desc limit 1")
         .query { rs, _ -> decode(rs, key) }.optional().orElse(null)
 

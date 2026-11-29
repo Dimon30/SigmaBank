@@ -6,6 +6,8 @@ import ru.smartcredit.api.checkout.AdjustmentRole
 import java.math.BigDecimal
 import java.util.UUID
 
+enum class PurchaseOptionsMode { CREDIT_OFFER, SELF_FUNDED }
+
 data class SharedPurchase(val applicationId: UUID, val orderNumber: String)
 
 data class PurchaseOption(
@@ -34,6 +36,7 @@ data class PurchaseOptionsView(
     val advice: String? = null,
     val itemRules: Map<String, PurchaseItemRule> = emptyMap(),
     @get:JsonIgnore val termsRevision: String? = revision,
+    val mode: PurchaseOptionsMode = PurchaseOptionsMode.CREDIT_OFFER,
 )
 
 data class PurchaseSelectionRequest(val revision: String, val optionId: String)

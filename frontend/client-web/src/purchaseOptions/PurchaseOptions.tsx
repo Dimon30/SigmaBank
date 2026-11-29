@@ -63,15 +63,26 @@ export function PurchaseOptions({ id, standalone = false }: { id: string; standa
     return standalone ? <p>Для этой заявки подбор комплектации сейчас недоступен.</p> : null;
   const activeChoice = confirmation && data.revision === confirmation.revision && data.canSelect
     ? data.options.find(option => option.id === confirmation.optionId) : null;
-  return <section aria-label='Комплектации заказа' className='sc-stack purchase-options'>
-    <h3>Комплектации заказа</h3>
+  const selfFunded = data.mode === 'SELF_FUNDED';
+  const title = selfFunded ? 'Покупка за свои средства' : 'Комплектации заказа';
+  return <section aria-label={title} className='sc-stack purchase-options'>
+    <div className='sc-row'>
+      <h3>{title}</h3>
+      {!chatOpen && (data.available || data.historyAvailable) && <Button ref={chatButton} view='secondary' size={40} onClick={() => {
+        setConfirmation(null);
+        setChatOpen(true);
+      }}>
+        {data.available ? 'Подобрать с интеллектуальным помощником' : 'Открыть переписку с интеллектуальным помощником'}
+      </Button>}
+    </div>
+    {selfFunded && data.plannedOwnRub != null && <p>Ваши запланированные средства · {formatMoney(data.plannedOwnRub, 2)}</p>}
     {data.offerAmountRub != null && <p>Предложение банка · {formatMoney(data.offerAmountRub, 2)}</p>}
-    {data.available && !data.canSelect && <p>Вы можете обсудить варианты. Состав заказа подтверждает заявитель.</p>}
+    {data.available && !selfFunded && !data.canSelect && <p>Вы можете обсудить варианты. Состав заказа подтверждает заявитель.</p>}
     {data.advice && <p role='status'>{data.advice}</p>}
     {chatOpen && <PurchaseConversation id={id} refreshOptions={refreshOptions} onAccessDenied={onAccessDenied} close={closeChat} />}
     <div className='purchase-grid'>{data.options.map(option =>
-      <OptionCard key={option.id} option={option} selected={data.selectedId === option.id}
-        canSelect={data.canSelect && !!data.revision && !select.isPending}
+      <OptionCard key={option.id} option={option} selfFunded={selfFunded} selected={data.selectedId === option.id}
+        canSelect={!selfFunded && data.canSelect && !!data.revision && !select.isPending}
         choose={() => {
           if (data.revision) {
             select.reset();
@@ -87,12 +98,7 @@ export function PurchaseOptions({ id, standalone = false }: { id: string; standa
         <Button size={40} view='secondary' disabled={select.isPending} onClick={() => setConfirmation(null)}>Отмена</Button>
       </div>
     </section>}
+    {selfFunded && data.available && <p>Для уменьшения заказа согласуйте состав и новый счёт с продавцом.</p>}
     {select.error && <ErrorPlate error={select.error} title='Не удалось подтвердить комплектацию' />}
-    {!chatOpen && (data.available || data.historyAvailable) && <div><Button ref={chatButton} view='secondary' size={40} onClick={() => {
-      setConfirmation(null);
-      setChatOpen(true);
-    }}>
-        {data.available ? 'Подобрать с интеллектуальным помощником' : 'Открыть переписку с интеллектуальным помощником'}
-      </Button></div>}
   </section>;
 }

@@ -4842,6 +4842,11 @@ components:
           type: object
           additionalProperties:
             $ref: "#/components/schemas/PurchaseItemRule"
+        mode:
+          type: string
+          enum:
+          - CREDIT_OFFER
+          - SELF_FUNDED
     ConversationRequest:
       type: object
       properties:

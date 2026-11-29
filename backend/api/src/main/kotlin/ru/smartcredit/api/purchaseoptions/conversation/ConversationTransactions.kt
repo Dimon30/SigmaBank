@@ -32,11 +32,8 @@ internal class ConversationTransactions(private val query: PurchaseOptionsQuery,
 
     @Transactional
     fun append(user: CurrentUser, id: UUID, request: ConversationRequest, turn: TurnBody): ConversationView {
-        // Lock the authority before the application, in the same order as the selection command.
-        query.raw(user, id)
+        val raw = query.lockForConversation(user, id)
         val key = ConversationKey(user.requireCompany(), id)
-        store.lock(key)
-        val raw = query.raw(user, id)
         if (!replayed(key, user, request)) {
             checkOpen(raw, turn.revision, store.last(key)?.body?.number ?: 0, request)
             store.append(turn)

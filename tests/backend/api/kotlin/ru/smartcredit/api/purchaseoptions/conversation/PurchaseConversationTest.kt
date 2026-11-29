@@ -18,6 +18,7 @@ import ru.smartcredit.api.checkout.usecase.OrderReferralFlow
 import ru.smartcredit.api.common.ApiException
 import ru.smartcredit.api.purchaseoptions.PurchaseSelectionRequest
 import ru.smartcredit.api.purchaseoptions.PurchaseOptionsQuery
+import ru.smartcredit.api.purchaseoptions.PurchaseOptionsMode
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
@@ -123,6 +124,47 @@ class PurchaseConversationTest : ApiTest() {
         assertThat(chat.history(jwt(owner), id).messages).isEmpty()
         assertThat(purchases.raw(owner, id).historyAvailable).isFalse()
         assertThat(purchases.raw(owner, id).options).hasSize(2)
+    }
+
+    @Test fun `rejected order shares cash comparisons with a representative and archives the chat after payment`() {
+        val owner = user("demo-coffee")
+        val seller = user("demo-agent")
+        val order = checkout.fromAgent(seller, UUID.randomUUID(),
+            OrderSelection(listOf(SelectedSku("CNC_BASE", 1), SelectedSku("FEEDER", 1))))
+        val id = flow.accept(owner, order.token, 2_000_000.toBigDecimal(), 60).applicationId
+        jdbc.sql("update applications set status='REJECTED', submitted_at=now() where id=:id").param("id", id).update()
+        val representative = peer(owner)
+        val raw = purchases.raw(representative, id)
+        val comparison = advisor.rank(representative, id, raw)
+        assertThat(comparison.mode).isEqualTo(PurchaseOptionsMode.SELF_FUNDED)
+        assertThat(comparison.options.map { it.extraOwnRub.toInt() }).containsExactly(15_000_000, 20_000_000)
+        assertThat(comparison.advice).isNotBlank()
+
+        val reply = chat.ask(jwt(representative), id, ConversationRequest(UUID.randomUUID(), "Своих максимум 18 млн рублей", 0))
+        val updated = advisor.rank(owner, id, purchases.raw(owner, id))
+        assertThat(updated.plannedOwnRub).isEqualByComparingTo("18000000")
+        assertThat(updated.options.single().totalRub).isEqualByComparingTo("17000000")
+        assertThat(updated.options.single().extraOwnRub).isEqualByComparingTo("0")
+        assertThat(chat.history(jwt(owner), id)).isEqualTo(reply)
+        assertThat(reply.messages.last().text).contains("Цена за свои средства", "укладывается")
+        assertThat(decisions.latestOffer(id)).isNull()
+        val invoice = checkout.forApplication(owner, id)
+        assertThat(invoice.ownFundsRub).isEqualByComparingTo("2000000")
+        assertThat(invoice.order!!.totalRub).isEqualByComparingTo("22000000")
+
+        chat.ask(jwt(owner), id, ConversationRequest(UUID.randomUUID(), "Могу доплатить ещё 4 млн рублей", 1))
+        val increased = advisor.rank(owner, id, purchases.raw(owner, id))
+        assertThat(increased.plannedOwnRub).isEqualByComparingTo("22000000")
+        assertThat(increased.options).hasSize(2).allMatch { it.extraOwnRub.signum() == 0 }
+        val unavailable = chat.ask(jwt(owner), id, ConversationRequest(UUID.randomUUID(), "Своих максимум два миллиона рублей", 2))
+        assertThat(unavailable.messages.last().text.replace(' ',' ')).contains("15 000 000")
+        checkout.confirmPayment(seller, order.order.id)
+        val archived = purchases.raw(owner, id)
+        assertThat(archived.available).isFalse()
+        assertThat(archived.historyAvailable).isTrue()
+        assertThat(archived.options).isEmpty()
+        assertThat(chat.history(jwt(owner), id).messages).hasSize(6).allMatch { it.stale }
+        assertThrows<ApiException> { chat.ask(jwt(owner), id, ConversationRequest(UUID.randomUUID(), "Варианты", 3)) }
     }
 
     private fun jwt(user: CurrentUser) = Jwt.withTokenValue("test").header("alg", "none").subject(user.id.toString())

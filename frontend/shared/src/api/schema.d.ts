@@ -2615,6 +2615,8 @@ export interface components {
             itemRules: {
                 [key: string]: components["schemas"]["PurchaseItemRule"];
             };
+            /** @enum {string} */
+            mode: "CREDIT_OFFER" | "SELF_FUNDED";
         };
         ConversationRequest: {
             /** Format: uuid */

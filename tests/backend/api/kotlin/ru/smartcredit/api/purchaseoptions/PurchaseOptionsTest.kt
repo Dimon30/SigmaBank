@@ -6,6 +6,7 @@ import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.simple.JdbcClient
 import ru.smartcredit.api.ApiTest
+import ru.smartcredit.api.application.CreateDraftRequest
 import ru.smartcredit.api.application.usecase.ApplicationService
 import ru.smartcredit.api.assessment.CreditDecisionRepository
 import ru.smartcredit.api.assessment.OfferTerms
@@ -164,6 +165,56 @@ class PurchaseOptionsTest : ApiTest() {
             gate.countDown()
             assertThat(submissions.map { it.get() }).containsExactlyInAnyOrder("SELECTED","PURCHASE_OPTIONS_CHANGED")
         } finally { pool.shutdownNow() }
+    }
+
+    @Test fun `rejected unpaid order compares actual items with zero financing and cannot be confirmed`() {
+        val owner = user("demo-coffee")
+        val seller = user("demo-agent")
+        val order = checkout.fromAgent(seller, UUID.randomUUID(),
+            OrderSelection(listOf(SelectedSku("CNC_BASE", 1), SelectedSku("FEEDER", 1))))
+        val id = flow.accept(owner, order.token, 2_000_000.toBigDecimal(), 60).applicationId
+        val direct = application.createDraft(owner, CreateDraftRequest()).id
+        jdbc.sql("update applications set status='REJECTED',submitted_at=now() where id in (:ids)")
+            .param("ids", listOf(id, direct)).update()
+
+        val view = query.raw(owner, id)
+        assertThat(view.mode).isEqualTo(PurchaseOptionsMode.SELF_FUNDED)
+        assertThat(view.available).isTrue()
+        assertThat(view.canSelect).isFalse()
+        assertThat(view.offerAmountRub).isNull()
+        assertThat(view.selectedId).isNull()
+        assertThat(view.options.map { it.totalRub.toInt() }).containsExactly(17_000_000, 22_000_000)
+        assertThat(view.options.map { it.extraOwnRub.toInt() }).containsExactly(15_000_000, 20_000_000)
+        assertThat(view.options).allMatch { it.totalRub.compareTo(it.ownFundsRub) == 0 && it.items.any { line -> line.sku == "CNC_BASE" } }
+        assertThat(query.list(owner).map { it.applicationId }).contains(id).doesNotContain(direct)
+        code("NOT_FOUND") { query.raw(owner, direct) }
+        code("NOT_FOUND") { query.raw(user("demo-market"), id) }
+        code("PURCHASE_OPTIONS_CHANGED") { query.select(owner, id, UUID.randomUUID(), PurchaseSelectionRequest(view.revision!!, view.options.first().id)) }
+        assertThat(checkout.forApplication(owner, id).order!!.totalRub).isEqualByComparingTo("22000000")
+        assertThat(decisions.latestOffer(id)).isNull()
+        assertThat(jdbc.sql("select count(*) from purchase_option_selections where application_id=:app").param("app", id)
+            .query(Long::class.java).single()).isZero()
+    }
+
+    @Test fun `old credit selection cannot be replayed after rejection and comparisons use the actual invoice`() {
+        val f = partial()
+        val before = query.raw(f.owner, f.id)
+        val submitted = PurchaseSelectionRequest(before.revision!!, before.options.first().id)
+        val key = UUID.randomUUID()
+        query.select(f.owner, f.id, key, submitted)
+        jdbc.sql("update applications set status='REJECTED' where id=:id").param("id", f.id).update()
+
+        val cash = query.raw(f.owner, f.id)
+        assertThat(cash.mode).isEqualTo(PurchaseOptionsMode.SELF_FUNDED)
+        assertThat(cash.offerAmountRub).isNull()
+        assertThat(cash.options.single().totalRub).isEqualByComparingTo("17000000")
+        assertThat(cash.options.single().extraOwnRub).isEqualByComparingTo("15000000")
+        code("PURCHASE_OPTIONS_CHANGED") { query.select(f.owner, f.id, key, submitted) }
+        val invoice = checkout.forApplication(f.owner, f.id).order!!
+        assertThat(invoice.totalRub).isEqualByComparingTo("17000000")
+        checkout.confirmPayment(f.seller, invoice.id, invoice.compositionVersion)
+        assertThat(query.raw(f.owner, f.id).options).isEmpty()
+        assertThat(query.list(f.owner).map { it.applicationId }).doesNotContain(f.id)
     }
 
     private data class Fixture(val id: UUID, val offer: Long, val token: String, val owner: CurrentUser, val seller: CurrentUser)

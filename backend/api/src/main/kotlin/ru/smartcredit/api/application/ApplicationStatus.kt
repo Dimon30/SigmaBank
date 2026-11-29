@@ -128,7 +128,7 @@ object ClientStages {
         Presentation(setOf(COUNTER_OFFER), ClientStage("DECISION", "Решение готово: есть предложение",
             "Банк готов выдать кредит на других условиях.", true, "Сравните условия и примите предложение или откажитесь"), 3),
         Presentation(setOf(REJECTED), ClientStage("REJECTED", "Отказ",
-            "Сейчас банк не может выдать кредит на этих условиях.", false, "Причины и альтернативы — в ленте"), 3, failed = true),
+            "Сейчас банк не может выдать кредит на этих условиях.", false, "Посмотрите решение и доступные действия в этой заявке."), 3, failed = true),
         Presentation(setOf(OFFER_ACCEPTED), ClientStage("SIGNING", "Подпишите договор",
             "Предложение принято. Осталось подписать договор.", true, "Подтвердите подписание паролем от кабинета"), 4),
         Presentation(setOf(SIGNED), ClientStage("DISBURSEMENT", "Выдаём кредит",
