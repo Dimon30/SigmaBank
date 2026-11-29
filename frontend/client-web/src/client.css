@@ -570,7 +570,8 @@
   background: var(--sc-bg);
 }
 .sc-passport-upload {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: grid;
+  grid-template-columns: 1fr;
 }
 .sc-passport-upload__field {
   display: grid;
@@ -607,3 +608,7 @@
 .referral-link input { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--sc-border); border-radius: 8px; font: inherit; color: inherit; background: var(--sc-surface); }
 .referral-list { list-style: none; padding: 0; margin: 0; }
 .referral-list li + li { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--sc-border); }
+
+.sc-upload__sample { display: grid; gap: 10px; padding: 16px; margin-top: 12px; border: 1px solid var(--sc-border); border-radius: 12px; background: var(--sc-bg); }
+.sc-upload__sample .sc-row { flex-wrap: wrap; }
+.sc-wizard__step:disabled { cursor: not-allowed; opacity: .5; }

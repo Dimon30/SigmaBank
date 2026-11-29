@@ -62,6 +62,7 @@ test('черновик сохраняет неудачный патч вмест
     new URL(response.url()).pathname === path && response.request().method() === 'PATCH' && response.ok(),
   );
   await field(page, 'Чистая прибыль за год').fill('7400000');
+  await field(page, 'Платежи по текущим кредитам в месяц').fill('0');
   await page.getByRole('button', { name: 'Далее', exact: true }).click();
   await saved;
   await expect(page.getByRole('heading', { name: 'Обеспечение', exact: true })).toBeVisible();

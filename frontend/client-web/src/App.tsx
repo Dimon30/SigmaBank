@@ -10,7 +10,7 @@ const ShopCheckoutPage = lazy(() =>
 );
 
 const PAGE_TITLES: Record<string, string> = {
-  '/login': 'Вход в кабинет', '/register': 'Регистрация в SigmaBank', '/credit': 'Подобрать кредит',
+  '/profile': 'Мой профиль', '/login': 'Вход в кабинет', '/register': 'Регистрация в SigmaBank', '/credit': 'Подобрать кредит',
   '/shop': 'Магазин оборудования', '/shop/checkout': 'Комплектация заказа', '/company': 'Компания', '/applications': 'Мои заявки',
 };
 

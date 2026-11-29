@@ -14,6 +14,7 @@ import {
   type ApplicationForm,
   type DocumentView,
   type PurposeCode,
+  type CompanyProfileUpdate,
 } from '@smartcredit/shared';
 
 /** Статусы, в которых заявка «едет» по конвейеру без участия клиента — обновляем экран сами. */
@@ -33,6 +34,18 @@ export function useRefreshCompany() {
   return useMutation({
     mutationFn: () => unwrap(api.POST('/api/v1/client/company/refresh')),
     onSuccess: (data) => qc.setQueryData(['company'], data),
+  });
+}
+
+export function useUpdateCompany() {
+  const { api } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CompanyProfileUpdate) => unwrap(api.PUT('/api/v1/client/company', { body })),
+    onSuccess: (data) => {
+      qc.setQueryData(['company'], data);
+      void qc.invalidateQueries({ queryKey: ['applications'] });
+    },
   });
 }
 
@@ -270,6 +283,13 @@ export function useAccountingDocuments() {
   });
 }
 
+export function useDownloadSampleRevenue() {
+  const { token } = useAuth();
+  return useMutation({
+    mutationFn: () => downloadFile('/client/demo-documents/TEST_REVENUE', token, 'Тестовая выручка.pdf'),
+  });
+}
+
 /** Берёт документ из бухгалтерии и сразу прикладывает его к заявке. */
 export function useAttachFromAccounting(appId: string) {
   const { token } = useAuth();
@@ -288,7 +308,7 @@ export function useAttachFromAccounting(appId: string) {
       if (blob.size === 0 || (blob.type && blob.type !== (format === 'png' ? 'image/png' : 'application/pdf'))) {
         throw new Error('Бухгалтерия вернула пустой файл или документ неизвестного формата');
       }
-      const base = form === 'USN_DECLARATION' ? 'Декларация УСН' : 'Отчёт о финансовых результатах';
+      const base = form === 'TEST_REVENUE' ? 'Тестовый файл с выручкой' : form === 'USN_DECLARATION' ? 'Декларация УСН' : 'Отчёт о финансовых результатах';
       const name = format === 'png' ? `${base} — скан.png` : `${base}.pdf`;
       return uploadFile(`/client/applications/${appId}/documents`, new File([blob], name, { type: blob.type }), token, documentView);
     },

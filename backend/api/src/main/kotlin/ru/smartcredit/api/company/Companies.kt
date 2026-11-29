@@ -38,6 +38,11 @@ data class Company(
     val okvedExtra: List<Activity>,
     val taxAuthority: String?,
     val registrySyncedAt: OffsetDateTime?,
+    val contactPhone: String? = null,
+    val contactEmail: String? = null,
+    val website: String? = null,
+    val actualAddress: String? = null,
+    val description: String? = null,
 ) {
     val displayName: String get() = brand ?: shortName ?: fullName ?: "ИНН $inn"
 }
@@ -69,6 +74,11 @@ class CompanyRepository(private val jdbc: JdbcClient, private val json: Jsonb) {
             okvedExtra = json.readList(rs.getString("okved_extra"), Activity::class.java),
             taxAuthority = rs.getString("tax_authority"),
             registrySyncedAt = rs.getObject("registry_synced_at", OffsetDateTime::class.java),
+            contactPhone = rs.getString("contact_phone"),
+            contactEmail = rs.getString("contact_email"),
+            website = rs.getString("website"),
+            actualAddress = rs.getString("actual_address"),
+            description = rs.getString("description"),
         )
     }
 
@@ -77,6 +87,14 @@ class CompanyRepository(private val jdbc: JdbcClient, private val json: Jsonb) {
 
     fun findByInn(inn: String): Company? =
         jdbc.sql("select * from companies where inn = :inn").param("inn", inn).query(mapper).optional().orElse(null)
+
+    fun updateProfile(id: UUID, value: CompanyProfileUpdate) = jdbc.sql(
+        """update companies set brand = :brand, contact_phone = :phone, contact_email = :email,
+            website = :website, actual_address = :address, description = :description, updated_at = now()
+            where id = :id""",
+    ).param("id", id).param("brand", value.brand.ifEmpty { null }).param("phone", value.contactPhone.ifEmpty { null })
+        .param("email", value.contactEmail.ifEmpty { null }).param("website", value.website.ifEmpty { null })
+        .param("address", value.actualAddress.ifEmpty { null }).param("description", value.description.ifEmpty { null }).update()
 
     /** Создаёт компанию с минимальными сведениями; остальное подтянется из реестра. */
     fun insertIfAbsent(id: UUID, inn: String, kind: EntityKind, brand: String?): UUID {
