@@ -34,7 +34,9 @@ internal class OrderRepository(private val jdbc: JdbcClient, private val json: J
         return jdbc.sql("$select where o.referral_id = :id$suffix").param("id", id).query(mapOrder).optional().orElse(null)
     }
 
-    fun agentOrders(agent: UUID): List<PurchaseOrder> = jdbc.sql("$select where f.agent_id = :agent order by o.number desc")
+    fun agentOrders(agent: UUID): List<PurchaseOrder> = jdbc.sql(
+        "$select where f.agent_id = :agent and f.application_id is not null order by o.number desc",
+    )
         .param("agent", agent).query(mapOrder).list()
 
     fun byTokenHash(hash: ByteArray): PurchaseOrder {
@@ -56,7 +58,7 @@ internal class OrderRepository(private val jdbc: JdbcClient, private val json: J
 
     fun confirmPayment(agent: UUID, id: UUID) {
         val count = jdbc.sql("""update sales_orders o set paid_at = coalesce(o.paid_at, clock_timestamp()) from sales_referrals f
-            where o.referral_id = f.id and f.agent_id = :agent and f.id = :id""")
+            where o.referral_id = f.id and f.agent_id = :agent and f.application_id is not null and f.id = :id""")
             .param("agent", agent).param("id", id).update()
         if (count == 0) missing()
     }

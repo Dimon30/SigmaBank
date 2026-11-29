@@ -22,7 +22,7 @@ test('distribution accounts for every stage once and active applications exclude
   const result = summarizeReferrals(items);
   assert.equal(result.active, 4);
   assert.equal(result.actionRequired, 1);
-  assert.deepEqual(result.distribution.map((group) => group.count), [1, 1, 2, 1, 2, 0, 2]);
+  assert.deepEqual(result.distribution.map((group) => group.count), [1, 1, 2, 1, 2, 2]);
   assert.equal(result.distribution.reduce((sum, group) => sum + group.count, 0), items.length);
   assert.equal(items.filter((item) => matchesDealFilter(item, 'ACTIVE')).length, 4);
   assert.equal(items.filter((item) => matchesDealFilter(item, 'CLOSED')).length, 4);
@@ -32,21 +32,21 @@ test('distribution accounts for every stage once and active applications exclude
   assert.equal(matchesDealFilter(undefined, 'ACCRUED'), false);
 });
 
-test('paid orders count independently of credit, including expired links and previously financed purchases', () => {
+test('orders with a linked application count as paid independently of its stage or reward', () => {
   const paid = (item) => ({ ...item, orderPaid: true });
   const items = [
-    paid(referral('INVITED')), paid(referral('EXPIRED', 'CANCELLED')), paid(referral('ISSUED', 'ACCRUED', 50)),
-    paid(referral('DRAFT')), referral('INVITED'), referral('EXPIRED'), referral('DRAFT'),
+    paid(referral('CLOSED', 'CANCELLED')), paid(referral('ISSUED', 'ACCRUED', 50)), paid(referral('DRAFT')),
+    referral('INVITED'), referral('EXPIRED'), referral('DRAFT'),
   ];
   const result = summarizeReferrals(items);
-  assert.equal(result.paidOrders, 4);
+  assert.equal(result.paidOrders, 3);
   assert.equal(result.contracts, 1);
   assert.equal(result.accruedRub, 50);
   assert.equal(result.active, 2);
-  assert.deepEqual(result.distribution.map((group) => group.count), [1, 2, 0, 0, 1, 2, 1]);
-  assert.deepEqual(items.filter((item) => matchesDealFilter(item, 'PAID')), items.slice(0, 4));
+  assert.deepEqual(result.distribution.map((group) => group.count), [1, 2, 0, 0, 1, 2]);
+  assert.deepEqual(items.filter((item) => matchesDealFilter(item, 'PAID')), items.slice(0, 3));
   assert.equal(matchesDealFilter(items[0], 'CLOSED'), true);
-  assert.equal(matchesDealFilter(items[3], 'CLOSED'), false);
+  assert.equal(matchesDealFilter(items[2], 'CLOSED'), false);
   assert.equal(matchesDealFilter(undefined, 'PAID'), false);
 });
 

@@ -27,6 +27,7 @@ import ru.smartcredit.api.auth.UserRepository
 import ru.smartcredit.api.checkout.OrderSelection
 import ru.smartcredit.api.checkout.SelectedSku
 import ru.smartcredit.api.checkout.usecase.OrderCheckout
+import ru.smartcredit.api.checkout.usecase.OrderReferralFlow
 import ru.smartcredit.api.common.ApiException
 import ru.smartcredit.api.demo.SalesDemo
 import ru.smartcredit.api.product.Purpose
@@ -40,6 +41,7 @@ class SalesReferralsTest : ApiTest() {
     @Autowired private lateinit var dossiers: BankDossierQueryService
     @Autowired private lateinit var referrals: Referrals
     @Autowired private lateinit var checkout: OrderCheckout
+    @Autowired private lateinit var orderFlow: OrderReferralFlow
     @Autowired private lateinit var portfolio: ReferralPortfolioQuery
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var applications: ApplicationRepository
@@ -150,6 +152,9 @@ class SalesReferralsTest : ApiTest() {
         val order = attempts.distinct().single()
         assertThat(order.token).matches("[A-Za-z0-9_-]{43}")
         val merchant = client("demo-agent")
+        assertThat(checkout.list(merchant).map { it.id }).doesNotContain(order.order.id)
+        assertThat(portfolio.list(merchant).items.map { it.id }).doesNotContain(order.order.id)
+        orderFlow.accept(client(), order.token, "2000000".toBigDecimal(), 60)
         assertThat(checkout.list(merchant).map { it.id }).containsOnlyOnce(order.order.id)
         assertThat(portfolio.list(merchant).items.map { it.id }).containsOnlyOnce(order.order.id)
     }

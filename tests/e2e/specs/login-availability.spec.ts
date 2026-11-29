@@ -34,6 +34,30 @@ for (const [pageName, url, role] of [
   });
 }
 
+test('банк: быстрый вход руководителя и аналитика учитывает доступ к полномочиям', async ({ page }) => {
+  await page.goto(bank + '/login');
+  const head = page.getByRole('button', { name: /Руководов Олег Павлович/ });
+  const analyst = page.getByRole('button', { name: /Аналитикова Мария Викторовна/ });
+  await expect(head).toContainText('Руководитель кредитования МСБ');
+  await expect(analyst).toContainText('Кредитный аналитик');
+
+  await head.click();
+  const authorities = page.getByRole('link', { name: 'Полномочия', exact: true });
+  const loaded = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/api/v1/bank/company-authorities' && response.request().method() === 'GET');
+  await authorities.click();
+  expect((await loaded).status()).toBe(200);
+  await expect(page.getByRole('heading', { name: 'Полномочия представителей' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Выйти', exact: true }).click();
+  await analyst.click();
+  await expect(page.getByRole('heading', { name: 'Очередь заявок' })).toBeVisible();
+  await expect(authorities).toHaveCount(0);
+  await page.goto(bank + '/company-authorities');
+  await expect(page).toHaveURL(bank + '/');
+  await expect(page.getByRole('heading', { name: 'Очередь заявок' })).toBeVisible();
+});
+
 test('агент: после ошибки список можно загрузить заново, пустой список завершает загрузку', async ({ page }) => {
   let available = false;
   await page.route(demoAccounts, (route) => available

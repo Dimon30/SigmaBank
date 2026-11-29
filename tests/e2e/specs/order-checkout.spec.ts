@@ -298,53 +298,49 @@ test('заказ с витрины → предложение банка → в�
   }
 });
 
-test('оплата покупки своими средствами закрывает расчёт без кредитной заявки и вознаграждения', async ({ page: client, browser }) => {
-  await configureFullKit(client);
-  await button(client, 'Перейти к заказу').click();
-  const number = (await client.getByRole('heading', { name: /^Заказ № / }).innerText()).replace('Заказ № ', '');
-  const orderUrl = client.url();
-  await quoteAndLogin(client);
+test('заказ с витрины становится виден агенту только после создания кредитной заявки', async ({ page: client, browser }) => {
   const agent = await browser.newPage();
   try {
     await agent.goto(clientUrl + '/sales/login');
     await agent.getByRole('button', { name: /Анна Орлова/ }).click();
     await agent.getByRole('link', { name: 'Обзор результатов', exact: true }).click();
-    const paidCount = agent.getByRole('region', { name: 'Оплаченные заказы', exact: true }).locator('strong');
-    const contracts = agent.getByRole('region', { name: 'Заключённые договоры' }).locator('strong');
-    const earnings = agent.getByRole('region', { name: 'Начислено вознаграждений' }).locator('strong');
-    const paidBefore = Number(await paidCount.innerText());
-    const contractsBefore = await contracts.innerText();
-    const earningsBefore = await earnings.innerText();
+    const paidMetric = agent.getByRole('region', { name: 'Оплаченные заказы', exact: true }).locator('strong');
+    const paidBefore = await paidMetric.innerText();
+
+    await configureFullKit(client);
+    const created = client.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/public/shop/orders'));
+    await button(client, 'Перейти к заказу').click();
+    const { order } = await (await created).json();
+    await button(client, 'Оплатить по счёту').click();
+    await expect(client.getByRole('heading', { name: 'Счёт на оплату' })).toBeVisible();
+    await expect(client.getByText('Оплата заказа ' + order.number, { exact: true })).toBeVisible();
+
     await agent.getByRole('link', { name: 'Заказы магазина', exact: true }).click();
-    const orderCard = agent.getByRole('listitem').filter({ hasText: number });
-    await expect(orderCard).toContainText('Заказ создан');
-    await expect(orderCard).not.toContainText(/приглаш/i);
-    await orderCard.getByRole('button', { name: 'Подтвердить получение оплаты' }).click();
-    await button(agent, 'Оплата получена').click();
-    await expect(orderCard).toContainText('Кредитная заявка не создавалась');
-    await expect(orderCard).toContainText('При прямой оплате комиссия не начисляется');
+    const read = (path: string) => agent.waitForResponse(r =>
+      r.request().method() === 'GET' && new URL(r.url()).pathname === '/api/v1/sales/' + path);
+    const reads = Promise.all([read('orders'), read('referrals')]);
+    await button(agent, 'Обновить').click();
+    const [orders, portfolio] = await reads;
+    expect(orders.ok()).toBeTruthy();
+    expect(portfolio.ok()).toBeTruthy();
+    expect(await orders.json()).not.toContainEqual(expect.objectContaining({ id: order.id }));
+    expect((await portfolio.json()).items).not.toContainEqual(expect.objectContaining({ id: order.id }));
+    const card = agent.getByRole('listitem').filter({ hasText: order.number });
+    await expect(card).toHaveCount(0);
+    await quoteAndLogin(client);
     await agent.getByRole('link', { name: 'Обзор результатов', exact: true }).click();
-    await expect(paidCount).toHaveText(String(paidBefore + 1));
-    await expect(contracts).toHaveText(contractsBefore);
-    await expect(earnings).toHaveText(earningsBefore);
-    await button(agent, 'Показать оплаченные заказы').click();
-    await agent.getByLabel('Поиск по сделкам').fill(number);
-    await expect(orderCard).toContainText('Оплачен');
-    await expect(orderCard).toContainText('Кредитная заявка не создавалась');
-    await agent.reload();
-    await expect(paidCount).toHaveText(String(paidBefore + 1));
-    await agent.getByLabel('Показать', { exact: true }).selectOption('PAID');
-    await agent.getByLabel('Поиск по сделкам').fill(number);
-    await expect(orderCard).toContainText('Оплачен');
-    const submission = button(client, 'Создать заявку по заказу');
-    if (await submission.isVisible()) {
-      await submission.click();
-      await expect(client.getByText(/Магазин уже подтвердил оплату|Магазин получил оплату/).first()).toBeVisible();
-    }
-    await client.goto(orderUrl);
-    await expect(client.getByRole('heading', { name: 'Магазин получил оплату' })).toBeVisible();
-    await expect(client.getByText(shopDeadline)).toHaveCount(0);
-    await expect(submission).toHaveCount(0);
+    await agent.getByLabel('Поиск по сделкам').fill(order.number);
+    await expect(agent.getByRole('status').filter({ hasText: 'Найдено:' })).toContainText('Найдено: 0');
+    await expect(paidMetric).toHaveText(paidBefore);
+
+    await button(client, 'Создать заявку по заказу').click();
+    await expect(client.getByRole('heading', { name: /^Заявка КЗ-/ })).toBeVisible();
+    await button(agent, 'Обновить').click();
+    await expect(card).toContainText('Клиент начал заявку');
+    await expect(paidMetric).toHaveText(paidBefore);
+    await agent.getByRole('link', { name: 'Заказы магазина', exact: true }).click();
+    await expect(card).toContainText('Ожидаем оплату');
+    await expect(card.getByRole('button', { name: 'Подтвердить получение оплаты' })).toBeVisible();
   } finally {
     await agent.close();
   }
