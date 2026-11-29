@@ -2,32 +2,57 @@
 
 [Результаты выполненных проверок](scalable-validation.md).
 
-Один репозиторий и общая PostgreSQL; API, конвейер, документы, SSE и помощник запускаются независимо. Бизнес-операции не переносятся в отдельные базы: состояние заявки, событие и задача остаются одной транзакцией.
+API, конвейер, обработка документов, SSE и помощник запускаются отдельными процессами и используют общую PostgreSQL. Состояние заявки, событие и фоновая задача сохраняются одной транзакцией. На публичном стенде работает [серверный Compose](server-deployment.md).
 
 ## Запуск
 
-Нужны Docker Compose с поддержкой `!reset`, доступ к реестрам образов и свободные ресурсы для PostgreSQL, S3 и пяти JVM-процессов. Первичная сборка скачивает зависимости и образы. Базовый совместимый запуск `make up` сохраняется.
+Нужны Docker Compose с поддержкой `!reset` и ресурсы для PostgreSQL, S3 и пяти JVM-процессов. Профиль `make up-scalable` сбрасывает тома API. Чтобы OCR-воркер мог расшифровать загрузку и документы пережили замену контейнеров, всем процессам приложения нужен один постоянный мастер-ключ. Для существующих данных подключайте том с исходным ключом.
 
-```bash
-make up-scalable
-# Адреса: клиент :3000, банк :3001, балансировщик API :8080
-python3 scripts/scalable_smoke.py --api http://localhost:8080
+Пример дополнительного файла `compose.document-keys.local.yml` в корне проекта использует том `document-keys` из базового Compose.
+
+```yaml
+x-keys: &keys
+  environment:
+    DOCUMENT_MASTER_KEY_FILE: /data/keys/document-master-key
+  volumes:
+    - document-keys:/data/keys
+
+services:
+  migrate: *keys
+  api: *keys
+  credit-worker: *keys
+  document-worker: *keys
+  event-gateway: *keys
+  assistant-worker: *keys
 ```
 
-Порядок: PostgreSQL / object-store / симулятор → одноразовый `migrate` → API / воркеры / gateway → edge → кабинеты. Только `migrate` запускает Flyway и создаёт демо-данные. Он создаёт S3-bucket и переносит отсутствующие объекты из старого volume документов. Если объект есть в БД, но отсутствует и в S3, и в старом volume, миграция завершается ошибкой. Старый volume не удаляется. При переносе на другую машину требуется восстановить и БД, и файловое хранилище.
+Команды выполняются из корня проекта в одной сессии shell. Сквозной сценарий создаёт учебные заявки и подписывает договор.
+
+```bash
+export COMPOSE_FILE=docker-compose.yml:compose.scalable.yml:compose.document-keys.local.yml
+docker compose config --quiet
+docker compose up -d --build
+curl -fsS --retry 60 --retry-all-errors --retry-delay 2 http://localhost:8080/actuator/health/readiness
+PYTHONPATH=tests/api python3 scripts/scalable_smoke.py --api http://localhost:8080
+```
+
+Адреса по умолчанию — [кабинет клиента](http://localhost:3000/login), [кабинет представителя банка](http://localhost:3001/login), [кабинет агента](http://localhost:3000/sales/login) и [витрина](http://localhost:3000/shop). Запросы к порту `8080` принимает балансировщик `edge`.
+
+Сначала запускаются PostgreSQL, object-store и симулятор. Затем одноразовый `migrate` выполняет миграции Flyway и создаёт демо-данные при включённом деморежиме. Он создаёт S3-bucket и переносит отсутствующие объекты из старого тома документов. Если объект из БД отсутствует и в S3, и в старом томе, миграция завершается ошибкой. После успешной миграции запускаются API и воркеры, затем балансировщик и кабинеты. Для переноса зашифрованных документов на другую машину восстановите БД, объекты S3 и исходный мастер-ключ. Штатный `document-backup` включает БД и локальный каталог документов. Для объектов S3 нужна отдельная резервная копия. [Хранение и восстановление](document-storage-access.md)
 
 Локальное S3-хранилище — SeaweedFS 4.55 в режиме `mini`, образ собирается из официального бинарного релиза с проверкой SHA-256 для amd64/arm64 ([официальная инструкция](https://github.com/seaweedfs/seaweedfs/wiki/Quick-Start-with-weed-mini)). Адаптер API использует стандартный S3-протокол.
 
-Конфигурация: [compose.scalable.yml](../compose.scalable.yml), [прокси](../frontend/nginx/scalable.conf). `deploy/compose.production.yml` относится к прежнему одиночному режиму, для раздельного режима используйте пару Compose-файлов ниже.
+Роли и зависимости сервисов заданы в [раздельном Compose](../compose.scalable.yml), маршруты API и SSE — в [конфигурации прокси](../frontend/nginx/scalable.conf).
 
 ## Реплики и остановка
 
 ```bash
-docker compose -f docker-compose.yml -f compose.scalable.yml up -d \
+docker compose up -d \
   --scale api=2 --scale credit-worker=2 --scale document-worker=2 --scale event-gateway=2
 
-docker compose -f docker-compose.yml -f compose.scalable.yml ps
-make down-scalable
+docker compose ps
+docker compose down
+unset COMPOSE_FILE
 ```
 
 Не запускайте одиночный и раздельный режимы одновременно в одном Compose-проекте. При переключении остановите прежние контейнеры **без `-v`**. У API и воркеров нет опубликованных портов; nginx использует DNS Docker для реплик. SSE маршрутизируется в event-gateway. Готовность каждого процесса проверяется healthcheck.

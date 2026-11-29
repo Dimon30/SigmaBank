@@ -8,7 +8,7 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Продукт',
       collapsed: false,
-      items: ['process', 'state-machine', 'scoring-and-decision', 'sales-referrals', 'order-checkout', 'test-scenarios', 'product-analytics'],
+      items: ['process', 'state-machine', 'scoring-and-decision', 'sales-referrals', 'order-checkout', 'form-drafts', 'test-scenarios', 'product-analytics'],
     },
     {
       type: 'category',
@@ -22,6 +22,9 @@ const sidebars: SidebarsConfig = {
         'server-deployment',
         'data-model',
         'document-storage-access',
+        'document-upload-load',
+        'load-stream-security',
+        'sql-injection-audit',
         'api',
         'metrics',
         'sources',

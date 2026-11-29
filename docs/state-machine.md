@@ -1,10 +1,12 @@
 # Диаграмма состояний заявки
 
+Кредитная заявка начинается с `DRAFT`. При очной продаже этот статус появляется, когда представитель компании принимает заказ агента. Сам заказ и проверка полномочий имеют свои статусы. [Порядок очной продажи](sales-referrals.md)
+
 ```mermaid
 stateDiagram-v2
     [*] --> DRAFT: клиент создал черновик
     DRAFT --> SUBMITTED: клиент отправил
-    DRAFT --> CANCELLED: клиент удалил
+    DRAFT --> CANCELLED: клиент отозвал черновик
 
     SUBMITTED --> CHECKING: конвейер
     CHECKING --> ENRICHMENT: данные полные и корректные
@@ -22,7 +24,7 @@ stateDiagram-v2
     MANUAL_REVIEW --> REJECTED: аналитик
     MANUAL_REVIEW --> INFO_REQUESTED: аналитик
 
-    INFO_REQUESTED --> CHECKING: клиент ответил / дозагрузил
+    INFO_REQUESTED --> CHECKING: клиент отправил ответ банку
     INFO_REQUESTED --> CANCELLED: клиент отозвал
 
     APPROVED --> OFFER_ACCEPTED: клиент принял
@@ -46,7 +48,7 @@ stateDiagram-v2
 
 - Переходы разрешены **только** по таблице ниже; любой другой переход отклоняется с ошибкой `409 INVALID_TRANSITION`.
 - Каждый переход в той же транзакции пишет событие в `application_events`: кто (клиент, сотрудник, система), когда, из какого статуса в какой, что изменилось.
-- **Сквозная видимость:** после коммита событие сразу рассылается через SSE — переход, сделанный в одном блоке, меньше чем за секунду виден в остальных (кабинет клиента, очередь и досье у банка).
+- После фиксации перехода сервер передаёт событие через SSE пользователям с доступом к заявке. При восстановлении соединения клиент использует `Last-Event-ID` для получения пропущенных событий.
 
 ## Таблица переходов
 
@@ -59,7 +61,7 @@ stateDiagram-v2
 | `ENRICHMENT` | `SCORING`, `MANUAL_REVIEW` | система |
 | `SCORING` | `APPROVED`, `COUNTER_OFFER`, `REJECTED`, `INFO_REQUESTED`, `MANUAL_REVIEW` | система (кредитная политика) |
 | `MANUAL_REVIEW` | `APPROVED`, `COUNTER_OFFER`, `REJECTED`, `INFO_REQUESTED` | аналитик / руководитель |
-| `INFO_REQUESTED` | `CHECKING` | клиент (ответ или документы) |
+| `INFO_REQUESTED` | `CHECKING` | клиент отправил ответ с текстом, новыми документами или обоими |
 | `SUBMITTED`, `CHECKING`, `INFO_REQUESTED` | `CANCELLED` | клиент (отзыв до решения) |
 | `APPROVED`, `COUNTER_OFFER` | `OFFER_ACCEPTED`, `DECLINED` | клиент |
 | `OFFER_ACCEPTED` | `SIGNED` | клиент (подписание ПЭП) |
